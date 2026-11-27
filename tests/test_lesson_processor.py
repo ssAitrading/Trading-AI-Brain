@@ -134,6 +134,34 @@ class LessonProcessorTests(unittest.TestCase):
             [{"path": "frame_0.jpg", "timestamp": 1.5}]
         )
 
+    def test_invalid_transcription_is_not_saved(self):
+        with patch.object(lesson_processor, "initialize_database"), \
+             patch.object(lesson_processor, "get_video_info", return_value={"fps": 30}), \
+             patch.object(lesson_processor, "extract_audio", return_value=True), \
+             patch.object(lesson_processor, "transcribe_audio", return_value=None), \
+             patch.object(lesson_processor, "save_lesson") as save_lesson:
+            success, message = lesson_processor.process_lesson(self.video_path)
+
+        self.assertFalse(success)
+        self.assertIn("invalid result", message)
+        save_lesson.assert_not_called()
+
+    def test_missing_frames_prevent_lesson_persistence(self):
+        with patch.object(lesson_processor, "initialize_database"), \
+             patch.object(lesson_processor, "get_video_info", return_value={"fps": 30}), \
+             patch.object(lesson_processor, "extract_audio", return_value=True), \
+             patch.object(lesson_processor, "transcribe_audio", return_value=[
+                 {"start": 0.0, "end": 1.0, "text": "Wait for support."}
+             ]), \
+             patch.object(lesson_processor, "extract_rule_candidates", return_value=[]), \
+             patch.object(lesson_processor, "extract_frames", return_value=[]), \
+             patch.object(lesson_processor, "save_lesson") as save_lesson:
+            success, message = lesson_processor.process_lesson(self.video_path)
+
+        self.assertFalse(success)
+        self.assertIn("No video frames", message)
+        save_lesson.assert_not_called()
+
     def test_invalid_video_returns_failure_without_processing(self):
         with patch.object(lesson_processor, "initialize_database") as initialize:
             success, message = lesson_processor.process_lesson("missing.mp4")

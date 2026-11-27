@@ -49,3 +49,11 @@ You can also set `TRADING_AI_WHISPER_LANGUAGE=auto` and
 `TRADING_AI_WHISPER_MODEL=medium` to change the main pipeline settings for a
 separate run. The source video remains read-only and is never copied into the
 repository by this script.
+
+### Transcript review diagnostics
+
+When Faster-Whisper supplies them, each transcript segment also stores the
+detected language and model diagnostics such as average log probability,
+no-speech probability, and compression ratio. These values can help flag
+segments for human review, but they are not calibrated accuracy percentages
+and must not be treated as proof that a transcript is correct.

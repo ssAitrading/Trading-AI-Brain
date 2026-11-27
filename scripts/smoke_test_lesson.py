@@ -20,7 +20,7 @@ from transcription import transcribe_audio
 
 
 def _print_transcript(label, segments, limit=10):
-    print(f"\\n{label}:")
+    print(f"\n{label}:")
     for segment in segments[:limit]:
         print(
             f"[{segment.get('start', 0):.2f}s - "
@@ -28,7 +28,7 @@ def _print_transcript(label, segments, limit=10):
         )
 
 
-def _run_comparison(audio_path, baseline):
+def _run_comparison(audio_path):
     """Run an experimental pass on the same extracted audio; save nothing."""
     keys = (
         "TRADING_AI_WHISPER_LANGUAGE",
@@ -43,7 +43,7 @@ def _run_comparison(audio_path, baseline):
         experimental = transcribe_audio(str(audio_path))
         _print_transcript("EXPERIMENTAL (auto + medium)", experimental)
         print(
-            "\\nComparison note: judge both transcripts against the actual audio. "
+            "\nComparison note: judge both transcripts against the actual audio. "
             "This script does not calculate or claim an accuracy score."
         )
     finally:
@@ -110,21 +110,21 @@ def main():
                 "processed lesson is present in SQLite": saved_lesson is not None,
             }
 
-            print("\\nREAL PIPELINE CHECKS:")
+            print("\nREAL PIPELINE CHECKS:")
             for label, passed in checks.items():
                 print(f"[{'PASS' if passed else 'FAIL'}] {label}")
 
-            print(f"\\nTranscript segments: {len(transcript)}")
+            print(f"\nTranscript segments: {len(transcript)}")
             _print_transcript("BASELINE TRANSCRIPT", transcript)
 
             if args.compare_transcription:
-                _run_comparison(audio_path, transcript)
+                _run_comparison(audio_path)
 
             if not all(checks.values()):
                 return 1
 
             print(
-                "\\nPASS: real media pipeline completed. "
+                "\nPASS: real media pipeline completed. "
                 "Temporary database and generated lesson artifacts will now be removed."
             )
             return 0

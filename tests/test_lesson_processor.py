@@ -1,8 +1,21 @@
-import json
 import os
+import sys
 import tempfile
+import types
 import unittest
 from unittest.mock import patch
+
+
+# These tests mock media operations, so importing large native media packages
+# is unnecessary. Stub them only for this isolated test module.
+cv2_stub = types.ModuleType("cv2")
+moviepy_stub = types.ModuleType("moviepy")
+moviepy_stub.VideoFileClip = object
+whisper_stub = types.ModuleType("faster_whisper")
+whisper_stub.WhisperModel = object
+sys.modules.setdefault("cv2", cv2_stub)
+sys.modules.setdefault("moviepy", moviepy_stub)
+sys.modules.setdefault("faster_whisper", whisper_stub)
 
 import lesson_processor
 

@@ -100,7 +100,12 @@ class LessonProcessorTests(unittest.TestCase):
 
         self.assertEqual(
             linked[0]["related_frames"],
-            [{"path": "frame_0.jpg", "timestamp": 0.0}]
+            [{
+                "path": "frame_0.jpg",
+                "timestamp": 0.0,
+                "match_type": "nearest_fallback",
+                "offset_from_segment_midpoint_seconds": -1.5
+            }]
         )
 
     def test_transcript_diagnostics_survive_frame_linking(self):
@@ -117,7 +122,12 @@ class LessonProcessorTests(unittest.TestCase):
 
         linked = lesson_processor._link_transcript_to_frames(
             transcript,
-            [{"path": "frame_0.jpg", "timestamp": 1.5}]
+            [{
+                "path": "frame_0.jpg",
+                "timestamp": 1.5,
+                "match_type": "within_segment",
+                "offset_from_segment_midpoint_seconds": 0.0
+            }]
         )
 
         for field in (

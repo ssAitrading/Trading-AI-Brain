@@ -2,6 +2,7 @@
 
 Usage:
     python scripts/smoke_test_lesson.py /path/to/lesson.mp4
+    python scripts/smoke_test_lesson.py /path/to/lesson.mp4 --compare-transcription
 """
 import argparse
 import json
@@ -11,20 +12,60 @@ import sys
 import tempfile
 from pathlib import Path
 
-# Allow execution as: python scripts/smoke_test_lesson.py ...
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from lesson_processor import process_lesson
+from transcription import transcribe_audio
+
+
+def _print_transcript(label, segments, limit=10):
+    print(f"\\n{label}:")
+    for segment in segments[:limit]:
+        print(
+            f"[{segment.get('start', 0):.2f}s - "
+            f"{segment.get('end', 0):.2f}s] {segment.get('text', '')}"
+        )
+
+
+def _run_comparison(audio_path, baseline):
+    """Run an experimental pass on the same extracted audio; save nothing."""
+    keys = (
+        "TRADING_AI_WHISPER_LANGUAGE",
+        "TRADING_AI_WHISPER_MODEL",
+        "TRADING_AI_WHISPER_BEAM_SIZE",
+    )
+    previous = {key: os.environ.get(key) for key in keys}
+    try:
+        os.environ["TRADING_AI_WHISPER_LANGUAGE"] = "auto"
+        os.environ["TRADING_AI_WHISPER_MODEL"] = "medium"
+        os.environ["TRADING_AI_WHISPER_BEAM_SIZE"] = "5"
+        experimental = transcribe_audio(str(audio_path))
+        _print_transcript("EXPERIMENTAL (auto + medium)", experimental)
+        print(
+            "\\nComparison note: judge both transcripts against the actual audio. "
+            "This script does not calculate or claim an accuracy score."
+        )
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 
 def main():
     parser = argparse.ArgumentParser(
         description="Exercise real video/audio extraction, Whisper transcription, "
-                    "frame extraction, timestamp linking, and database persistence."
+                    "frame linking, and database persistence."
     )
     parser.add_argument("video", help="Path to a short local lesson video")
     parser.add_argument("--name", default="Lesson Pipeline Smoke Test")
+    parser.add_argument(
+        "--compare-transcription",
+        action="store_true",
+        help="Run auto-detection + medium model on the same extracted audio"
+    )
     args = parser.parse_args()
 
     video_path = Path(args.video).expanduser().resolve()
@@ -69,23 +110,21 @@ def main():
                 "processed lesson is present in SQLite": saved_lesson is not None,
             }
 
-            print("\nREAL PIPELINE CHECKS:")
+            print("\\nREAL PIPELINE CHECKS:")
             for label, passed in checks.items():
                 print(f"[{'PASS' if passed else 'FAIL'}] {label}")
 
-            print(f"\nTranscript segments: {len(transcript)}")
-            print("Transcript preview:")
-            for segment in transcript[:10]:
-                print(
-                    f"[{segment.get('start', 0):.2f}s - "
-                    f"{segment.get('end', 0):.2f}s] {segment.get('text', '')}"
-                )
+            print(f"\\nTranscript segments: {len(transcript)}")
+            _print_transcript("BASELINE TRANSCRIPT", transcript)
+
+            if args.compare_transcription:
+                _run_comparison(audio_path, transcript)
 
             if not all(checks.values()):
                 return 1
 
             print(
-                "\nPASS: real media pipeline completed. "
+                "\\nPASS: real media pipeline completed. "
                 "Temporary database and generated lesson artifacts will now be removed."
             )
             return 0

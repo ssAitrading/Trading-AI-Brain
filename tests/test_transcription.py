@@ -1,3 +1,4 @@
+import os
 import sys
 import types
 import unittest
@@ -31,7 +32,9 @@ class TranscriptionTests(unittest.TestCase):
             SimpleNamespace(start=3, end=4, text="Wait for confirmation.")
         ])
 
-        with patch.object(transcription, "_load_model", return_value=model):
+        with patch.dict(os.environ, {}, clear=True), patch.object(
+            transcription, "_load_model", return_value=model
+        ):
             result = transcription.transcribe_audio("lesson.wav")
 
         self.assertEqual(result, [
@@ -41,7 +44,9 @@ class TranscriptionTests(unittest.TestCase):
 
     def test_passes_urdu_default_and_trading_prompt_to_model(self):
         model = FakeWhisperModel([])
-        with patch.object(transcription, "_load_model", return_value=model):
+        with patch.dict(os.environ, {}, clear=True), patch.object(
+            transcription, "_load_model", return_value=model
+        ):
             transcription.transcribe_audio("lesson.wav")
 
         audio_path, options = model.call_args
@@ -52,10 +57,37 @@ class TranscriptionTests(unittest.TestCase):
 
     def test_allows_language_auto_detection_when_requested(self):
         model = FakeWhisperModel([])
-        with patch.object(transcription, "_load_model", return_value=model):
+        with patch.dict(os.environ, {}, clear=True), patch.object(
+            transcription, "_load_model", return_value=model
+        ):
             transcription.transcribe_audio("lesson.wav", language=None)
 
         self.assertIsNone(model.call_args[1]["language"])
+
+    def test_environment_can_select_auto_language_medium_model_and_beam(self):
+        model = FakeWhisperModel([])
+        settings = {
+            "TRADING_AI_WHISPER_LANGUAGE": "auto",
+            "TRADING_AI_WHISPER_MODEL": "medium",
+            "TRADING_AI_WHISPER_BEAM_SIZE": "7",
+        }
+        with patch.dict(os.environ, settings, clear=True), patch.object(
+            transcription, "_load_model", return_value=model
+        ) as load_model:
+            transcription.transcribe_audio("lesson.wav")
+
+        load_model.assert_called_once_with("medium", "cpu", "int8")
+        self.assertIsNone(model.call_args[1]["language"])
+        self.assertEqual(model.call_args[1]["beam_size"], 7)
+
+    def test_rejects_invalid_beam_size_environment_value(self):
+        with patch.dict(
+            os.environ,
+            {"TRADING_AI_WHISPER_BEAM_SIZE": "not-a-number"},
+            clear=True
+        ):
+            with self.assertRaisesRegex(ValueError, "must be an integer"):
+                transcription.transcribe_audio("lesson.wav")
 
     def test_rejects_missing_audio_path(self):
         with self.assertRaises(ValueError):

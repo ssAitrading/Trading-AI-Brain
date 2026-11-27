@@ -68,13 +68,12 @@ class LessonProcessorTests(unittest.TestCase):
             ]),
             patch.object(lesson_processor, "extract_rule_candidates", return_value=[]),
             patch.object(lesson_processor, "extract_frames", side_effect=self._frames),
-            patch.object(lesson_processor, "save_lesson", side_effect=self._save_lesson),
-            patch.object(lesson_processor, "save_trading_rules")
+            patch.object(lesson_processor, "save_lesson_with_rules", side_effect=self._save_lesson)
         )
 
     def test_each_lesson_gets_unique_artifact_directory(self):
         patches = self._patch_pipeline()
-        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7]:
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6]:
             first = lesson_processor.process_lesson(self.video_path, "Lesson One")
             second = lesson_processor.process_lesson(self.video_path, "Lesson Two")
 

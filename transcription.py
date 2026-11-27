@@ -6,7 +6,7 @@ from faster_whisper import WhisperModel
 
 TRADING_TERMS_PROMPT = (
     "یہ اردو فاریکس ٹریڈنگ کا سبق ہے۔ "
-    "Trading terms: candle, wick, body, high, low, support, resistance, "
+    "Trading terms: candle, wick, body, high, low, Support, Resistance, "
     "uptrend, downtrend, breakout, price rejection, expiry, entry, exit, "
     "CALL, PUT, BUY, SELL, market structure, error candle, gap filling."
 )

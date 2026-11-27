@@ -1,14 +1,14 @@
+import os
 from functools import lru_cache
 
 from faster_whisper import WhisperModel
 
 
 TRADING_TERMS_PROMPT = (
-    "یہ فاریکس اور ٹریڈنگ کا سبق ہے۔ "
-    "کینڈل، وِک، باڈی، ہائی، لو، سپورٹ، ریزسٹنس، "
-    "اپ ٹرینڈ، ڈاؤن ٹرینڈ، بریک آؤٹ، پرائس ریجیکشن، "
-    "ایکسپائری، انٹری، ایگزٹ، CALL, PUT, BUY, SELL, "
-    "Support, Resistance, Market Structure, Error Candle, Gap Filling."
+    "یہ اردو فاریکس ٹریڈنگ کا سبق ہے۔ "
+    "Trading terms: candle, wick, body, high, low, support, resistance, "
+    "uptrend, downtrend, breakout, price rejection, expiry, entry, exit, "
+    "CALL, PUT, BUY, SELL, market structure, error candle, gap filling."
 )
 
 
@@ -25,23 +25,47 @@ def _load_model(model_size, device, compute_type):
 def transcribe_audio(
     audio_path,
     language="ur",
-    model_size="small",
+    model_size=None,
     device="cpu",
     compute_type="int8",
-    beam_size=5
+    beam_size=None
 ):
     """
     Transcribe lesson audio into timestamped segments.
 
-    Urdu remains the default for Urdu-led lessons. Set language=None to let
-    Whisper detect the dominant language when processing a different lesson.
-    The trading vocabulary prompt helps with common English terms in Urdu speech.
+    Defaults preserve the existing Urdu/small/beam-5 behavior. For controlled
+    real-audio comparisons, environment variables can override the defaults:
+      TRADING_AI_WHISPER_LANGUAGE=auto|ur|en
+      TRADING_AI_WHISPER_MODEL=small|medium|large-v3
+      TRADING_AI_WHISPER_BEAM_SIZE=5
+
+    Use language="auto" (or the environment value "auto") to enable detection.
     """
     if not audio_path:
         raise ValueError("audio_path is required")
 
+    configured_language = os.getenv("TRADING_AI_WHISPER_LANGUAGE")
+    if configured_language:
+        language = configured_language.strip().lower()
+
+    if language == "auto":
+        language = None
+
+    if model_size is None:
+        model_size = os.getenv("TRADING_AI_WHISPER_MODEL", "small").strip()
+
+    if beam_size is None:
+        raw_beam_size = os.getenv("TRADING_AI_WHISPER_BEAM_SIZE", "5")
+        try:
+            beam_size = int(raw_beam_size)
+        except (TypeError, ValueError):
+            raise ValueError("TRADING_AI_WHISPER_BEAM_SIZE must be an integer")
+
     if beam_size < 1:
         raise ValueError("beam_size must be at least 1")
+
+    if not model_size:
+        raise ValueError("model_size must not be empty")
 
     model = _load_model(model_size, device, compute_type)
 

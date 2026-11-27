@@ -148,7 +148,7 @@ class LessonProcessorTests(unittest.TestCase):
              patch.object(lesson_processor, "get_video_info", return_value={"fps": 30}), \
              patch.object(lesson_processor, "extract_audio", return_value=True), \
              patch.object(lesson_processor, "transcribe_audio", return_value=None), \
-             patch.object(lesson_processor, "save_lesson") as save_lesson:
+             patch.object(lesson_processor, "save_lesson_with_rules") as save_lesson:
             success, message = lesson_processor.process_lesson(self.video_path)
 
         self.assertFalse(success)
@@ -160,7 +160,7 @@ class LessonProcessorTests(unittest.TestCase):
              patch.object(lesson_processor, "get_video_info", return_value={"fps": 30}), \
              patch.object(lesson_processor, "extract_audio", return_value=True), \
              patch.object(lesson_processor, "transcribe_audio", return_value=[]), \
-             patch.object(lesson_processor, "save_lesson") as save_lesson:
+             patch.object(lesson_processor, "save_lesson_with_rules") as save_lesson:
             success, message = lesson_processor.process_lesson(self.video_path)
 
         self.assertFalse(success)
@@ -176,7 +176,7 @@ class LessonProcessorTests(unittest.TestCase):
              ]), \
              patch.object(lesson_processor, "extract_rule_candidates", return_value=[]), \
              patch.object(lesson_processor, "extract_frames", return_value=[]), \
-             patch.object(lesson_processor, "save_lesson") as save_lesson:
+             patch.object(lesson_processor, "save_lesson_with_rules") as save_lesson:
             success, message = lesson_processor.process_lesson(self.video_path)
 
         self.assertFalse(success)

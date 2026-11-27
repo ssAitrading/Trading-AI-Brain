@@ -38,8 +38,14 @@ class TranscriptionTests(unittest.TestCase):
             result = transcription.transcribe_audio("lesson.wav")
 
         self.assertEqual(result, [
-            {"start": 1.25, "end": 2.5, "text": "Price support پر ہے"},
-            {"start": 3.0, "end": 4.0, "text": "Wait for confirmation."}
+            {
+                "start": 1.25, "end": 2.5, "text": "Price support پر ہے",
+                "detected_language": "ur"
+            },
+            {
+                "start": 3.0, "end": 4.0, "text": "Wait for confirmation.",
+                "detected_language": "ur"
+            }
         ])
 
     def test_passes_urdu_default_and_trading_prompt_to_model(self):

@@ -80,6 +80,26 @@ class TranscriptionTests(unittest.TestCase):
         self.assertIsNone(model.call_args[1]["language"])
         self.assertEqual(model.call_args[1]["beam_size"], 7)
 
+    def test_preserves_optional_whisper_quality_diagnostics(self):
+        segment = SimpleNamespace(
+            start=2,
+            end=4,
+            text="  Wait for confirmation  ",
+            avg_logprob=-0.25,
+            no_speech_prob=0.02,
+            compression_ratio=1.1
+        )
+        model = FakeWhisperModel([segment])
+        with patch.dict(os.environ, {}, clear=True), patch.object(
+            transcription, "_load_model", return_value=model
+        ):
+            result = transcription.transcribe_audio("lesson.wav")
+
+        self.assertEqual(result[0]["detected_language"], "ur")
+        self.assertEqual(result[0]["avg_logprob"], -0.25)
+        self.assertEqual(result[0]["no_speech_prob"], 0.02)
+        self.assertEqual(result[0]["compression_ratio"], 1.1)
+
     def test_rejects_invalid_beam_size_environment_value(self):
         with patch.dict(
             os.environ,

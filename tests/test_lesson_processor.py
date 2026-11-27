@@ -147,10 +147,10 @@ class LessonProcessorTests(unittest.TestCase):
         save_lesson.assert_not_called()
 
     def test_empty_transcription_is_not_saved(self):
-        with patch.object(lesson_processor, "initialize_database"), \\
-             patch.object(lesson_processor, "get_video_info", return_value={"fps": 30}), \\
-             patch.object(lesson_processor, "extract_audio", return_value=True), \\
-             patch.object(lesson_processor, "transcribe_audio", return_value=[]), \\
+        with patch.object(lesson_processor, "initialize_database"), \
+             patch.object(lesson_processor, "get_video_info", return_value={"fps": 30}), \
+             patch.object(lesson_processor, "extract_audio", return_value=True), \
+             patch.object(lesson_processor, "transcribe_audio", return_value=[]), \
              patch.object(lesson_processor, "save_lesson") as save_lesson:
             success, message = lesson_processor.process_lesson(self.video_path)
 

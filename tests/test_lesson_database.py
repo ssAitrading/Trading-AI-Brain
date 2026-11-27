@@ -58,6 +58,36 @@ class LessonDatabaseTests(unittest.TestCase):
             [("If price reaches support, wait for confirmation.", 0)]
         )
 
+    def test_transcription_diagnostics_are_persisted_in_lesson_json(self):
+        transcript = [{
+            "start": 3.0,
+            "end": 5.0,
+            "text": "Wait for confirmation.",
+            "detected_language": "ur",
+            "language_probability": 0.97,
+            "avg_logprob": -0.3,
+            "no_speech_prob": 0.02,
+            "compression_ratio": 1.2
+        }]
+
+        lesson_id = lesson_database.save_lesson(
+            "Diagnostics lesson", transcript, {}, []
+        )
+
+        with sqlite3.connect(self.database_path) as connection:
+            saved = connection.execute(
+                "SELECT transcript FROM lessons WHERE id = ?",
+                (lesson_id,)
+            ).fetchone()[0]
+
+        import json
+        restored = json.loads(saved)
+        self.assertEqual(restored[0]["detected_language"], "ur")
+        self.assertEqual(restored[0]["language_probability"], 0.97)
+        self.assertEqual(restored[0]["avg_logprob"], -0.3)
+        self.assertEqual(restored[0]["no_speech_prob"], 0.02)
+        self.assertEqual(restored[0]["compression_ratio"], 1.2)
+
     def test_duplicate_strong_rules_are_not_saved_twice(self):
         lesson_id = lesson_database.save_lesson("Duplicate test", [], {}, [])
         rule = {

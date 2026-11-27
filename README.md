@@ -28,3 +28,20 @@ transcript manually to assess Urdu/English accuracy.
 The smoke test runs in a temporary working directory. Its test database,
 extracted audio, frames, and JSON artifacts are removed automatically when it
 finishes. The source video is read in place and is not modified.
+
+
+### Comparing Urdu transcription settings
+
+The default remains Urdu + the small model. To evaluate automatic language
+detection and a larger model on the same local lesson without changing source
+code, run the smoke test with environment overrides:
+
+```bash
+TRADING_AI_WHISPER_LANGUAGE=auto TRADING_AI_WHISPER_MODEL=medium python scripts/smoke_test_lesson.py "/path/to/a/short-lesson-video.mp4"
+```
+
+For the fairest comparison, compare the timestamped transcript with the
+default run and have a fluent Urdu speaker review both. Automatic detection
+and a larger model are experiments, not guaranteed accuracy improvements;
+the medium model also needs more memory and processing time. The source video
+is still read in place and is not modified.

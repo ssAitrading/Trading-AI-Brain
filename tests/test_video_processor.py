@@ -60,6 +60,7 @@ class VideoProcessorTests(unittest.TestCase):
         capture.get.side_effect = [30.0, 600.0, 1280.0, 720.0]
 
         cv2 = sys.modules["cv2"]
+        cv2.VideoCapture = object
         cv2.CAP_PROP_FPS = 1
         cv2.CAP_PROP_FRAME_COUNT = 2
         cv2.CAP_PROP_FRAME_WIDTH = 3

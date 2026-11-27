@@ -109,6 +109,51 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(count, 1)
 
 
+    def test_atomic_save_rolls_back_lesson_when_rule_insert_fails(self):
+        invalid_rules = [{"confidence_level": "strong"}]
+
+        with self.assertRaises(KeyError):
+            lesson_database.save_lesson_with_rules(
+                "Must roll back", [{"text": "Lesson"}], {}, [], invalid_rules
+            )
+
+        with sqlite3.connect(self.database_path) as connection:
+            lesson_count = connection.execute(
+                "SELECT COUNT(*) FROM lessons"
+            ).fetchone()[0]
+            rule_count = connection.execute(
+                "SELECT COUNT(*) FROM trading_rules"
+            ).fetchone()[0]
+
+        self.assertEqual(lesson_count, 0)
+        self.assertEqual(rule_count, 0)
+
+    def test_atomic_save_keeps_strong_only_and_links_rule_to_lesson(self):
+        lesson_id = lesson_database.save_lesson_with_rules(
+            "Atomic lesson",
+            [{"text": "Wait for confirmation."}],
+            {"fps": 30},
+            [],
+            [
+                {"rule_text": "Wait for a confirmed breakout.", "confidence_level": "strong"},
+                {"rule_text": "Possible entry after pullback.", "confidence_level": "review"}
+            ]
+        )
+
+        with sqlite3.connect(self.database_path) as connection:
+            lesson_count = connection.execute(
+                "SELECT COUNT(*) FROM lessons WHERE id = ?", (lesson_id,)
+            ).fetchone()[0]
+            saved_rules = connection.execute(
+                "SELECT rule_description, source_lesson_id, verified FROM trading_rules"
+            ).fetchall()
+
+        self.assertEqual(lesson_count, 1)
+        self.assertEqual(
+            saved_rules,
+            [("Wait for a confirmed breakout.", lesson_id, 0)]
+        )
+
     def test_frame_match_metadata_is_persisted_in_lesson_json(self):
         transcript = [{
             "start": 1.0,

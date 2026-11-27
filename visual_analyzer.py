@@ -1,45 +1,69 @@
-import cv2
 import os
 
+import cv2
 
-def extract_frames(video_path, output_folder="video_frames", interval=10):
+
+def extract_frames(
+    video_path,
+    output_folder="video_frames",
+    interval=10,
+    include_metadata=False
+):
+    """
+    Extract one frame per interval seconds.
+
+    By default, return file paths for backward compatibility. When
+    include_metadata=True, return dictionaries containing each frame path,
+    frame number, and timestamp in seconds.
+    """
+    if interval <= 0:
+        raise ValueError("interval must be greater than zero")
+
     os.makedirs(output_folder, exist_ok=True)
-
     video = cv2.VideoCapture(video_path)
 
     if not video.isOpened():
+        video.release()
         print("Could not open video.")
         return []
 
-    fps = video.get(cv2.CAP_PROP_FPS)
-
-    if fps <= 0:
-        video.release()
-        print("Invalid video frame rate.")
-        return []
-
-    frame_interval = int(fps * interval)
     saved_frames = []
-    frame_number = 0
+    try:
+        fps = video.get(cv2.CAP_PROP_FPS)
+        if fps <= 0:
+            print("Invalid video frame rate.")
+            return []
 
-    while True:
-        success, frame = video.read()
+        frame_interval = max(1, round(fps * interval))
+        frame_number = 0
 
-        if not success:
-            break
+        while True:
+            success, frame = video.read()
+            if not success:
+                break
 
-        if frame_number % frame_interval == 0:
-            filename = os.path.join(
-                output_folder,
-                f"frame_{frame_number}.jpg"
-            )
+            if frame_number % frame_interval == 0:
+                timestamp = frame_number / fps
+                filename = os.path.join(
+                    output_folder,
+                    f"frame_{frame_number}.jpg"
+                )
 
-            cv2.imwrite(filename, frame)
-            saved_frames.append(filename)
+                if not cv2.imwrite(filename, frame):
+                    raise OSError(f"Could not save extracted frame: {filename}")
 
-        frame_number += 1
+                if include_metadata:
+                    saved_frames.append({
+                        "path": filename,
+                        "frame_number": frame_number,
+                        "timestamp": round(timestamp, 3)
+                    })
+                else:
+                    saved_frames.append(filename)
 
-    video.release()
+            frame_number += 1
+    finally:
+        video.release()
 
     print(f"Frames extracted: {len(saved_frames)}")
     return saved_frames

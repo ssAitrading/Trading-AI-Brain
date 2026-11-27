@@ -109,5 +109,38 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(count, 1)
 
 
+    def test_frame_match_metadata_is_persisted_in_lesson_json(self):
+        transcript = [{
+            "start": 1.0,
+            "end": 2.0,
+            "text": "Wait for confirmation.",
+            "related_frames": [{
+                "path": "frames/frame_0.jpg",
+                "timestamp": 0.0,
+                "match_type": "nearest_fallback",
+                "offset_from_segment_midpoint_seconds": -1.5
+            }]
+        }]
+
+        lesson_id = lesson_database.save_lesson(
+            "Frame metadata lesson", transcript, {}, []
+        )
+
+        with sqlite3.connect(self.database_path) as connection:
+            saved = connection.execute(
+                "SELECT transcript FROM lessons WHERE id = ?",
+                (lesson_id,)
+            ).fetchone()[0]
+
+        import json
+        restored = json.loads(saved)
+        related = restored[0]["related_frames"][0]
+        self.assertEqual(related["match_type"], "nearest_fallback")
+        self.assertEqual(
+            related["offset_from_segment_midpoint_seconds"], -1.5
+        )
+        self.assertEqual(related["path"], "frames/frame_0.jpg")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,136 @@
+import re
+
+TRADING_KEYWORDS = list(dict.fromkeys([
+    # English
+    "call", "put", "buy", "sell", "entry", "exit",
+    "candle", "support", "resistance", "breakout",
+    "trend", "expiry", "signal", "market", "trade",
+    "price", "bullish", "bearish", "gap", "filling",
+    "wick", "body", "high", "low",
+
+    # Hindi
+    "कॉल", "पुट", "बाय", "सेल", "सेलर", "बायर",
+    "रेड कैंडल", "ग्रीन कैंडल", "कैंडल", "केंडल",
+    "किंडल", "विक", "बॉडी", "हाई", "लो",
+    "सपोर्ट", "रेजिस्टेंस", "मार्केट", "मारकेट",
+    "ट्रेंड", "अपट्रेंड", "डाउनट्रेंड", "ब्रेकआउट",
+    "क्लोज", "प्राइस", "लेवल", "स्ट्रक्चर",
+    "गैप", "रिवर्सल", "ग्रिन", "लाश्ट",
+
+    # Urdu
+    "کال", "پوٹ", "خرید", "فروخت", "انٹری", "ایگزٹ",
+    "کینڈل", "سپورٹ", "ریزسٹنس", "بریک آؤٹ",
+    "ٹرینڈ", "ایکسپائری", "سگنل", "مارکیٹ",
+    "ٹریڈ", "قیمت", "تیزی", "مندی", "گیپ",
+    "وک", "باڈی", "ہائی", "لو", "لیول",
+    "ریورسل", "پرائس ریجیکشن",
+
+    # Common English strategy terms
+    "error candle", "reversal", "price rejection",
+    "false breakout", "wick rejection", "body rejection",
+    "gap filling"
+]))
+
+# Words indicating an actual trading action
+ACTION_KEYWORDS = [
+    "buy", "sell", "enter", "entry", "exit",
+    "wait", "take", "avoid", "place", "mark",
+    "close", "break", "hold", "reject", "continue",
+    "should", "must", "need to", "look for",
+
+    "लेना", "लेने", "लें", "रखना", "रखें", "रखी", "रखि", "रख",
+    "करना", "करें", "चाहिए",
+    "बनाना", "बनाए", "इंतजार", "क्लोज",
+    "ब्रेक", "देखना",
+
+    "لیں", "لینا", "رکھیں", "رکھنا", "کریں",
+    "کرنا", "ہوگا", "چاہیے", "انتظار",
+    "خریدیں", "بیچیں", "بند کریں"
+]
+
+# Words indicating a condition
+CONDITION_KEYWORDS = [
+    "if", "when", "whenever", "once",
+    "after", "before", "until", "unless",
+    "जब", "जब भी", "अगर", "यदि",
+    "جب", "جب بھی", "اگر"
+]
+
+# General conversation that should not become trading rules
+IGNORE_PHRASES = [
+    "तो चलो", "अब में आपको", "अब मैं आपको",
+    "थोड़ा एडवान्स", "सिखाता हूं",
+    "आपको वीडियो", "यूटूब पर",
+    "समझ रहे हैं", "बेसिक रूल है"
+]
+
+
+def contains_keyword(text, keywords):
+    text = text.casefold()
+    for word in keywords:
+        word = word.casefold()
+        if re.fullmatch(r'[^\w]+', word):
+            continue
+        pattern = r'(?<!\w)' + re.escape(word) + r'(?!\w)'
+        if re.search(pattern, text):
+            return True
+    return False
+
+
+def is_rule_candidate(sentence):
+    sentence = sentence.strip()
+
+    if len(sentence) < 25:
+        return False
+
+    if contains_keyword(sentence, IGNORE_PHRASES):
+        return False
+
+    if not contains_keyword(sentence, TRADING_KEYWORDS):
+        return False
+
+    has_action = contains_keyword(sentence, ACTION_KEYWORDS)
+    has_condition = contains_keyword(sentence, CONDITION_KEYWORDS)
+
+    # A trading instruction must contain an action.
+    # Conditions make the candidate stronger.
+    return has_action and has_condition
+
+
+def extract_rule_candidates(transcript):
+    candidates = []
+    seen = set()
+
+    for segment in transcript:
+        text = segment.get("text", "").strip()
+
+        sentences = re.split(r'(?<=[.!?۔])\s+', text)
+
+        for sentence in sentences:
+            sentence = sentence.strip()
+
+            if not sentence:
+                continue
+
+            if not is_rule_candidate(sentence):
+                continue
+
+            key = sentence.casefold()
+
+            if key in seen:
+                continue
+
+            seen.add(key)
+
+            candidates.append({
+                "start": segment.get("start"),
+                "end": segment.get("end"),
+                "rule_text": sentence,
+                "verified": False
+            })
+
+    return candidates
+
+
+if __name__ == "__main__":
+    print("Trading Rule Extractor Ready")

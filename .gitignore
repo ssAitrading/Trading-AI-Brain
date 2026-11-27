@@ -1,0 +1,30 @@
+# Secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Media and lesson data
+lesson_output/
+uploaded_lessons/
+uploaded_videos/
+upload_chunks/
+
+# Backups and temporary files
+*.bak
+*.backup
+*.tar.gz
+
+# OS files
+.DS_Store

@@ -1,0 +1,148 @@
+import re
+
+TRADING_KEYWORDS = list(dict.fromkeys([
+    # English
+    "call", "put", "buy", "sell", "entry", "exit",
+    "candle", "support", "resistance", "breakout",
+    "trend", "expiry", "signal", "market", "trade",
+    "price", "bullish", "bearish", "gap", "filling", "news",
+    "wick", "body", "high", "low",
+
+    # Hindi
+    "कॉल", "पुट", "बाय", "सेल", "सेलर", "बायर",
+    "रेड कैंडल", "ग्रीन कैंडल", "कैंडल", "केंडल",
+    "किंडल", "विक", "बॉडी", "हाई", "लो",
+    "सपोर्ट", "रेजिस्टेंस", "मार्केट", "मारकेट",
+    "ट्रेंड", "अपट्रेंड", "डाउनट्रेंड", "ब्रेकआउट",
+    "क्लोज", "प्राइस", "लेवल", "स्ट्रक्चर",
+    "गैप", "रिवर्सल", "ग्रिन", "लाश्ट",
+
+    # Urdu
+    "کال", "پوٹ", "خرید", "فروخت", "انٹری", "ایگزٹ",
+    "کینڈل", "کندل", "سپورٹ", "ریزسٹنس", "بریک آؤٹ",
+    "ٹرینڈ", "ایکسپائری", "سگنل", "مارکیٹ",
+    "ٹریڈ", "قیمت", "تیزی", "مندی", "گیپ",
+    "وک", "باڈی", "ہائی", "لو", "لیول",
+    "ریورسل", "پرائس ریجیکشن",
+
+    # Common English strategy terms
+    "error candle", "reversal", "price rejection",
+    "false breakout", "wick rejection", "body rejection",
+    "gap filling"
+]))
+
+# Words indicating an actual trading action
+ACTION_KEYWORDS = [
+    "buy", "sell", "enter", "exit",
+    "wait", "take", "avoid", "place", "hold", "reject",
+    "خریدیں", "بیچیں", "بند کریں",
+    "لیں گے", "لینا ہے", "لینا",
+    "انٹر ہو جائیں",
+    "رکھ دینا", "رکھی دینا",
+    "بنانی ہے",
+    "لیں", "انتظار",
+    "رکھنا ہے", "رکھنا", "رکھیں", "رکھو",
+    "دیکھنا", "دیکھتا", "دیکھتے", "دیکھیں",
+    "انتظار کرنا", "ٹریڈ لو",
+    "انٹر ہوں گے", "جا سکتے ہیں",
+    "کر سکتے ہو", "کنسیڈر کرنا ہے",
+    "ब्रेक", "इंतजार", "लें"
+]
+
+# Words indicating a condition
+CONDITION_KEYWORDS = [
+    "if", "when", "whenever", "once",
+    "after", "before", "until", "unless",
+    "जब", "जब भी", "अगर", "यदि",
+    "جب", "جب بھی", "اگر"
+]
+
+# General conversation that should not become trading rules
+IGNORE_PHRASES = [
+    "तो चलो", "अब में आपको", "अब मैं आपको",
+    "थोड़ा एडवान्स", "सिखाता हूं",
+    "आपको वीडियो", "यूटूब पर",
+    "समझ रहे हैं", "बेसिक रूल है"
+]
+
+
+def contains_keyword(text, keywords):
+    text = text.casefold()
+    for word in keywords:
+        word = word.casefold()
+        if re.fullmatch(r'[^\w]+', word):
+            continue
+        pattern = r'(?<!\w)' + re.escape(word) + r'(?!\w)'
+        if re.search(pattern, text):
+            return True
+    return False
+
+
+def classify_rule_candidate(sentence):
+    sentence = sentence.strip()
+
+    if len(sentence) < 15:
+        return "reject"
+
+    if contains_keyword(sentence, IGNORE_PHRASES):
+        return "reject"
+
+    if not contains_keyword(sentence, TRADING_KEYWORDS):
+        return "reject"
+
+    has_action = contains_keyword(sentence, ACTION_KEYWORDS)
+    has_condition = contains_keyword(sentence, CONDITION_KEYWORDS)
+
+    if not has_action:
+        return "reject"
+
+    if has_condition:
+        return "strong"
+
+    return "review"
+
+
+def is_rule_candidate(sentence):
+    return classify_rule_candidate(sentence) != "reject"
+
+
+def extract_rule_candidates(transcript):
+    candidates = []
+    seen = set()
+
+    for segment in transcript:
+        text = segment.get("text", "").strip()
+
+        sentences = re.split(r'(?<=[.!?۔])\s+', text)
+
+        for sentence in sentences:
+            sentence = sentence.strip()
+
+            if not sentence:
+                continue
+
+            confidence_level = classify_rule_candidate(sentence)
+
+            if confidence_level == "reject":
+                continue
+
+            key = sentence.casefold()
+
+            if key in seen:
+                continue
+
+            seen.add(key)
+
+            candidates.append({
+                "start": segment.get("start"),
+                "end": segment.get("end"),
+                "rule_text": sentence,
+                "confidence_level": confidence_level,
+                "verified": False
+            })
+
+    return candidates
+
+
+if __name__ == "__main__":
+    print("Trading Rule Extractor Ready")

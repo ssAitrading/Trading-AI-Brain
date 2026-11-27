@@ -1,0 +1,7 @@
+streamlit==1.67.0
+fastapi==0.165.0
+uvicorn==0.54.0
+faster-whisper==1.2.1
+moviepy==2.2.1
+opencv-python-headless==5.1.0.95
+yfinance==1.8.0

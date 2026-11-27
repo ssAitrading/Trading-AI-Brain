@@ -126,6 +126,64 @@ def save_trading_rules(rules, lesson_id):
     print(f"Duplicate Rules Skipped: {duplicate_count}")
 
 
+def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
+    """Save a lesson and its eligible Strong rules in one atomic transaction."""
+    connection = connect_db()
+    saved_count = 0
+    duplicate_count = 0
+
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            INSERT INTO lessons
+            (lesson_name, transcript, video_info, frames)
+            VALUES (?, ?, ?, ?)
+        """, (
+            lesson_name,
+            json.dumps(transcript, ensure_ascii=False),
+            json.dumps(video_info, ensure_ascii=False),
+            json.dumps(frames, ensure_ascii=False)
+        ))
+        lesson_id = cursor.lastrowid
+
+        cursor.execute("SELECT rule_description FROM trading_rules")
+        existing_rules = {
+            " ".join(row[0].casefold().split())
+            for row in cursor.fetchall()
+        }
+
+        for rule in rules:
+            if rule.get("confidence_level") != "strong":
+                continue
+
+            rule_text = rule["rule_text"]
+            normalized = " ".join(rule_text.casefold().split())
+
+            if normalized in existing_rules:
+                duplicate_count += 1
+                continue
+
+            cursor.execute("""
+                INSERT INTO trading_rules
+                (rule_name, rule_description, source_lesson_id, verified)
+                VALUES (?, ?, ?, ?)
+            """, (rule_text[:100], rule_text, lesson_id, 0))
+
+            existing_rules.add(normalized)
+            saved_count += 1
+
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    print(f"Strong Trading Rules Saved: {saved_count}")
+    print(f"Duplicate Rules Skipped: {duplicate_count}")
+    return lesson_id
+
+
 def approve_review_rule(rule, lesson_id):
     if rule.get("confidence_level") != "review":
         print("Only Review Rules can be approved here.")

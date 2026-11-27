@@ -1,0 +1,91 @@
+import os
+import sys
+import tempfile
+import types
+import unittest
+from unittest.mock import Mock, patch
+
+
+cv2_stub = types.ModuleType("cv2")
+cv2_stub.CAP_PROP_FPS = 1
+cv2_stub.VideoCapture = object
+cv2_stub.imwrite = lambda path, frame: True
+sys.modules.setdefault("cv2", cv2_stub)
+
+import visual_analyzer
+
+
+class FakeCapture:
+    def __init__(self, fps=2.0, frames=None, opened=True):
+        self.fps = fps
+        self.frames = list(frames or [])
+        self.opened = opened
+        self.released = False
+
+    def isOpened(self):
+        return self.opened
+
+    def get(self, prop):
+        return self.fps
+
+    def read(self):
+        if not self.frames:
+            return False, None
+        return True, self.frames.pop(0)
+
+    def release(self):
+        self.released = True
+
+
+class VisualAnalyzerTests(unittest.TestCase):
+    def test_extracts_frames_with_timestamp_metadata(self):
+        capture = FakeCapture(fps=2, frames=["f0", "f1", "f2", "f3", "f4"])
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture), \
+                 patch.object(visual_analyzer.cv2, "imwrite", return_value=True):
+                result = visual_analyzer.extract_frames(
+                    "lesson.mp4", folder, interval=1, include_metadata=True
+                )
+
+        self.assertEqual([item["frame_number"] for item in result], [0, 2, 4])
+        self.assertEqual([item["timestamp"] for item in result], [0.0, 1.0, 2.0])
+        self.assertTrue(all(os.path.dirname(item["path"]) == folder for item in result))
+        self.assertTrue(capture.released)
+
+    def test_preserves_legacy_list_of_paths_return(self):
+        capture = FakeCapture(fps=1, frames=["f0", "f1"])
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture), \
+                 patch.object(visual_analyzer.cv2, "imwrite", return_value=True):
+                result = visual_analyzer.extract_frames("lesson.mp4", folder, interval=1)
+
+        self.assertTrue(all(isinstance(path, str) for path in result))
+        self.assertEqual(len(result), 2)
+        self.assertTrue(capture.released)
+
+    def test_invalid_interval_is_rejected(self):
+        with self.assertRaises(ValueError):
+            visual_analyzer.extract_frames("lesson.mp4", interval=0)
+
+    def test_invalid_fps_returns_empty_and_releases_capture(self):
+        capture = FakeCapture(fps=0, frames=["f0"])
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture):
+                result = visual_analyzer.extract_frames("lesson.mp4", folder)
+
+        self.assertEqual(result, [])
+        self.assertTrue(capture.released)
+
+    def test_failed_frame_write_raises_and_releases_capture(self):
+        capture = FakeCapture(fps=1, frames=["f0"])
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture), \
+                 patch.object(visual_analyzer.cv2, "imwrite", return_value=False):
+                with self.assertRaises(OSError):
+                    visual_analyzer.extract_frames("lesson.mp4", folder)
+
+        self.assertTrue(capture.released)
+
+
+if __name__ == "__main__":
+    unittest.main()

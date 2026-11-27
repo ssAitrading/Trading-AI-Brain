@@ -6,6 +6,7 @@ Usage:
 import argparse
 import json
 import os
+import sqlite3
 import sys
 import tempfile
 from pathlib import Path
@@ -51,6 +52,12 @@ def main():
             frames = result.get("frames", [])
             transcript = result.get("transcript", [])
 
+            with sqlite3.connect("trading_ai_memory.db") as connection:
+                saved_lesson = connection.execute(
+                    "SELECT id FROM lessons WHERE id = ?",
+                    (result.get("lesson_id"),)
+                ).fetchone()
+
             checks = {
                 "audio file exists and is non-empty": audio_path.is_file()
                 and audio_path.stat().st_size > 0,
@@ -59,8 +66,7 @@ def main():
                 "transcript segments include frame links": all(
                     "related_frames" in segment for segment in transcript
                 ),
-                "lesson database contains the processed lesson": result.get("lesson_id")
-                is not None,
+                "processed lesson is present in SQLite": saved_lesson is not None,
             }
 
             print("\nREAL PIPELINE CHECKS:")

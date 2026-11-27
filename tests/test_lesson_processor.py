@@ -103,6 +103,37 @@ class LessonProcessorTests(unittest.TestCase):
             [{"path": "frame_0.jpg", "timestamp": 0.0}]
         )
 
+    def test_transcript_diagnostics_survive_frame_linking(self):
+        transcript = [{
+            "start": 1.0,
+            "end": 2.0,
+            "text": "Wait for support.",
+            "detected_language": "ur",
+            "language_probability": 0.98,
+            "avg_logprob": -0.2,
+            "no_speech_prob": 0.01,
+            "compression_ratio": 1.1
+        }]
+
+        linked = lesson_processor._link_transcript_to_frames(
+            transcript,
+            [{"path": "frame_0.jpg", "timestamp": 1.5}]
+        )
+
+        for field in (
+            "detected_language",
+            "language_probability",
+            "avg_logprob",
+            "no_speech_prob",
+            "compression_ratio"
+        ):
+            self.assertEqual(linked[0][field], transcript[0][field])
+
+        self.assertEqual(
+            linked[0]["related_frames"],
+            [{"path": "frame_0.jpg", "timestamp": 1.5}]
+        )
+
     def test_invalid_video_returns_failure_without_processing(self):
         with patch.object(lesson_processor, "initialize_database") as initialize:
             success, message = lesson_processor.process_lesson("missing.mp4")

@@ -78,6 +78,9 @@ def process_lesson(video_path, lesson_name="Trading Lesson"):
         if not isinstance(transcript, list):
             return False, "Transcription returned an invalid result."
 
+        if not transcript:
+            return False, "Transcription returned no speech segments; lesson was not saved."
+
         rules = extract_rule_candidates(transcript)
         print("Trading rule candidates found:", len(rules))
 

@@ -78,12 +78,29 @@ def transcribe_audio(
     )
 
     transcript = []
+    detected_language = getattr(info, "language", None)
+    language_probability = getattr(info, "language_probability", None)
+
     for segment in segments:
-        transcript.append({
+        item = {
             "start": float(segment.start),
             "end": float(segment.end),
             "text": segment.text.strip()
-        })
+        }
+
+        # Preserve model diagnostics when the installed Whisper version exposes
+        # them. These are review signals, not calibrated accuracy scores.
+        for field in ("avg_logprob", "no_speech_prob", "compression_ratio"):
+            value = getattr(segment, field, None)
+            if value is not None:
+                item[field] = float(value)
+
+        if detected_language is not None:
+            item["detected_language"] = detected_language
+        if language_probability is not None:
+            item["language_probability"] = float(language_probability)
+
+        transcript.append(item)
 
     return transcript
 

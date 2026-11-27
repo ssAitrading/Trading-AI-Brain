@@ -1,0 +1,66 @@
+import sys
+import types
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+
+# The model is replaced in each test; no Whisper weights or native runtime
+# are downloaded in the unit-test job.
+whisper_stub = types.ModuleType("faster_whisper")
+whisper_stub.WhisperModel = object
+sys.modules.setdefault("faster_whisper", whisper_stub)
+
+import transcription
+
+
+class FakeWhisperModel:
+    def __init__(self, segments):
+        self.segments = segments
+        self.call_args = None
+
+    def transcribe(self, audio_path, **kwargs):
+        self.call_args = (audio_path, kwargs)
+        return iter(self.segments), SimpleNamespace(language="ur")
+
+
+class TranscriptionTests(unittest.TestCase):
+    def test_returns_timestamped_transcript_segments(self):
+        model = FakeWhisperModel([
+            SimpleNamespace(start=1.25, end=2.5, text="  Price support پر ہے  "),
+            SimpleNamespace(start=3, end=4, text="Wait for confirmation.")
+        ])
+
+        with patch.object(transcription, "_load_model", return_value=model):
+            result = transcription.transcribe_audio("lesson.wav")
+
+        self.assertEqual(result, [
+            {"start": 1.25, "end": 2.5, "text": "Price support پر ہے"},
+            {"start": 3.0, "end": 4.0, "text": "Wait for confirmation."}
+        ])
+
+    def test_passes_urdu_default_and_trading_prompt_to_model(self):
+        model = FakeWhisperModel([])
+        with patch.object(transcription, "_load_model", return_value=model):
+            transcription.transcribe_audio("lesson.wav")
+
+        audio_path, options = model.call_args
+        self.assertEqual(audio_path, "lesson.wav")
+        self.assertEqual(options["language"], "ur")
+        self.assertIn("Support, Resistance", options["initial_prompt"])
+        self.assertEqual(options["beam_size"], 5)
+
+    def test_allows_language_auto_detection_when_requested(self):
+        model = FakeWhisperModel([])
+        with patch.object(transcription, "_load_model", return_value=model):
+            transcription.transcribe_audio("lesson.wav", language=None)
+
+        self.assertIsNone(model.call_args[1]["language"])
+
+    def test_rejects_missing_audio_path(self):
+        with self.assertRaises(ValueError):
+            transcription.transcribe_audio("")
+
+
+if __name__ == "__main__":
+    unittest.main()

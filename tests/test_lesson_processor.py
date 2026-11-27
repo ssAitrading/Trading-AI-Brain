@@ -1,0 +1,112 @@
+import json
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import lesson_processor
+
+
+class LessonProcessorTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.previous_cwd = os.getcwd()
+        os.chdir(self.temp_dir.name)
+
+        self.video_path = os.path.abspath("sample_lesson.mp4")
+        with open(self.video_path, "wb") as video_file:
+            video_file.write(b"test video placeholder")
+
+        self.lesson_counter = 0
+
+    def tearDown(self):
+        os.chdir(self.previous_cwd)
+        self.temp_dir.cleanup()
+
+    def _save_lesson(self, *args):
+        self.lesson_counter += 1
+        return self.lesson_counter
+
+    def _frames(self, video_path, output_folder, interval, include_metadata):
+        os.makedirs(output_folder, exist_ok=True)
+        return [
+            {
+                "path": os.path.join(output_folder, "frame_0.jpg"),
+                "frame_number": 0,
+                "timestamp": 0.0
+            },
+            {
+                "path": os.path.join(output_folder, "frame_300.jpg"),
+                "frame_number": 300,
+                "timestamp": 10.0
+            }
+        ]
+
+    def _patch_pipeline(self):
+        return (
+            patch.object(lesson_processor, "initialize_database"),
+            patch.object(lesson_processor, "get_video_info", return_value={
+                "fps": 30.0, "frames": 600.0, "width": 1280.0, "height": 720.0
+            }),
+            patch.object(lesson_processor, "extract_audio", return_value=True),
+            patch.object(lesson_processor, "transcribe_audio", return_value=[
+                {"start": 1.0, "end": 2.0, "text": "Wait for support."},
+                {"start": 9.0, "end": 11.0, "text": "Confirm the breakout."}
+            ]),
+            patch.object(lesson_processor, "extract_rule_candidates", return_value=[]),
+            patch.object(lesson_processor, "extract_frames", side_effect=self._frames),
+            patch.object(lesson_processor, "save_lesson", side_effect=self._save_lesson),
+            patch.object(lesson_processor, "save_trading_rules")
+        )
+
+    def test_each_lesson_gets_unique_artifact_directory(self):
+        patches = self._patch_pipeline()
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7]:
+            first = lesson_processor.process_lesson(self.video_path, "Lesson One")
+            second = lesson_processor.process_lesson(self.video_path, "Lesson Two")
+
+        self.assertTrue(first[0], first[1])
+        self.assertTrue(second[0], second[1])
+
+        lesson_files = []
+        for root, _, files in os.walk("lesson_output"):
+            if "lesson_data.json" in files:
+                lesson_files.append(os.path.join(root, "lesson_data.json"))
+
+        self.assertEqual(len(lesson_files), 2)
+        self.assertNotEqual(os.path.dirname(lesson_files[0]), os.path.dirname(lesson_files[1]))
+
+    def test_transcript_segments_are_linked_to_video_frames(self):
+        linked = lesson_processor._link_transcript_to_frames(
+            [{"start": 1.0, "end": 2.0, "text": "A rule"}],
+            [
+                {"path": "frame_0.jpg", "timestamp": 0.0},
+                {"path": "frame_10.jpg", "timestamp": 10.0}
+            ]
+        )
+
+        self.assertEqual(
+            linked[0]["related_frames"],
+            [{"path": "frame_0.jpg", "timestamp": 0.0}]
+        )
+
+    def test_invalid_video_returns_failure_without_processing(self):
+        with patch.object(lesson_processor, "initialize_database") as initialize:
+            success, message = lesson_processor.process_lesson("missing.mp4")
+
+        self.assertFalse(success)
+        self.assertIn("does not exist", message)
+        initialize.assert_not_called()
+
+    def test_no_audio_returns_clear_failure(self):
+        with patch.object(lesson_processor, "initialize_database"), \
+             patch.object(lesson_processor, "get_video_info", return_value={"fps": 30}), \
+             patch.object(lesson_processor, "extract_audio", return_value=False):
+            success, message = lesson_processor.process_lesson(self.video_path)
+
+        self.assertFalse(success)
+        self.assertIn("Audio extraction failed", message)
+
+
+if __name__ == "__main__":
+    unittest.main()

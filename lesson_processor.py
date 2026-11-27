@@ -5,7 +5,7 @@ import uuid
 from video_processor import extract_audio, get_video_info
 from transcription import transcribe_audio
 from visual_analyzer import extract_frames
-from lesson_database import initialize_database, save_lesson, save_trading_rules
+from lesson_database import initialize_database, save_lesson_with_rules
 from rule_extractor import extract_rule_candidates
 
 
@@ -110,14 +110,13 @@ def process_lesson(video_path, lesson_name="Trading Lesson"):
             "lesson_data_path": output_path
         }
 
-        lesson_id = save_lesson(
+        lesson_id = save_lesson_with_rules(
             lesson_name,
             linked_transcript,
             video_metadata,
-            frames
+            frames,
+            rules
         )
-
-        save_trading_rules(rules, lesson_id)
 
         result = {
             "lesson_id": lesson_id,

@@ -22,18 +22,24 @@ def _link_transcript_to_frames(transcript, frames):
             if start <= float(frame["timestamp"]) <= end
         ]
 
+        match_type = "within_segment"
+        midpoint = (start + end) / 2
         if not related and frames:
-            midpoint = (start + end) / 2
             nearest = min(
                 frames,
                 key=lambda frame: abs(float(frame["timestamp"]) - midpoint)
             )
             related = [nearest]
+            match_type = "nearest_fallback"
 
         item["related_frames"] = [
             {
                 "path": frame["path"],
-                "timestamp": frame["timestamp"]
+                "timestamp": frame["timestamp"],
+                "match_type": match_type,
+                "offset_from_segment_midpoint_seconds": round(
+                    float(frame["timestamp"]) - midpoint, 3
+                )
             }
             for frame in related
         ]

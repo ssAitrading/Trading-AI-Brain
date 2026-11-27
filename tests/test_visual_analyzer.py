@@ -12,6 +12,10 @@ cv2_stub.VideoCapture = object
 cv2_stub.imwrite = lambda path, frame: True
 cv2_stub.imwrite = lambda path, frame: True
 sys.modules.setdefault("cv2", cv2_stub)
+cv2_module = sys.modules["cv2"]
+cv2_module.CAP_PROP_FPS = 1
+cv2_module.VideoCapture = object
+cv2_module.imwrite = lambda path, frame: True
 
 import visual_analyzer
 

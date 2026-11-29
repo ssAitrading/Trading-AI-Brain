@@ -187,5 +187,68 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(related["path"], "frames/frame_0.jpg")
 
 
+
+    def test_database_connections_enforce_foreign_keys(self):
+        connection = lesson_database.connect_db()
+        try:
+            enabled = connection.execute("PRAGMA foreign_keys").fetchone()[0]
+        finally:
+            connection.close()
+
+        self.assertEqual(enabled, 1)
+
+    def test_strong_rule_cannot_reference_a_missing_lesson(self):
+        rule = {
+            "rule_text": "If price reaches support, wait for confirmation.",
+            "confidence_level": "strong"
+        }
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            lesson_database.save_trading_rules([rule], 999999)
+
+        with sqlite3.connect(self.database_path) as connection:
+            count = connection.execute(
+                "SELECT COUNT(*) FROM trading_rules"
+            ).fetchone()[0]
+
+        self.assertEqual(count, 0)
+
+    def test_review_rule_approval_saves_verified_rule_for_existing_lesson(self):
+        lesson_id = lesson_database.save_lesson("Approval source", [], {}, [])
+        rule = {
+            "rule_text": "Wait for confirmation after a breakout.",
+            "confidence_level": "review"
+        }
+
+        approved = lesson_database.approve_review_rule(rule, lesson_id)
+
+        with sqlite3.connect(self.database_path) as connection:
+            saved = connection.execute(
+                "SELECT rule_description, source_lesson_id, verified "
+                "FROM trading_rules"
+            ).fetchall()
+
+        self.assertTrue(approved)
+        self.assertEqual(
+            saved,
+            [("Wait for confirmation after a breakout.", lesson_id, 1)]
+        )
+
+    def test_review_rule_approval_rejects_missing_source_lesson(self):
+        rule = {
+            "rule_text": "Wait for confirmation after a breakout.",
+            "confidence_level": "review"
+        }
+
+        approved = lesson_database.approve_review_rule(rule, 999999)
+
+        with sqlite3.connect(self.database_path) as connection:
+            count = connection.execute(
+                "SELECT COUNT(*) FROM trading_rules"
+            ).fetchone()[0]
+
+        self.assertFalse(approved)
+        self.assertEqual(count, 0)
+
 if __name__ == "__main__":
     unittest.main()

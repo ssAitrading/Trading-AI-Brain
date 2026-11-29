@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - step-2-lesson-learning
+      - safe-improvements/**
   pull_request:
     branches:
       - main

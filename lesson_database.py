@@ -7,7 +7,10 @@ DB_NAME = "trading_ai_memory.db"
 
 
 def connect_db():
-    return sqlite3.connect(DB_NAME)
+    connection = sqlite3.connect(DB_NAME)
+    # SQLite does not enforce declared foreign keys unless enabled per connection.
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
 
 
 def initialize_database():
@@ -88,43 +91,42 @@ if __name__ == "__main__":
 
 def save_trading_rules(rules, lesson_id):
     connection = connect_db()
-    cursor = connection.cursor()
-
-    cursor.execute("SELECT rule_description FROM trading_rules")
-    existing_rules = {
-        " ".join(row[0].casefold().split())
-        for row in cursor.fetchall()
-    }
-
     saved_count = 0
     duplicate_count = 0
 
-    for rule in rules:
-        if rule.get("confidence_level") != "strong":
-            continue
+    try:
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute("SELECT rule_description FROM trading_rules")
+            existing_rules = {
+                " ".join(row[0].casefold().split())
+                for row in cursor.fetchall()
+            }
 
-        rule_text = rule["rule_text"]
-        normalized = " ".join(rule_text.casefold().split())
+            for rule in rules:
+                if rule.get("confidence_level") != "strong":
+                    continue
 
-        if normalized in existing_rules:
-            duplicate_count += 1
-            continue
+                rule_text = rule["rule_text"]
+                normalized = " ".join(rule_text.casefold().split())
 
-        cursor.execute("""
-            INSERT INTO trading_rules
-            (rule_name, rule_description, source_lesson_id, verified)
-            VALUES (?, ?, ?, ?)
-        """, (rule_text[:100], rule_text, lesson_id, 0))
+                if normalized in existing_rules:
+                    duplicate_count += 1
+                    continue
 
-        existing_rules.add(normalized)
-        saved_count += 1
+                cursor.execute("""
+                    INSERT INTO trading_rules
+                    (rule_name, rule_description, source_lesson_id, verified)
+                    VALUES (?, ?, ?, ?)
+                """, (rule_text[:100], rule_text, lesson_id, 0))
 
-    connection.commit()
-    connection.close()
+                existing_rules.add(normalized)
+                saved_count += 1
+    finally:
+        connection.close()
 
     print(f"Strong Trading Rules Saved: {saved_count}")
     print(f"Duplicate Rules Skipped: {duplicate_count}")
-
 
 def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
     """Save a lesson and its eligible Strong rules in one atomic transaction."""
@@ -190,33 +192,38 @@ def approve_review_rule(rule, lesson_id):
         return False
 
     connection = connect_db()
-    cursor = connection.cursor()
+    try:
+        with connection:
+            cursor = connection.cursor()
 
-    rule_text = rule["rule_text"]
-    normalized = " ".join(rule_text.casefold().split())
+            cursor.execute("SELECT 1 FROM lessons WHERE id = ?", (lesson_id,))
+            if cursor.fetchone() is None:
+                print("Source lesson does not exist; review rule was not saved.")
+                return False
 
-    cursor.execute("SELECT rule_description FROM trading_rules")
-    existing_rules = {
-        " ".join(row[0].casefold().split())
-        for row in cursor.fetchall()
-    }
+            rule_text = rule["rule_text"]
+            normalized = " ".join(rule_text.casefold().split())
 
-    if normalized in existing_rules:
+            cursor.execute("SELECT rule_description FROM trading_rules")
+            existing_rules = {
+                " ".join(row[0].casefold().split())
+                for row in cursor.fetchall()
+            }
+
+            if normalized in existing_rules:
+                print("Duplicate Review Rule Skipped!")
+                return False
+
+            cursor.execute("""
+                INSERT INTO trading_rules
+                (rule_name, rule_description, source_lesson_id, verified)
+                VALUES (?, ?, ?, ?)
+            """, (rule_text[:100], rule_text, lesson_id, 1))
+
+        print("Review Rule Approved and Saved!")
+        return True
+    finally:
         connection.close()
-        print("Duplicate Review Rule Skipped!")
-        return False
-
-    cursor.execute("""
-        INSERT INTO trading_rules
-        (rule_name, rule_description, source_lesson_id, verified)
-        VALUES (?, ?, ?, ?)
-    """, (rule_text[:100], rule_text, lesson_id, 1))
-
-    connection.commit()
-    connection.close()
-
-    print("Review Rule Approved and Saved!")
-    return True
 
 
 #     def approve_review_rule(rule, lesson_id):

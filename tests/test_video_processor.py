@@ -73,5 +73,27 @@ class VideoProcessorTests(unittest.TestCase):
         capture.release.assert_called_once()
 
 
+    def test_video_info_returns_none_and_releases_unopened_capture(self):
+        capture = unittest.mock.Mock()
+        capture.isOpened.return_value = False
+
+        cv2 = sys.modules["cv2"]
+        cv2.VideoCapture = object
+
+        with patch.object(video_processor.cv2, "VideoCapture", return_value=capture):
+            info = video_processor.get_video_info("broken.mp4")
+
+        self.assertIsNone(info)
+        capture.release.assert_called_once()
+
+    def test_audio_extraction_returns_false_when_clip_cannot_open(self):
+        with patch.object(
+            video_processor,
+            "VideoFileClip",
+            side_effect=RuntimeError("cannot open video")
+        ):
+            self.assertFalse(video_processor.extract_audio("broken.mp4"))
+
+
 if __name__ == "__main__":
     unittest.main()

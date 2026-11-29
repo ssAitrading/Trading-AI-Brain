@@ -250,5 +250,43 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertFalse(approved)
         self.assertEqual(count, 0)
 
+
+    def test_review_rule_cannot_be_approved_twice(self):
+        lesson_id = lesson_database.save_lesson("Duplicate approval", [], {}, [])
+        rule = {
+            "rule_text": "Wait for confirmation after a breakout.",
+            "confidence_level": "review"
+        }
+
+        first_result = lesson_database.approve_review_rule(rule, lesson_id)
+        second_result = lesson_database.approve_review_rule(rule, lesson_id)
+
+        with sqlite3.connect(self.database_path) as connection:
+            saved = connection.execute(
+                "SELECT COUNT(*) FROM trading_rules WHERE rule_description = ?",
+                (rule["rule_text"],)
+            ).fetchone()[0]
+
+        self.assertTrue(first_result)
+        self.assertFalse(second_result)
+        self.assertEqual(saved, 1)
+
+    def test_strong_rule_cannot_use_review_approval_path(self):
+        lesson_id = lesson_database.save_lesson("Approval gate", [], {}, [])
+        rule = {
+            "rule_text": "If price reaches support, wait for confirmation.",
+            "confidence_level": "strong"
+        }
+
+        approved = lesson_database.approve_review_rule(rule, lesson_id)
+
+        with sqlite3.connect(self.database_path) as connection:
+            count = connection.execute(
+                "SELECT COUNT(*) FROM trading_rules"
+            ).fetchone()[0]
+
+        self.assertFalse(approved)
+        self.assertEqual(count, 0)
+
 if __name__ == "__main__":
     unittest.main()

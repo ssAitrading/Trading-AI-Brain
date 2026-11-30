@@ -1,0 +1,70 @@
+# Rule Extractor Review and Next-Step Design
+
+**Status:** Audit complete; implementation changes intentionally deferred until labeled teacher examples are available.
+
+## Current behavior confirmed in `rule_extractor.py`
+
+1. A sentence shorter than 15 characters is rejected.
+2. A sentence is rejected unless it contains at least one configured trading keyword and one configured action keyword.
+3. If it also contains any configured condition keyword, it is labeled `strong`; otherwise it is labeled `review`.
+4. Candidate splitting depends on punctuation. Repeated sentence text is deduplicated, and the containing transcript segment's timestamps are retained.
+5. Extracted candidates are marked `verified: False`.
+
+## Main correctness risks
+
+### 1. Keyword co-occurrence is not rule understanding
+
+The classifier checks whether an action word and a condition word occur somewhere in the same sentence. It does not establish that the condition actually governs the action.
+
+For example, a sentence can mention a trading condition in one clause and an unrelated instruction in another. The current classifier may still label it Strong. Strong therefore means only “matched the current keyword heuristic,” not “teacher rule verified.”
+
+### 2. Important strategy statements can be missed
+
+A teacher may describe a setup without using one of the configured action words, or may explain a chart visually. Such a sentence can be rejected even when it contains useful strategy information.
+
+### 3. Punctuation and multilingual wording affect extraction
+
+The splitter relies on punctuation such as periods and Urdu full stops. Missing punctuation can combine multiple ideas; ASR punctuation can split one idea incorrectly. Keyword matching also needs testing against real Urdu/Hindi transcript variants.
+
+### 4. Candidate confidence can be misunderstood downstream
+
+The database currently stores only Strong candidates automatically; Review candidates require explicit approval. Keep that safety gate. Do not treat the Strong label as teacher approval or proven trading validity.
+
+## Recommended next design
+
+Do not expand keyword lists or rewrite the classifier based on intuition. First build a small, human-labeled benchmark from actual teacher transcript excerpts.
+
+Each benchmark example should contain:
+
+- Exact transcript sentence or excerpt (preserve original wording).
+- Video/source identifier and start/end timestamps.
+- Human label: `rule_candidate`, `context_only`, `ambiguous`, or `not_rule`.
+- Strategy topic, if known (support/resistance, breakout/retest, gap, momentum, continuation, or Candle Close in Candle).
+- Evidence note explaining why the label was chosen.
+- Whether chart/video-frame review is required.
+
+Then evaluate precision and recall separately. In particular, measure false Strong classifications and missed genuine rule candidates. Only after examples are reviewed should classifier behavior or thresholds change.
+
+## Proposed future candidate representation
+
+Keep the original transcript text and timing immutable. Add separate metadata rather than rewriting the teacher's words:
+
+- `candidate_type`: rule / context / ambiguous
+- `strategy_topic`: controlled topic label or unknown
+- `evidence_status`: transcript_only / visual_check_needed / human_reviewed
+- `review_status`: pending / approved / rejected
+- `review_note`: optional human explanation
+
+This is a design proposal, not an implemented schema. Check existing database consumers and migration needs before adding fields.
+
+## Acceptance criteria before changing extraction logic
+
+- Reviewed examples cover English, Urdu, Hindi, and mixed-language speech actually present in lessons.
+- Tests include false-positive clauses, genuine rules without explicit condition words, punctuation-poor ASR, and duplicate excerpts.
+- No unreviewed candidate is automatically treated as a verified rule.
+- Existing Strong-only automatic save and Review approval safeguards remain intact.
+- Changes are tested without running the full lesson pipeline or writing lesson artifacts.
+
+## Scope boundary
+
+This audit does not establish entry/exit rules, candle thresholds, signal direction, expiry, or profitability. The teacher's eight method headings and the first transcript are strategy-learning evidence, not executable trading instructions. Signal logic still requires multiple reviewed examples, explicit invalidation/risk rules, historical backtesting, and demo/paper validation.

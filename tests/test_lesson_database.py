@@ -531,6 +531,64 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(status, "rejected")
         self.assertEqual(lesson_database.get_pending_rule_candidates(), [])
 
+    def test_direct_review_approval_stores_lesson_evidence(self):
+        lesson_id = lesson_database.save_lesson("Direct approval lesson", [], {}, [])
+        rule = {
+            "rule_text": "Wait for the candle to close beyond resistance.",
+            "confidence_level": "review",
+            "related_frames": [{"path": "frames/direct.jpg", "timestamp": 18.0}]
+        }
+
+        self.assertTrue(lesson_database.approve_review_rule(rule, lesson_id))
+
+        with sqlite3.connect(self.database_path) as connection:
+            rule_id, verified = connection.execute(
+                "SELECT id, verified FROM trading_rules"
+            ).fetchone()
+
+        evidence = lesson_database.get_trading_rule_evidence(rule_id)
+        self.assertEqual(verified, 1)
+        self.assertEqual(len(evidence), 1)
+        self.assertEqual(evidence[0]["source_lesson_id"], lesson_id)
+        self.assertEqual(
+            evidence[0]["evidence"]["related_frames"][0]["path"],
+            "frames/direct.jpg"
+        )
+
+    def test_direct_review_approval_duplicate_links_evidence_and_verifies_rule(self):
+        rule_text = "Wait for a confirmed retest before entering."
+        first_lesson = lesson_database.save_lesson_with_rules(
+            "Direct original lesson", [], {}, [],
+            [{"rule_text": rule_text, "confidence_level": "strong"}]
+        )
+        second_lesson = lesson_database.save_lesson(
+            "Direct duplicate lesson", [], {}, []
+        )
+        rule = {
+            "rule_text": rule_text,
+            "confidence_level": "review",
+            "related_frames": [{"path": "frames/direct_duplicate.jpg", "timestamp": 21.0}]
+        }
+
+        self.assertTrue(lesson_database.approve_review_rule(rule, second_lesson))
+
+        with sqlite3.connect(self.database_path) as connection:
+            rule_id, source_lesson_id, verified = connection.execute(
+                "SELECT id, source_lesson_id, verified FROM trading_rules"
+            ).fetchone()
+
+        evidence = lesson_database.get_trading_rule_evidence(rule_id)
+        self.assertEqual(source_lesson_id, first_lesson)
+        self.assertEqual(verified, 1)
+        self.assertEqual(
+            [item["source_lesson_id"] for item in evidence],
+            [first_lesson, second_lesson]
+        )
+        self.assertEqual(
+            evidence[1]["evidence"]["related_frames"][0]["path"],
+            "frames/direct_duplicate.jpg"
+        )
+
     def test_strong_rule_cannot_use_review_approval_path(self):
         lesson_id = lesson_database.save_lesson("Approval gate", [], {}, [])
         rule = {

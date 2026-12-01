@@ -88,5 +88,29 @@ class RuleExtractorTests(unittest.TestCase):
         self.assertEqual(candidates[0]["confidence_level"], "strong")
 
 
+    def test_splits_multiple_rules_in_one_transcript_segment(self):
+        transcript = [{
+            "start": 10.0,
+            "end": 20.0,
+            "text": "If price reaches support, wait for confirmation. "
+                    "Buy the breakout candle now."
+        }]
+
+        candidates = extract_rule_candidates(transcript)
+
+        self.assertEqual(len(candidates), 2)
+        self.assertEqual(
+            [item["rule_text"] for item in candidates],
+            [
+                "If price reaches support, wait for confirmation.",
+                "Buy the breakout candle now."
+            ]
+        )
+        self.assertEqual(
+            [item["confidence_level"] for item in candidates],
+            ["strong", "review"]
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -59,6 +59,13 @@ class StrategyRelationshipTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     build_relationship_candidate(**args)
 
+    def test_rejects_negative_timestamps(self):
+        with self.assertRaises(ValueError):
+            build_relationship_candidate(
+                1, 2, "confirmation", "Explicit explanation.", 3,
+                {"start": -1.0, "end": 2.0}
+            )
+
     def test_requires_both_source_timestamps(self):
         args = dict(self.valid_args, evidence={"transcript_excerpt": "A linked statement."})
         with self.assertRaises(ValueError):

@@ -1,0 +1,52 @@
+# Step 3 — AI Strategy Understanding
+
+## Goal
+
+Turn lesson-derived trading-rule candidates into a structured, evidence-backed strategy model that can represent how the teacher's concepts relate and when a rule may apply. This step prepares knowledge for later backtesting; it does not generate live trade signals or execute trades.
+
+## Non-negotiable constraints
+
+- Use normal Forex market lessons only; OTC examples are excluded from the strategy knowledge base.
+- Preserve each rule's source lesson, transcript timestamps, and linked chart-frame evidence.
+- Never turn an uncertain observation, missing condition, or unverified candidate into an approved rule by inference.
+- Keep human review for ambiguous, conflicting, or incomplete rules.
+- Do not claim profitability or accuracy from lesson examples. No live execution.
+- Keep all work on this isolated branch; do not merge into the primary branch without explicit approval.
+
+## Planned implementation
+
+1. **Inspect and formalize the rule schema**
+   - Represent a rule with its concept, market context, timeframe, condition, observation, action, confirmation, invalidation, and evidence.
+   - Fields that the lesson does not establish remain unknown; they are not guessed.
+   - Preserve the existing candidate/approval workflow and legacy database compatibility.
+
+2. **Normalize strategy concepts**
+   - Provide controlled concept labels for topics already present in teacher material, such as support/resistance, breakout/retest, gap filling, error candle, wick/body behavior, momentum, and higher-timeframe context.
+   - Treat labels as classification metadata, not proof that the teacher's rule has been correctly understood.
+
+3. **Represent relationships and context**
+   - Link prerequisite, confirmation, continuation, reversal, and invalidation relationships only when supported by explicit lesson evidence.
+   - Preserve timeframe context (for example, 15-minute analysis and 1-minute entry) without assuming it applies universally.
+
+4. **Add conservative validation**
+   - Detect incomplete or contradictory structured rules and route them to Review.
+   - Keep source evidence attached through normalization and relationship creation.
+   - Avoid automatic approval based only on keyword matches.
+
+5. **Verify**
+   - Add focused unit tests for schema validation, concept normalization, relationships, missing/contradictory conditions, evidence preservation, and database compatibility.
+   - Run the complete automated test suite in GitHub Actions.
+   - Run a real lesson pipeline check locally when the user is ready.
+
+## Step 3 exit criteria
+
+- Structured strategy records can be created from approved lesson evidence.
+- Conditions, actions, timeframe, confirmation, and invalidation are represented without inventing missing information.
+- Relationships between rules retain traceable source evidence.
+- Ambiguous or conflicting interpretations remain pending human review.
+- Existing lesson ingestion and database behavior remain compatible.
+- Automated tests pass.
+
+## Explicitly out of scope
+
+Historical backtesting, performance claims, live alerts, broker integration, and trade execution belong to later steps. Step 4 is Historical Backtesting.

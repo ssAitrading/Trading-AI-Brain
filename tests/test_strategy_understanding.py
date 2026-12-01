@@ -111,6 +111,7 @@ class StrategyUnderstandingTests(unittest.TestCase):
 
         self.assertEqual(record["source_rule_text"], candidate["rule_text"])
         self.assertEqual(record["source_lesson_id"], 12)
+        self.assertEqual(record["extractor_classification"], "strong")
         self.assertEqual(
             record["concepts"],
             ["breakout_retest", "breakout", "retest", "support_resistance"]

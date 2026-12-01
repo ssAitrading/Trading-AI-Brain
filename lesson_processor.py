@@ -89,9 +89,6 @@ def process_lesson(video_path, lesson_name="Trading Lesson"):
         if not transcript:
             return False, "Transcription returned no speech segments; lesson was not saved."
 
-        rules = extract_rule_candidates(transcript)
-        print("Trading rule candidates found:", len(rules))
-
         print("Extracting video frames...")
         frames = extract_frames(
             video_path,
@@ -104,6 +101,11 @@ def process_lesson(video_path, lesson_name="Trading Lesson"):
             return False, "No video frames could be extracted."
 
         linked_transcript = _link_transcript_to_frames(transcript, frames)
+
+        # Rule candidates retain the chart-frame references linked to their
+        # source transcript segment, making later human review evidence-based.
+        rules = extract_rule_candidates(linked_transcript)
+        print("Trading rule candidates found:", len(rules))
 
         video_metadata = dict(info)
         video_metadata["lesson_artifacts"] = {

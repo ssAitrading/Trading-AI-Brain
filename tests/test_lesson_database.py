@@ -1055,8 +1055,15 @@ class LessonDatabaseTests(unittest.TestCase):
             rule_id = connection.execute(
                 "SELECT id FROM trading_rules"
             ).fetchone()[0]
-        strategy = lesson_database.get_strategy_records("pending")[0]["strategy"]
-        self.assertEqual(strategy["source_rule_id"], rule_id)
+        pending_strategy = lesson_database.get_strategy_records("pending")[0]
+        self.assertEqual(pending_strategy["strategy"]["source_rule_id"], rule_id)
+        self.assertTrue(lesson_database.approve_strategy_record(pending_strategy["id"]))
+        with sqlite3.connect(self.database_path) as connection:
+            verified = connection.execute(
+                "SELECT verified FROM trading_rules WHERE id = ?",
+                (rule_id,)
+            ).fetchone()[0]
+        self.assertEqual(verified, 1)
 
     def test_lesson_ingestion_archives_otc_strategy_as_excluded(self):
         lesson_database.save_lesson_with_rules(

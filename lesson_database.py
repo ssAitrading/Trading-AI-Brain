@@ -335,14 +335,6 @@ def get_pending_rule_candidates():
 
             # Attach the original ASR segment as review context without
             # changing the immutable candidate text or stored evidence JSON.
-            related_frames = evidence.get("related_frames")
-            if not isinstance(related_frames, list):
-                related_frames = []
-            evidence["related_frames"] = [
-                frame for frame in related_frames
-                if isinstance(frame, dict)
-            ]
-
             occurrences = evidence.get("occurrences") or [evidence]
             if not isinstance(occurrences, list):
                 occurrences = [evidence]
@@ -625,6 +617,14 @@ def get_trading_rules_with_evidence():
                 transcript = []
             if not isinstance(transcript, list):
                 transcript = []
+
+            related_frames = evidence.get("related_frames")
+            if not isinstance(related_frames, list):
+                related_frames = []
+            evidence["related_frames"] = [
+                frame for frame in related_frames
+                if isinstance(frame, dict)
+            ]
 
             occurrences = evidence.get("occurrences") or [evidence]
             if not isinstance(occurrences, list):

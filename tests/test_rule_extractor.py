@@ -128,6 +128,41 @@ class RuleExtractorTests(unittest.TestCase):
             ["strong", "review"]
         )
 
+    def test_splits_rules_on_urdu_question_mark(self):
+        transcript = [{
+            "start": 5.0,
+            "end": 12.0,
+            "text": "اگر قیمت سپورٹ پر آئے تو انتظار کریں؟ "
+                    "Buy the breakout candle now."
+        }]
+
+        candidates = extract_rule_candidates(transcript)
+
+        self.assertEqual(len(candidates), 2)
+        self.assertEqual(
+            [item["confidence_level"] for item in candidates],
+            ["strong", "review"]
+        )
+
+    def test_splits_rules_on_transcript_line_breaks(self):
+        transcript = [{
+            "start": 5.0,
+            "end": 12.0,
+            "text": "If price reaches support, wait for confirmation.\\n"
+                    "Buy the breakout candle now."
+        }]
+
+        candidates = extract_rule_candidates(transcript)
+
+        self.assertEqual(len(candidates), 2)
+        self.assertEqual(
+            [item["rule_text"] for item in candidates],
+            [
+                "If price reaches support, wait for confirmation.",
+                "Buy the breakout candle now."
+            ]
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

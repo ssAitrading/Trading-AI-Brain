@@ -1,6 +1,6 @@
 # Rule Extractor Review and Next-Step Design
 
-**Status:** Audit complete; implementation changes intentionally deferred until labeled teacher examples are available.
+**Status:** The classifier logic remains unchanged pending labeled teacher examples. A backward-compatible evidence-linking improvement is implemented on the isolated branch: candidates now retain source segment/sentence indexes and any chart-frame references linked to that transcript segment.
 
 ## Current behavior confirmed in `rule_extractor.py`
 
@@ -55,7 +55,7 @@ Keep the original transcript text and timing immutable. Add separate metadata ra
 - `review_status`: pending / approved / rejected
 - `review_note`: optional human explanation
 
-This is a design proposal, not an implemented schema. Check existing database consumers and migration needs before adding fields.
+The source indexes and `related_frames` references are now included in exported rule-candidate dictionaries. They are not new database columns; the database continues to store the rule text and existing verification fields only. The classifier itself is unchanged.
 
 ## Acceptance criteria before changing extraction logic
 

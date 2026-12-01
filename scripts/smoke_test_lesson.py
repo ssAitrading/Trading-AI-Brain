@@ -65,6 +65,12 @@ def main():
     parser.add_argument("video", help="Path to a short local lesson video")
     parser.add_argument("--name", default="Lesson Pipeline Smoke Test")
     parser.add_argument(
+        "--market-type",
+        choices=("forex", "otc"),
+        required=True,
+        help="Explicitly classify this lesson as normal Forex or OTC"
+    )
+    parser.add_argument(
         "--compare-transcription",
         action="store_true",
         help="Run auto-detection + medium model on the same extracted audio"
@@ -79,7 +85,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix="trading_ai_smoke_") as work_dir:
         try:
             os.chdir(work_dir)
-            success, message = process_lesson(str(video_path), args.name)
+            success, message = process_lesson(
+                str(video_path), args.name, args.market_type
+            )
             print(message)
             if not success:
                 return 1
@@ -101,6 +109,23 @@ def main():
                     "SELECT id, transcript, frames FROM lessons WHERE id = ?",
                     (result.get("lesson_id"),)
                 ).fetchone()
+                strategy_rows = connection.execute(
+                    """
+                    SELECT status, structured_json
+                    FROM strategy_records
+                    WHERE source_lesson_id = ?
+                    ORDER BY id
+                    """,
+                    (result.get("lesson_id"),)
+                ).fetchall()
+                trading_rule_count = connection.execute(
+                    "SELECT COUNT(*) FROM trading_rules WHERE source_lesson_id = ?",
+                    (result.get("lesson_id"),)
+                ).fetchone()[0]
+                review_candidate_count = connection.execute(
+                    "SELECT COUNT(*) FROM rule_candidates WHERE source_lesson_id = ?",
+                    (result.get("lesson_id"),)
+                ).fetchone()[0]
 
             valid_frames = [
                 frame for frame in frames
@@ -154,6 +179,40 @@ def main():
                 except (TypeError, json.JSONDecodeError):
                     pass
 
+            strategy_records = []
+            strategy_records_valid = True
+            for status, structured_json in strategy_rows:
+                try:
+                    strategy = json.loads(structured_json)
+                except (TypeError, json.JSONDecodeError):
+                    strategy = {}
+                expected_eligibility = args.market_type == "forex"
+                strategy_records_valid = strategy_records_valid and (
+                    isinstance(strategy, dict)
+                    and strategy.get("source_lesson_id") == result.get("lesson_id")
+                    and strategy.get("market_type") == args.market_type
+                    and strategy.get("eligible_for_strategy_learning") is expected_eligibility
+                    and isinstance(strategy.get("source_evidence"), dict)
+                    and status == ("pending" if args.market_type == "forex" else "excluded")
+                )
+                strategy_records.append(strategy)
+
+            strategy_pipeline_valid = (
+                strategy_records_valid
+                and (
+                    not result.get("rules")
+                    or bool(strategy_records)
+                )
+            )
+            otc_exclusion_valid = (
+                args.market_type != "otc"
+                or (
+                    trading_rule_count == 0
+                    and review_candidate_count == 0
+                    and all(row[0] == "excluded" for row in strategy_rows)
+                )
+            )
+
             checks = {
                 "audio file exists and is non-empty": audio_path.is_file()
                 and audio_path.stat().st_size > 0,
@@ -166,6 +225,8 @@ def main():
                 "processed lesson is present in SQLite": saved_lesson is not None,
                 "SQLite transcript matches exported transcript": saved_transcript_matches,
                 "SQLite frames match exported frame metadata": saved_frames_match,
+                "strategy records preserve market scope and source evidence": strategy_pipeline_valid,
+                "OTC rules stay out of Forex learning queues": otc_exclusion_valid,
             }
 
             print("\nREAL PIPELINE CHECKS:")
@@ -173,6 +234,9 @@ def main():
                 print(f"[{'PASS' if passed else 'FAIL'}] {label}")
 
             print(f"\nTranscript segments: {len(transcript)}")
+            print(f"Strategy records: {len(strategy_records)}")
+            print(f"Trading rules saved: {trading_rule_count}")
+            print(f"Review candidates saved: {review_candidate_count}")
             _print_transcript("BASELINE TRANSCRIPT", transcript)
 
             if args.compare_transcription:

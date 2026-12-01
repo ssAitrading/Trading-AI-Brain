@@ -73,21 +73,23 @@ class VideoProcessorTests(unittest.TestCase):
         capture.release.assert_called_once()
 
 
-    def test_video_info_rejects_non_finite_frame_rate(self):
-        capture = unittest.mock.Mock()
-        capture.isOpened.return_value = True
-        capture.get.side_effect = [float("nan"), 600.0, 1280.0, 720.0]
+    def test_video_info_rejects_non_finite_or_malformed_frame_rate(self):
+        for fps in (float("nan"), float("inf"), None, "invalid"):
+            with self.subTest(fps=fps):
+                capture = unittest.mock.Mock()
+                capture.isOpened.return_value = True
+                capture.get.side_effect = [fps, 600.0, 1280.0, 720.0]
 
-        cv2 = sys.modules["cv2"]
-        cv2.VideoCapture = object
-        cv2.CAP_PROP_FPS = 1
-        cv2.CAP_PROP_FRAME_COUNT = 2
+                cv2 = sys.modules["cv2"]
+                cv2.VideoCapture = object
+                cv2.CAP_PROP_FPS = 1
+                cv2.CAP_PROP_FRAME_COUNT = 2
 
-        with patch.object(video_processor.cv2, "VideoCapture", return_value=capture):
-            info = video_processor.get_video_info("invalid-fps.mp4")
+                with patch.object(video_processor.cv2, "VideoCapture", return_value=capture):
+                    info = video_processor.get_video_info("invalid-fps.mp4")
 
-        self.assertIsNone(info)
-        capture.release.assert_called_once()
+                self.assertIsNone(info)
+                capture.release.assert_called_once()
 
     def test_video_info_rejects_non_finite_dimensions(self):
         capture = unittest.mock.Mock()

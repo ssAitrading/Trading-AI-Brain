@@ -87,6 +87,17 @@ def detect_strategy_concepts(rule_text):
     concepts = []
     if _matches_any(text, BREAKOUT_PATTERNS) and _matches_any(text, RETEST_PATTERNS):
         concepts.append("breakout_retest")
+    if (
+        len(detect_explicit_timeframes(rule_text)) >= 2
+        or _matches_any(text, (
+            r"(?<!\\w)higher\\s+timeframe(?!\\w)",
+            r"(?<!\\w)lower\\s+timeframe(?!\\w)",
+            r"(?<!\\w)multi[- ]timeframe(?!\\w)",
+            r"ہائی\\s*ٹائم\\s*فریم",
+            r"لوئر\\s*ٹائم\\s*فریم",
+        ))
+    ):
+        concepts.append("multi_timeframe_context")
     concepts.extend(
         concept
         for concept, patterns in CONCEPT_PATTERNS.items()

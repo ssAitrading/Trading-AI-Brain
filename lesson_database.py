@@ -512,20 +512,58 @@ def get_trading_rule_evidence(rule_id):
         connection.close()
 
 def get_trading_rules_with_evidence():
-    """Return saved rules with their lesson-level supporting evidence."""
+    """Return saved rules and all supporting evidence using one database query."""
     connection = connect_db()
     try:
         cursor = connection.cursor()
         cursor.execute("""
-            SELECT id, rule_name, rule_description, source_lesson_id,
-                   verified, created_at
-            FROM trading_rules
-            ORDER BY id DESC
+            SELECT rules.id, rules.rule_name, rules.rule_description,
+                   rules.source_lesson_id, rules.verified, rules.created_at,
+                   evidence.id, evidence.source_lesson_id,
+                   lessons.lesson_name, evidence.evidence_json,
+                   evidence.created_at
+            FROM trading_rules AS rules
+            LEFT JOIN trading_rule_evidence AS evidence
+                ON evidence.trading_rule_id = rules.id
+            LEFT JOIN lessons
+                ON lessons.id = evidence.source_lesson_id
+            ORDER BY rules.id DESC, evidence.id
         """)
-        rules = cursor.fetchall()
+
+        results_by_id = {}
+        for row in cursor.fetchall():
+            rule_id = row[0]
+            if rule_id not in results_by_id:
+                results_by_id[rule_id] = {
+                    "id": rule_id,
+                    "rule_name": row[1],
+                    "rule_description": row[2],
+                    "source_lesson_id": row[3],
+                    "verified": bool(row[4]),
+                    "created_at": row[5],
+                    "evidence": []
+                }
+
+            if row[6] is None:
+                continue
+
+            evidence = json.loads(row[9])
+            evidence["evidence_type"] = (
+                "legacy_source_link"
+                if evidence.get("legacy_source_link_only")
+                else "lesson_evidence"
+            )
+            results_by_id[rule_id]["evidence"].append({
+                "id": row[6],
+                "source_lesson_id": row[7],
+                "lesson_name": row[8],
+                "evidence": evidence,
+                "created_at": row[10]
+            })
+
         results = []
-        for row in rules:
-            evidence = get_trading_rule_evidence(row[0])
+        for rule in results_by_id.values():
+            evidence = rule["evidence"]
             lesson_ids = {item["source_lesson_id"] for item in evidence}
             detailed_evidence = [
                 item for item in evidence
@@ -544,19 +582,12 @@ def get_trading_rules_with_evidence():
                 else len(item["evidence"].get("related_frames", []))
                 for item in detailed_evidence
             )
-            results.append({
-                "id": row[0],
-                "rule_name": row[1],
-                "rule_description": row[2],
-                "source_lesson_id": row[3],
-                "verified": bool(row[4]),
-                "created_at": row[5],
-                "evidence": evidence,
-                "evidence_count": len(detailed_evidence),
-                "lesson_count": len(lesson_ids),
-                "legacy_source_count": legacy_source_count,
-                "frame_count": frame_count
-            })
+            rule["evidence_count"] = len(detailed_evidence)
+            rule["lesson_count"] = len(lesson_ids)
+            rule["legacy_source_count"] = legacy_source_count
+            rule["frame_count"] = frame_count
+            results.append(rule)
+
         return results
     finally:
         connection.close()

@@ -186,11 +186,13 @@ def save_trading_rules(rules, lesson_id):
                 for row in cursor.fetchall()
             }
 
-            for rule in rules:
-                if rule.get("confidence_level") != "strong":
+            for rule in rules if isinstance(rules, list) else []:
+                if not isinstance(rule, dict) or rule.get("confidence_level") != "strong":
                     continue
 
-                rule_text = rule["rule_text"]
+                rule_text = rule.get("rule_text")
+                if not isinstance(rule_text, str) or not rule_text.strip():
+                    continue
                 normalized = " ".join(rule_text.casefold().split())
 
                 if normalized in existing_rules:
@@ -239,11 +241,13 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
             for row in cursor.fetchall()
         }
 
-        for rule in rules:
-            if rule.get("confidence_level") != "strong":
+        for rule in rules if isinstance(rules, list) else []:
+            if not isinstance(rule, dict) or rule.get("confidence_level") != "strong":
                 continue
 
-            rule_text = rule["rule_text"]
+            rule_text = rule.get("rule_text")
+            if not isinstance(rule_text, str) or not rule_text.strip():
+                continue
             normalized = " ".join(rule_text.casefold().split())
 
             if normalized in existing_rules:
@@ -262,11 +266,13 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
             _save_rule_evidence(cursor, rule_id, lesson_id, rule)
 
         review_saved = 0
-        for rule in rules:
-            if rule.get("confidence_level") != "review":
+        for rule in rules if isinstance(rules, list) else []:
+            if not isinstance(rule, dict) or rule.get("confidence_level") != "review":
                 continue
 
-            rule_text = rule["rule_text"]
+            rule_text = rule.get("rule_text")
+            if not isinstance(rule_text, str) or not rule_text.strip():
+                continue
             normalized = " ".join(rule_text.casefold().split())
             evidence = {
                 "start": rule.get("start"),

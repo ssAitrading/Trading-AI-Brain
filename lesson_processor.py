@@ -46,6 +46,11 @@ def _link_transcript_to_frames(transcript, frames, max_fallback_offset_seconds=5
         if end < start:
             end = start
 
+        # Store the sanitized values too; downstream persistence and review
+        # must never receive malformed source timestamps.
+        item["start"] = start
+        item["end"] = end
+
         related = [
             frame for frame in valid_frames
             if start <= frame["timestamp"] <= end

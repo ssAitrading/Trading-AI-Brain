@@ -62,7 +62,7 @@ class StrategyUnderstandingTests(unittest.TestCase):
 
     def test_builds_record_without_guessing_missing_rule_parts(self):
         candidate = {
-            "rule_text": "If price breaks support, wait for retest.",
+            "rule_text": "If price breaks out above support, wait for retest.",
             "confidence_level": "strong",
             "source_lesson_id": 12,
             "start": 4.0,

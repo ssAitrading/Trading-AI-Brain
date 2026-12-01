@@ -1,12 +1,12 @@
 # Rule Extractor Review and Next-Step Design
 
-**Status:** The classifier logic remains unchanged pending labeled teacher examples. A backward-compatible evidence-linking improvement is implemented on the isolated branch: candidates now retain source segment/sentence indexes and any chart-frame references linked to that transcript segment.
+**Status:** The classifier remains a keyword heuristic pending a human-labeled benchmark from actual teacher examples. Recent safeguards route recognized negated/prohibitive instructions to manual Review rather than Strong. Candidates also retain source segment/sentence indexes and linked chart-frame references.
 
 ## Current behavior confirmed in `rule_extractor.py`
 
 1. A sentence shorter than 15 characters is rejected.
 2. A sentence is rejected unless it contains at least one configured trading keyword and one configured action keyword.
-3. If it also contains any configured condition keyword, it is labeled `strong`; otherwise it is labeled `review`.
+3. If it also contains any configured condition keyword, it is labeled `strong`; otherwise it is labeled `review`. Recognized negation/prohibition terms force `review` when the sentence otherwise looks relevant, preventing an automatic Strong label.
 4. Candidate splitting depends on punctuation. Repeated sentence text is deduplicated, and the containing transcript segment's timestamps are retained.
 5. Extracted candidates are marked `verified: False`.
 
@@ -26,7 +26,11 @@ A teacher may describe a setup without using one of the configured action words,
 
 The splitter relies on punctuation such as periods and Urdu full stops. Missing punctuation can combine multiple ideas; ASR punctuation can split one idea incorrectly. Keyword matching also needs testing against real Urdu/Hindi transcript variants.
 
-### 4. Candidate confidence can be misunderstood downstream
+### 4. Negation handling is still approximate
+
+The current safeguard recognizes a limited list of English, Urdu, and Hindi negation/prohibition terms. It does not fully understand grammar, scope, or double negatives. In Urdu/Hindi, short particles can serve different grammatical roles depending on context; for example, a conditional particle must not automatically be treated as a prohibition. Negation tests are regression safeguards, not proof of language understanding.
+
+### 5. Candidate confidence can be misunderstood downstream
 
 The database currently stores only Strong candidates automatically; Review candidates require explicit approval. Keep that safety gate. Do not treat the Strong label as teacher approval or proven trading validity.
 

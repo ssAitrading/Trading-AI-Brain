@@ -166,6 +166,17 @@ class StrategyUnderstandingTests(unittest.TestCase):
         self.assertEqual(result["parse_status"], "explicit_until_then")
         self.assertIn("strong_candle", detect_strategy_concepts(text))
 
+    def test_handles_asr_variant_sub_tak_in_urdu_trade_filter(self):
+        text = "جب تک آپ کو شٹرون کندل نہ ملے سب تک آپ کو ٹریڈ لینا ہی نہیں ہے"
+        result = extract_explicit_rule_structure(text)
+        self.assertEqual(result["condition"], "آپ کو شٹرون کندل نہ ملے")
+        self.assertEqual(result["action"], "آپ کو ٹریڈ لینا ہی نہیں ہے")
+        self.assertIsNone(result["invalidation"])
+        self.assertEqual(result["parse_status"], "explicit_until_then")
+        concepts = detect_strategy_concepts(text)
+        self.assertIn("strong_candle", concepts)
+        self.assertIn("no_trade_without_strong_candle", concepts)
+
     def test_detects_strong_candle_in_common_urdu_and_hindi_spellings(self):
         for text in (
             "Wait for a strong candle.",

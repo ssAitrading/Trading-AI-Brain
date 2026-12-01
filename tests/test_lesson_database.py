@@ -478,6 +478,33 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(rules[0]["frame_count"], 2)
         self.assertEqual(rules[0]["evidence"][0]["source_lesson_id"], lesson_id)
 
+    def test_legacy_rule_source_link_is_migrated_without_fabricating_evidence(self):
+        lesson_id = lesson_database.save_lesson("Older lesson", [], {}, [])
+        with sqlite3.connect(self.database_path) as connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                INSERT INTO trading_rules
+                (rule_name, rule_description, source_lesson_id, verified)
+                VALUES (?, ?, ?, ?)
+            """, ("Legacy rule", "Wait for a clear breakout.", lesson_id, 0))
+            rule_id = cursor.lastrowid
+
+        lesson_database.initialize_database()
+        lesson_database.initialize_database()
+
+        evidence = lesson_database.get_trading_rule_evidence(rule_id)
+        summaries = lesson_database.get_trading_rules_with_evidence()
+        summary = next(rule for rule in summaries if rule["id"] == rule_id)
+
+        self.assertEqual(len(evidence), 1)
+        self.assertTrue(evidence[0]["evidence"]["legacy_source_link_only"])
+        self.assertEqual(evidence[0]["evidence"]["evidence_type"], "legacy_source_link")
+        self.assertEqual(evidence[0]["source_lesson_id"], lesson_id)
+        self.assertEqual(summary["lesson_count"], 1)
+        self.assertEqual(summary["evidence_count"], 0)
+        self.assertEqual(summary["legacy_source_count"], 1)
+        self.assertEqual(summary["frame_count"], 0)
+
     def test_rejecting_pending_candidate_does_not_save_trading_rule(self):
         lesson_database.save_lesson_with_rules(
             "Reject queue lesson", [], {}, [],

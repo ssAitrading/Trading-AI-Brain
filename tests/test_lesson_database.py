@@ -356,7 +356,16 @@ class LessonDatabaseTests(unittest.TestCase):
             "Transcript context lesson",
             [
                 {"start": 1.0, "end": 2.0, "text": "Earlier unrelated sentence."},
-                {"start": 4.0, "end": 7.0, "text": "If price breaks the zone, wait for retest."}
+                {
+                    "start": 4.0,
+                    "end": 7.0,
+                    "text": "If price breaks the zone, wait for retest.",
+                    "detected_language": "ur",
+                    "language_probability": 0.96,
+                    "avg_logprob": -0.25,
+                    "no_speech_prob": 0.01,
+                    "compression_ratio": 1.15
+                }
             ],
             {},
             [],
@@ -378,6 +387,16 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(
             occurrence["transcript_context"],
             "If price breaks the zone, wait for retest."
+        )
+        self.assertEqual(
+            occurrence["transcription_diagnostics"],
+            {
+                "detected_language": "ur",
+                "language_probability": 0.96,
+                "avg_logprob": -0.25,
+                "no_speech_prob": 0.01,
+                "compression_ratio": 1.15
+            }
         )
 
     def test_approving_pending_candidate_saves_verified_rule(self):

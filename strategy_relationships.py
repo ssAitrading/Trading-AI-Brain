@@ -48,6 +48,8 @@ def build_relationship_candidate(
         raise ValueError("relationship_text must be non-empty")
     if not isinstance(evidence, dict) or not evidence:
         raise ValueError("evidence must be a non-empty dictionary")
+    if "start" not in evidence or "end" not in evidence:
+        raise ValueError("evidence must include start and end timestamps")
     if not isinstance(human_verified, bool):
         raise TypeError("human_verified must be a boolean")
 

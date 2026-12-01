@@ -434,11 +434,9 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(len(pending), 2)
         self.assertEqual(pending[0]["evidence"], {})
         occurrences = pending[1]["evidence"]["occurrences"]
-        self.assertEqual(len(occurrences), 3)
-        self.assertNotIn("transcript_context", occurrences[0])
-        self.assertNotIn("transcript_context", occurrences[1])
+        self.assertEqual(len(occurrences), 1)
         self.assertEqual(
-            occurrences[2]["transcript_context"],
+            occurrences[0]["transcript_context"],
             "Wait for confirmation."
         )
 

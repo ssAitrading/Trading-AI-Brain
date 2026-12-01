@@ -169,7 +169,7 @@ def detect_explicit_timeframes(rule_text):
 
 ENGLISH_CONDITIONAL_PATTERNS = (
     re.compile(
-        r"^\s*(?:if|when|whenever|once|as soon as)\s+"
+        r"^\s*(?:whenever|as soon as|if|when|once)\s+"
         r"(?P<condition>.+?)\s*(?:,|;|\bthen\b)\s*"
         r"(?P<action>.+?)\s*$",
         re.IGNORECASE,

@@ -741,6 +741,34 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(count, 0)
 
 
+    def test_pending_review_ignores_malformed_chart_frame_shapes(self):
+        lesson_database.save_lesson_with_rules(
+            "Malformed pending frame evidence",
+            [],
+            {},
+            [],
+            [{
+                "rule_text": "Wait for a candle close after the breakout.",
+                "confidence_level": "review",
+                "related_frames": "not-a-list",
+                "occurrences": [
+                    None,
+                    "invalid",
+                    {"related_frames": "also-not-a-list"},
+                    {"related_frames": [None, "bad-frame", {"path": "frames/good.jpg"}]}
+                ]
+            }]
+        )
+
+        pending = lesson_database.get_pending_rule_candidates()
+        evidence = pending[0]["evidence"]
+
+        self.assertEqual(evidence["related_frames"], [])
+        self.assertEqual(evidence["occurrences"], [
+            {"related_frames": []},
+            {"related_frames": [{"path": "frames/good.jpg"}]}
+        ])
+
     def test_saved_rule_library_ignores_malformed_frame_shapes(self):
         import json
         lesson_id = lesson_database.save_lesson(

@@ -740,5 +740,48 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertFalse(approved)
         self.assertEqual(count, 0)
 
+
+    def test_saved_rule_library_ignores_malformed_frame_shapes(self):
+        lesson_id = lesson_database.save_lesson(
+            "Malformed saved evidence lesson",
+            [{"text": "Wait for a candle close."}],
+            {},
+            []
+        )
+        with sqlite3.connect(self.database_path) as connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                INSERT INTO trading_rules
+                (rule_name, rule_description, source_lesson_id, verified)
+                VALUES (?, ?, ?, ?)
+            """, ("Malformed evidence", "Wait for a candle close.", lesson_id, 0))
+            rule_id = cursor.lastrowid
+            cursor.execute("""
+                INSERT INTO trading_rule_evidence
+                (trading_rule_id, source_lesson_id, evidence_json)
+                VALUES (?, ?, ?)
+            """, (
+                rule_id,
+                lesson_id,
+                json.dumps({
+                    "related_frames": "not-a-list",
+                    "occurrences": [
+                        None,
+                        "invalid",
+                        {"related_frames": "also-not-a-list"}
+                    ]
+                })
+            ))
+
+        rules = lesson_database.get_trading_rules_with_evidence()
+        saved = next(rule for rule in rules if rule["id"] == rule_id)
+
+        self.assertEqual(saved["frame_count"], 0)
+        evidence = saved["evidence"][0]["evidence"]
+        self.assertEqual(evidence["related_frames"], [])
+        self.assertEqual(evidence["occurrences"], [
+            {"related_frames": []}
+        ])
+
 if __name__ == "__main__":
     unittest.main()

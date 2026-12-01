@@ -367,6 +367,11 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
 
             strategy_input = dict(rule)
             strategy_input["source_lesson_id"] = lesson_id
+            if rule.get("confidence_level") == "strong" and market_type != "otc":
+                normalized_rule_text = " ".join(rule_text.casefold().split())
+                strategy_input["source_rule_id"] = existing_rules.get(normalized_rule_text)
+            else:
+                strategy_input["source_rule_id"] = None
             strategy_record = build_strategy_record(
                 strategy_input,
                 market_type=market_type,

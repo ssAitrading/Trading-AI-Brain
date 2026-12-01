@@ -61,4 +61,4 @@ Historical backtesting, performance claims, live alerts, broker integration, and
 - Relationships can be recorded only after both parent strategy records are approved; new links remain pending until reviewed. Rejected or OTC records cannot be linked.
 - Relationship review displays the teacher-explanation transcript/chart evidence and the two parent records' source evidence. Approval is blocked if the relationship timestamps are missing or invalid.
 - The Streamlit review flow supports strategy approval/rejection and explicit relationship mapping.
-- Automated validation is still pending; no Step 3 test pass is claimed yet.
+- GitHub Actions now passes module compilation and all 143 unit tests on this branch. A real teacher-video smoke test with explicit market classification is still pending local validation.

@@ -101,6 +101,27 @@ else:
                 st.caption("Original transcript segment:")
                 st.write(transcript_context)
 
+            diagnostics = occurrence.get("transcription_diagnostics", {})
+            if diagnostics:
+                diagnostic_parts = []
+                if diagnostics.get("detected_language"):
+                    diagnostic_parts.append(
+                        f"Language: {diagnostics['detected_language']}"
+                    )
+                for field, label in (
+                    ("language_probability", "Language probability"),
+                    ("avg_logprob", "Average log probability"),
+                    ("no_speech_prob", "No-speech probability"),
+                    ("compression_ratio", "Compression ratio")
+                ):
+                    value = diagnostics.get(field)
+                    if isinstance(value, (int, float)) and not isinstance(value, bool):
+                        diagnostic_parts.append(f"{label}: {value:.3f}")
+                st.caption(
+                    "ASR diagnostics (indicators only, not a guarantee of transcript accuracy): "
+                    + " · ".join(diagnostic_parts)
+                )
+
             related_frames = occurrence.get("related_frames", [])
             if not related_frames:
                 st.caption("No chart frame was linked to this occurrence.")

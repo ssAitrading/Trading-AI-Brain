@@ -138,7 +138,12 @@ def extract_rule_candidates(transcript):
                 "end": segment.get("end"),
                 "rule_text": sentence,
                 "confidence_level": confidence_level,
-                "verified": False
+                "verified": False,
+                "source_segment_index": segment_index,
+                "sentence_index": sentence_index,
+                "related_frames": [
+                    dict(frame) for frame in segment.get("related_frames", [])
+                ]
             })
 
     return candidates

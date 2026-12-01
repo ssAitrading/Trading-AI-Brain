@@ -9,8 +9,8 @@ from lesson_database import initialize_database, save_lesson_with_rules
 from rule_extractor import extract_rule_candidates
 
 
-def _link_transcript_to_frames(transcript, frames):
-    """Attach frames from each transcript interval, or its nearest frame."""
+def _link_transcript_to_frames(transcript, frames, max_fallback_offset_seconds=5.0):
+    """Attach in-interval frames or a nearby frame within a bounded offset."""
     linked_transcript = []
 
     for segment in transcript:
@@ -29,8 +29,10 @@ def _link_transcript_to_frames(transcript, frames):
                 frames,
                 key=lambda frame: abs(float(frame["timestamp"]) - midpoint)
             )
-            related = [nearest]
-            match_type = "nearest_fallback"
+            offset = float(nearest["timestamp"]) - midpoint
+            if abs(offset) <= max_fallback_offset_seconds:
+                related = [nearest]
+                match_type = "nearest_fallback"
 
         item["related_frames"] = [
             {

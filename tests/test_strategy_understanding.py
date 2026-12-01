@@ -1,0 +1,106 @@
+import unittest
+
+from strategy_understanding import (
+    build_strategy_record,
+    detect_explicit_timeframes,
+    detect_strategy_concepts,
+)
+
+
+class StrategyUnderstandingTests(unittest.TestCase):
+    def test_detects_explicit_strategy_concepts(self):
+        text = (
+            "After breakout and retest at support, watch wick rejection "
+            "and momentum during the uptrend."
+        )
+        self.assertEqual(
+            detect_strategy_concepts(text),
+            [
+                "breakout_retest",
+                "support_resistance",
+                "wick_body_behavior",
+                "momentum",
+                "trend_context",
+            ],
+        )
+
+    def test_detects_urdu_strategy_terms(self):
+        concepts = detect_strategy_concepts(
+            "اگر price سپورٹ پر آئے اور کینڈل کلوز ہو تو وک دیکھیں۔"
+        )
+        self.assertIn("support_resistance", concepts)
+        self.assertIn("candle_close", concepts)
+        self.assertIn("wick_body_behavior", concepts)
+
+    def test_unknown_or_empty_text_has_no_concepts(self):
+        self.assertEqual(detect_strategy_concepts(""), [])
+        self.assertEqual(detect_strategy_concepts(None), [])
+
+    def test_extracts_only_explicit_timeframes(self):
+        result = detect_explicit_timeframes(
+            "Analyze on 15m, then use a 1-minute entry and 5 منٹ confirmation."
+        )
+        self.assertEqual([item["value"] for item in result], [15, 1, 5])
+        self.assertTrue(all(item["unit"] == "minute" for item in result))
+
+    def test_does_not_invent_timeframes(self):
+        self.assertEqual(detect_explicit_timeframes("Use the higher timeframe."), [])
+
+    def test_builds_record_without_guessing_missing_rule_parts(self):
+        candidate = {
+            "rule_text": "If price breaks support, wait for retest.",
+            "confidence_level": "strong",
+            "source_lesson_id": 12,
+            "start": 4.0,
+            "end": 8.0,
+            "related_frames": [{"path": "frames/chart.jpg", "timestamp": 6.0}],
+        }
+        record = build_strategy_record(candidate, market_type="forex")
+
+        self.assertEqual(record["source_rule_text"], candidate["rule_text"])
+        self.assertEqual(record["source_lesson_id"], 12)
+        self.assertEqual(record["concepts"], ["breakout_retest", "support_resistance"])
+        self.assertIsNone(record["condition"])
+        self.assertIsNone(record["action"])
+        self.assertIsNone(record["confirmation"])
+        self.assertIsNone(record["invalidation"])
+        self.assertEqual(record["relationships"], [])
+        self.assertEqual(record["source_evidence"]["related_frames"], candidate["related_frames"])
+        self.assertTrue(record["eligible_for_strategy_learning"])
+        self.assertTrue(record["needs_human_review"])
+
+    def test_otc_is_explicitly_excluded(self):
+        record = build_strategy_record(
+            {"rule_text": "Gap filling after breakout."},
+            market_type="otc",
+        )
+        self.assertFalse(record["eligible_for_strategy_learning"])
+        self.assertEqual(record["market_type"], "otc")
+
+    def test_unknown_market_is_not_assumed_to_be_forex(self):
+        record = build_strategy_record({"rule_text": "Wait for support."})
+        self.assertIsNone(record["eligible_for_strategy_learning"])
+        self.assertEqual(record["market_type"], "unknown")
+
+    def test_human_verification_must_be_explicit(self):
+        record = build_strategy_record(
+            {"rule_text": "Wait for support."},
+            market_type="forex",
+            human_verified=True,
+        )
+        self.assertTrue(record["human_verified"])
+        self.assertFalse(record["needs_human_review"])
+
+    def test_invalid_inputs_are_rejected(self):
+        with self.assertRaises(TypeError):
+            build_strategy_record("not a candidate")
+        with self.assertRaises(ValueError):
+            build_strategy_record({"rule_text": " "})
+        with self.assertRaises(ValueError):
+            build_strategy_record({"rule_text": "Wait for support."}, market_type="crypto")
+        with self.assertRaises(TypeError):
+            build_strategy_record({"rule_text": "Wait for support."}, human_verified="yes")
+
+
+if __name__ == "__main__":
+    unittest.main()

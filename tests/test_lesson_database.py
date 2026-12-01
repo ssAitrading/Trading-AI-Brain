@@ -378,6 +378,77 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(status, "approved")
         self.assertEqual(lesson_database.get_pending_rule_candidates(), [])
 
+    def test_approved_review_candidate_evidence_can_be_retrieved(self):
+        lesson_id = lesson_database.save_lesson_with_rules(
+            "Evidence retrieval lesson", [], {}, [],
+            [{
+                "rule_text": "Wait for a candle close after the breakout.",
+                "confidence_level": "review",
+                "start": 12.0,
+                "end": 15.0,
+                "related_frames": [{"path": "frames/approved.jpg", "timestamp": 13.0}]
+            }]
+        )
+        candidate = lesson_database.get_pending_rule_candidates()[0]
+
+        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"]))
+
+        with sqlite3.connect(self.database_path) as connection:
+            rule_id = connection.execute(
+                "SELECT id FROM trading_rules"
+            ).fetchone()[0]
+
+        evidence = lesson_database.get_trading_rule_evidence(rule_id)
+        self.assertEqual(len(evidence), 1)
+        self.assertEqual(evidence[0]["source_lesson_id"], lesson_id)
+        self.assertEqual(evidence[0]["lesson_name"], "Evidence retrieval lesson")
+        self.assertEqual(
+            evidence[0]["evidence"]["related_frames"][0]["path"],
+            "frames/approved.jpg"
+        )
+
+    def test_duplicate_review_candidate_adds_supporting_evidence_to_existing_rule(self):
+        rule_text = "Wait for a confirmed retest before entering."
+        first_lesson = lesson_database.save_lesson_with_rules(
+            "Original rule lesson", [], {}, [],
+            [{"rule_text": rule_text, "confidence_level": "strong"}]
+        )
+        second_lesson = lesson_database.save_lesson_with_rules(
+            "Supporting review lesson", [], {}, [],
+            [{
+                "rule_text": rule_text,
+                "confidence_level": "review",
+                "start": 30.0,
+                "end": 33.0,
+                "related_frames": [{"path": "frames/supporting.jpg", "timestamp": 31.0}]
+            }]
+        )
+        candidate = lesson_database.get_pending_rule_candidates()[0]
+
+        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"]))
+
+        with sqlite3.connect(self.database_path) as connection:
+            rule_row = connection.execute(
+                "SELECT id, source_lesson_id, verified FROM trading_rules"
+            ).fetchone()
+            status = connection.execute(
+                "SELECT status FROM rule_candidates WHERE id = ?",
+                (candidate["id"],)
+            ).fetchone()[0]
+
+        evidence = lesson_database.get_trading_rule_evidence(rule_row[0])
+        self.assertEqual(rule_row[1], first_lesson)
+        self.assertEqual(rule_row[2], 0)
+        self.assertEqual(status, "duplicate")
+        self.assertEqual(
+            [item["source_lesson_id"] for item in evidence],
+            [first_lesson, second_lesson]
+        )
+        self.assertEqual(
+            evidence[1]["evidence"]["related_frames"][0]["path"],
+            "frames/supporting.jpg"
+        )
+
     def test_rejecting_pending_candidate_does_not_save_trading_rule(self):
         lesson_database.save_lesson_with_rules(
             "Reject queue lesson", [], {}, [],

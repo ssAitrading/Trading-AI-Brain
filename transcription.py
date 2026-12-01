@@ -69,13 +69,23 @@ def transcribe_audio(
 
     model = _load_model(model_size, device, compute_type)
 
-    segments, info = model.transcribe(
-        audio_path,
-        language=language,
-        initial_prompt=TRADING_TERMS_PROMPT,
-        beam_size=beam_size,
-        condition_on_previous_text=False
-    )
+    # Real-audio comparisons showed that forcing a trading vocabulary prompt
+    # can reduce Urdu transcription accuracy. Keep it opt-in until a labeled
+    # teacher-audio benchmark demonstrates a consistent improvement.
+    use_prompt = os.getenv("TRADING_AI_WHISPER_USE_PROMPT", "0").strip().lower()
+    if use_prompt not in {"0", "1", "false", "true", "no", "yes"}:
+        raise ValueError(
+            "TRADING_AI_WHISPER_USE_PROMPT must be one of 0, 1, false, true, no, yes"
+        )
+    transcribe_options = {
+        "language": language,
+        "beam_size": beam_size,
+        "condition_on_previous_text": False
+    }
+    if use_prompt in {"1", "true", "yes"}:
+        transcribe_options["initial_prompt"] = TRADING_TERMS_PROMPT
+
+    segments, info = model.transcribe(audio_path, **transcribe_options)
 
     transcript = []
     detected_language = getattr(info, "language", None)

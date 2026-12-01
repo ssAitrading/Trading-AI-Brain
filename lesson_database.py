@@ -176,6 +176,42 @@ def save_lesson(lesson_name, transcript, video_info, frames):
     return lesson_id
 
 
+def get_lesson_evidence(lesson_id):
+    """Return the saved transcript, frames, and metadata for evidence review."""
+    if isinstance(lesson_id, bool) or not isinstance(lesson_id, int) or lesson_id <= 0:
+        return None
+
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            SELECT transcript, frames, video_info
+            FROM lessons
+            WHERE id = ?
+        """, (lesson_id,))
+        row = cursor.fetchone()
+        if row is None:
+            return None
+
+        parsed = []
+        for value, expected_type in zip(row, (list, list, dict)):
+            try:
+                item = json.loads(value) if value else expected_type()
+            except (TypeError, json.JSONDecodeError):
+                item = expected_type()
+            if not isinstance(item, expected_type):
+                item = expected_type()
+            parsed.append(item)
+
+        return {
+            "transcript": parsed[0],
+            "frames": parsed[1],
+            "video_info": parsed[2],
+        }
+    finally:
+        connection.close()
+
+
 def get_all_lessons():
     connection = connect_db()
     cursor = connection.cursor()

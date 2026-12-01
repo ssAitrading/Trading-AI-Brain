@@ -864,6 +864,12 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertTrue(approved)
         self.assertEqual(len(saved_evidence), 1)
         self.assertEqual(saved_evidence[0]["evidence"], {
+            "start": None,
+            "end": None,
+            "source_segment_index": None,
+            "sentence_index": None,
+            "related_frames": [],
+            "occurrences": [],
             "evidence_type": "lesson_evidence"
         })
         self.assertEqual(lesson_database.get_pending_rule_candidates(), [])

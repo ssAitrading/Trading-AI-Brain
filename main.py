@@ -473,9 +473,24 @@ else:
         st.write(relationship["relationship_text"])
 
         relationship_evidence = relationship.get("evidence", {})
-        if isinstance(relationship_evidence, dict):
-            relation_start = relationship_evidence.get("start")
-            relation_end = relationship_evidence.get("end")
+        relation_start = (
+            relationship_evidence.get("start")
+            if isinstance(relationship_evidence, dict) else None
+        )
+        relation_end = (
+            relationship_evidence.get("end")
+            if isinstance(relationship_evidence, dict) else None
+        )
+        valid_relation_window = (
+            isinstance(relation_start, (int, float))
+            and not isinstance(relation_start, bool)
+            and math.isfinite(relation_start)
+            and isinstance(relation_end, (int, float))
+            and not isinstance(relation_end, bool)
+            and math.isfinite(relation_end)
+            and 0 <= relation_start <= relation_end
+        )
+        if valid_relation_window:
             st.caption(
                 f"Relationship source lesson #{relationship['source_lesson_id']} · "
                 f"{relation_start}s–{relation_end}s"
@@ -517,6 +532,10 @@ else:
                             caption=f"Relationship evidence chart at {timestamp}s"
                         )
 
+        else:
+            st.warning("Relationship timestamps are missing or invalid. Verify the original lesson before approval.")
+
+        if isinstance(relationship_evidence, dict):
             for evidence_label, evidence_key in (
                 ("First strategy source", "source_strategy_evidence"),
                 ("Related strategy source", "target_strategy_evidence"),
@@ -546,7 +565,8 @@ else:
         with approve_col:
             if st.button(
                 "Approve relationship",
-                key=f"approve_relationship_{relationship['id']}"
+                key=f"approve_relationship_{relationship['id']}",
+                disabled=not valid_relation_window
             ):
                 if approve_strategy_relationship(relationship["id"]):
                     st.success("Relationship approved.")

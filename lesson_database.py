@@ -408,25 +408,31 @@ def approve_review_rule(rule, lesson_id):
             rule_text = rule["rule_text"]
             normalized = " ".join(rule_text.casefold().split())
 
-            cursor.execute("SELECT rule_description FROM trading_rules")
+            cursor.execute("SELECT id, rule_description FROM trading_rules")
             existing_rules = {
-                " ".join(row[0].casefold().split())
+                " ".join(row[1].casefold().split()): row[0]
                 for row in cursor.fetchall()
             }
 
             if normalized in existing_rules:
-                print("Duplicate Review Rule Skipped!")
-                return False
+                rule_id = existing_rules[normalized]
+                cursor.execute(
+                    "UPDATE trading_rules SET verified = 1 WHERE id = ?",
+                    (rule_id,)
+                )
+                _save_rule_evidence(cursor, rule_id, lesson_id, rule)
+                message = "Duplicate Review Rule Linked and Verified!"
+            else:
+                cursor.execute("""
+                    INSERT INTO trading_rules
+                    (rule_name, rule_description, source_lesson_id, verified)
+                    VALUES (?, ?, ?, ?)
+                """, (rule_text[:100], rule_text, lesson_id, 1))
+                rule_id = cursor.lastrowid
+                _save_rule_evidence(cursor, rule_id, lesson_id, rule)
+                message = "Review Rule Approved and Saved!"
 
-            cursor.execute("""
-                INSERT INTO trading_rules
-                (rule_name, rule_description, source_lesson_id, verified)
-                VALUES (?, ?, ?, ?)
-            """, (rule_text[:100], rule_text, lesson_id, 1))
-            rule_id = cursor.lastrowid
-            _save_rule_evidence(cursor, rule_id, lesson_id, rule)
-
-        print("Review Rule Approved and Saved!")
+        print(message)
         return True
     finally:
         connection.close()

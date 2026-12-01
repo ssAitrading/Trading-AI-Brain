@@ -74,3 +74,23 @@ The source indexes and `related_frames` references are now included in exported 
 ## Scope boundary
 
 This audit does not establish entry/exit rules, candle thresholds, signal direction, expiry, or profitability. The teacher's eight method headings and the first transcript are strategy-learning evidence, not executable trading instructions. Signal logic still requires multiple reviewed examples, explicit invalidation/risk rules, historical backtesting, and demo/paper validation.
+
+
+## Human-labeled benchmark evaluator
+
+A small evaluator is available at `scripts/evaluate_rule_benchmark.py`. It does not create labels or infer teacher intent; it only compares the current classifier with labels supplied after human review.
+
+Create `data/teacher_rule_benchmark.jsonl` with one JSON object per reviewed excerpt. Required fields are `source`, `text`, and `label`. Optional fields are `start`, `end`, `topic`, `reason`, and `visual_review_required`. Preserve the exact transcript wording and use one of these labels:
+
+- `rule_candidate`: a genuine strategy rule or actionable setup statement.
+- `context_only`: relevant explanation or chart observation, but not a rule.
+- `ambiguous`: transcript/audio/visual context is insufficient to decide.
+- `not_rule`: unrelated conversation or content.
+
+Run with:
+
+```bash
+python scripts/evaluate_rule_benchmark.py
+```
+
+The report measures candidate precision/recall/F1 on decided labels only. Ambiguous examples are excluded from those metrics but counted separately, especially if the classifier calls one Strong. Review the excerpts and labels before changing classifier keywords or thresholds. Do not populate the benchmark with paraphrases or invented teacher examples.

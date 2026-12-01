@@ -7,6 +7,7 @@ from lesson_processor import process_lesson
 from lesson_database import (
     approve_review_candidate,
     get_pending_rule_candidates,
+    initialize_database,
     reject_review_candidate,
 )
 
@@ -16,6 +17,8 @@ st.set_page_config(
     page_icon="📈",
     layout="wide"
 )
+
+initialize_database()
 
 st.title("📈 TRADING AI BRAIN")
 st.success("System Started Successfully!")

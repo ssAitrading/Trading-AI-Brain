@@ -11,6 +11,42 @@ CONCEPT_PATTERNS = {
         r"(?<!\w)error\s+candle(?!\w)",
         r"ایرر\s+کینڈل",
     ),
+    "breakout": (
+        r"(?<!\w)breaks?\s*out(?!\w)",
+        r"(?<!\w)breakout(?!\w)",
+        r"بریک\s*آؤٹ",
+    ),
+    "retest": (
+        r"(?<!\w)retest(?!\w)",
+        r"ری\s*ٹیسٹ",
+    ),
+    "reversal_context": (
+        r"(?<!\w)reversal(?!\w)",
+        r"ریورسل",
+    ),
+    "continuation_context": (
+        r"(?<!\w)continuation(?!\w)",
+        r"کنٹینیویشن",
+    ),
+    "price_rejection": (
+        r"(?<!\w)price\s+rejection(?!\w)",
+        r"(?<!\w)wick\s+rejection(?!\w)",
+        r"(?<!\w)body\s+rejection(?!\w)",
+        r"پرائس\s*ریجیکشن",
+        r"ریجیکشن",
+    ),
+    "buyer_seller_pressure": (
+        r"(?<!\w)buyers?(?!\w)",
+        r"(?<!\w)sellers?(?!\w)",
+        r"بائر",
+        r"سیلر",
+        r"خریدار",
+        r"فروخت\s*کنندہ",
+    ),
+    "error_candle": (
+        r"(?<!\w)error\s+candle(?!\w)",
+        r"ایرر\s+کینڈل",
+    ),
     "gap_up_down": (
         r"(?<!\w)gap\s+(?:up|down)(?!\w)",
         r"(?<!\w)gap\s*/\s*(?:up|down)(?!\w)",

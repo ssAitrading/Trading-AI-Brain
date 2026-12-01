@@ -335,6 +335,7 @@ def build_strategy_record(candidate, market_type=None, human_verified=False):
         "source_rule_text": rule_text.strip(),
         "source_rule_id": candidate.get("source_rule_id"),
         "source_lesson_id": candidate.get("source_lesson_id"),
+        "extractor_classification": candidate.get("confidence_level", "unknown"),
         "concepts": detect_strategy_concepts(rule_text),
         "timeframes": detect_explicit_timeframes(rule_text),
         "market_type": normalized_market or "unknown",

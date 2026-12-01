@@ -126,14 +126,18 @@ def main():
                 isinstance(segment, dict)
                 and isinstance(segment.get("text"), str)
                 and isinstance(segment.get("start"), (int, float))
+                and not isinstance(segment.get("start"), bool)
                 and isinstance(segment.get("end"), (int, float))
+                and not isinstance(segment.get("end"), bool)
                 and math.isfinite(segment["start"])
                 and math.isfinite(segment["end"])
                 and segment["start"] <= segment["end"]
                 for segment in transcript
             )
             frame_links_valid = bool(linked_frames) and all(
-                frame.get("path") in frame_paths
+                isinstance(frame.get("path"), str)
+                and bool(frame["path"].strip())
+                and frame["path"] in frame_paths
                 and isinstance(frame.get("timestamp"), (int, float))
                 and not isinstance(frame.get("timestamp"), bool)
                 and math.isfinite(frame["timestamp"])

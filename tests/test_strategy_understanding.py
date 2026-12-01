@@ -90,6 +90,10 @@ class StrategyUnderstandingTests(unittest.TestCase):
         )
         self.assertEqual([item["value"] for item in result], [15, 1, 5])
         self.assertTrue(all(item["unit"] == "minute" for item in result))
+        self.assertEqual(
+            [item["role"] for item in result],
+            ["analysis", "entry", "confirmation"]
+        )
 
     def test_does_not_invent_timeframes(self):
         self.assertEqual(detect_explicit_timeframes("Use the higher timeframe."), [])

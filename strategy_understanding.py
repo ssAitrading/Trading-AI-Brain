@@ -50,7 +50,7 @@ CONCEPT_PATTERNS = {
     ),
 }
 BREAKOUT_PATTERNS = (
-    r"(?<!\w)break\s*out(?!\w)",
+    r"(?<!\w)breaks?\s*out(?!\w)",
     r"(?<!\w)breakout(?!\w)",
     r"بریک\s*آؤٹ",
 )

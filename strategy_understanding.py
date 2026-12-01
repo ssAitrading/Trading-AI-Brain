@@ -256,7 +256,10 @@ def extract_explicit_rule_structure(rule_text):
     )
     invalidation = (
         condition
-        if re.match(r"^\s*unless\b", text, re.IGNORECASE)
+        if (
+            re.match(r"^\s*unless\b", text, re.IGNORECASE)
+            or text.lstrip().startswith("جب تک")
+        )
         else None
     )
     return {

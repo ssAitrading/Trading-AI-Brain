@@ -336,9 +336,21 @@ def get_pending_rule_candidates():
                     and 0 <= segment_index < len(transcript)
                     and isinstance(transcript[segment_index], dict)
                 ):
-                    occurrence["transcript_context"] = transcript[segment_index].get(
+                    source_segment = transcript[segment_index]
+                    occurrence["transcript_context"] = source_segment.get(
                         "text", ""
                     )
+                    occurrence["transcription_diagnostics"] = {
+                        field: source_segment[field]
+                        for field in (
+                            "detected_language",
+                            "language_probability",
+                            "avg_logprob",
+                            "no_speech_prob",
+                            "compression_ratio"
+                        )
+                        if source_segment.get(field) is not None
+                    }
 
             results.append({
                 "id": row[0],

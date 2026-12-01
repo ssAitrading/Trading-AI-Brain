@@ -73,6 +73,22 @@ class VideoProcessorTests(unittest.TestCase):
         capture.release.assert_called_once()
 
 
+    def test_video_info_rejects_non_finite_frame_rate(self):
+        capture = unittest.mock.Mock()
+        capture.isOpened.return_value = True
+        capture.get.side_effect = [float("nan"), 600.0]
+
+        cv2 = sys.modules["cv2"]
+        cv2.VideoCapture = object
+        cv2.CAP_PROP_FPS = 1
+        cv2.CAP_PROP_FRAME_COUNT = 2
+
+        with patch.object(video_processor.cv2, "VideoCapture", return_value=capture):
+            info = video_processor.get_video_info("invalid-fps.mp4")
+
+        self.assertIsNone(info)
+        capture.release.assert_called_once()
+
     def test_video_info_returns_none_and_releases_unopened_capture(self):
         capture = unittest.mock.Mock()
         capture.isOpened.return_value = False

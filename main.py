@@ -489,7 +489,7 @@ else:
             and isinstance(relation_end, (int, float))
             and not isinstance(relation_end, bool)
             and math.isfinite(relation_end)
-            and 0 <= relation_start <= relation_end
+            and 0 <= relation_start < relation_end
         )
         if valid_relation_window:
             st.caption(

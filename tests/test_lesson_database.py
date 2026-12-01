@@ -976,5 +976,32 @@ class LessonDatabaseTests(unittest.TestCase):
         )
 
 
+    def test_review_approval_rejects_malformed_legacy_rule_text_safely(self):
+        lesson_id = lesson_database.save_lesson(
+            "Malformed legacy candidate", [], {}, []
+        )
+        with sqlite3.connect(self.database_path) as connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                INSERT INTO rule_candidates
+                (source_lesson_id, rule_text, normalized_text, evidence_json)
+                VALUES (?, ?, ?, ?)
+            """, (lesson_id, None, None, "{}"))
+            candidate_id = cursor.lastrowid
+
+            cursor.execute("""
+                INSERT INTO trading_rules
+                (rule_name, rule_description, source_lesson_id, verified)
+                VALUES (?, ?, ?, ?)
+            """, ("Legacy rule", None, lesson_id, 0))
+
+        self.assertFalse(
+            lesson_database.approve_review_candidate(candidate_id)
+        )
+        pending = lesson_database.get_pending_rule_candidates()
+        self.assertEqual([item["id"] for item in pending], [candidate_id])
+
+
+
 if __name__ == "__main__":
     unittest.main()

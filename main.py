@@ -431,6 +431,34 @@ else:
             f"Strategy #{relationship['target_strategy_id']}"
         )
         st.write(relationship["relationship_text"])
+
+        relationship_evidence = relationship.get("evidence", {})
+        if isinstance(relationship_evidence, dict):
+            for evidence_label, evidence_key in (
+                ("First strategy source", "source_strategy_evidence"),
+                ("Related strategy source", "target_strategy_evidence"),
+            ):
+                source_evidence = relationship_evidence.get(evidence_key, {})
+                if not isinstance(source_evidence, dict):
+                    continue
+                start = source_evidence.get("start")
+                end = source_evidence.get("end")
+                if start is not None or end is not None:
+                    st.caption(
+                        f"{evidence_label}: "
+                        f"{start if start is not None else '?'}s – "
+                        f"{end if end is not None else '?'}s"
+                    )
+                for frame in source_evidence.get("related_frames", []):
+                    if not isinstance(frame, dict):
+                        continue
+                    frame_path = frame.get("path")
+                    if isinstance(frame_path, str) and frame_path and os.path.isfile(frame_path):
+                        st.image(
+                            frame_path,
+                            caption=f"{evidence_label} chart at {frame.get('timestamp', '?')}s"
+                        )
+
         approve_col, reject_col = st.columns(2)
         with approve_col:
             if st.button(

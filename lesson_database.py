@@ -809,3 +809,304 @@ def get_trading_rules_with_evidence():
         return results
     finally:
         connection.close()
+
+
+
+def save_strategy_record(record):
+    """Persist one structured strategy record without overwriting reviewed data."""
+    if not isinstance(record, dict):
+        raise TypeError("record must be a dictionary")
+
+    source_lesson_id = record.get("source_lesson_id")
+    if (
+        isinstance(source_lesson_id, bool)
+        or not isinstance(source_lesson_id, int)
+        or source_lesson_id <= 0
+    ):
+        raise ValueError("source_lesson_id must be a positive integer")
+
+    rule_text = record.get("source_rule_text")
+    if not isinstance(rule_text, str) or not rule_text.strip():
+        raise ValueError("source_rule_text must be non-empty")
+
+    source_rule_id = record.get("source_rule_id")
+    if source_rule_id is not None and (
+        isinstance(source_rule_id, bool)
+        or not isinstance(source_rule_id, int)
+        or source_rule_id <= 0
+    ):
+        raise ValueError("source_rule_id must be a positive integer or None")
+
+    eligible = record.get("eligible_for_strategy_learning")
+    if eligible not in (True, False, None):
+        raise ValueError("eligible_for_strategy_learning must be true, false, or None")
+    human_verified = record.get("human_verified", False)
+    if not isinstance(human_verified, bool):
+        raise ValueError("human_verified must be a boolean")
+
+    status = "excluded" if eligible is False else (
+        "approved" if human_verified else "pending"
+    )
+    normalized = " ".join(rule_text.casefold().split())
+    structured_json = json.dumps(record, ensure_ascii=False, allow_nan=False)
+
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                INSERT OR IGNORE INTO strategy_records
+                (source_rule_id, source_lesson_id, source_rule_text,
+                 normalized_text, structured_json, status)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                source_rule_id,
+                source_lesson_id,
+                rule_text.strip(),
+                normalized,
+                structured_json,
+                status,
+            ))
+            cursor.execute("""
+                SELECT id FROM strategy_records
+                WHERE source_lesson_id = ? AND normalized_text = ?
+            """, (source_lesson_id, normalized))
+            row = cursor.fetchone()
+            if row is None:
+                raise RuntimeError("strategy record could not be persisted")
+            return row[0]
+    finally:
+        connection.close()
+
+
+def get_strategy_records(status=None):
+    """Return stored strategy records, optionally filtered by review status."""
+    allowed_statuses = {"pending", "approved", "rejected", "excluded"}
+    if status is not None and status not in allowed_statuses:
+        raise ValueError("unsupported strategy record status")
+
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        if status is None:
+            cursor.execute("""
+                SELECT id, structured_json, status, created_at
+                FROM strategy_records ORDER BY id
+            """)
+        else:
+            cursor.execute("""
+                SELECT id, structured_json, status, created_at
+                FROM strategy_records WHERE status = ? ORDER BY id
+            """, (status,))
+
+        results = []
+        for row in cursor.fetchall():
+            try:
+                structured = json.loads(row[1])
+            except (TypeError, json.JSONDecodeError):
+                structured = {}
+            if not isinstance(structured, dict):
+                structured = {}
+            results.append({
+                "id": row[0],
+                "strategy": structured,
+                "status": row[2],
+                "created_at": row[3],
+            })
+        return results
+    finally:
+        connection.close()
+
+
+def approve_strategy_record(record_id):
+    """Approve an eligible pending strategy record after explicit human review."""
+    if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id <= 0:
+        return False
+
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                SELECT structured_json
+                FROM strategy_records
+                WHERE id = ? AND status = 'pending'
+            """, (record_id,))
+            row = cursor.fetchone()
+            if row is None:
+                return False
+
+            try:
+                structured = json.loads(row[0])
+            except (TypeError, json.JSONDecodeError):
+                return False
+            if not isinstance(structured, dict):
+                return False
+            if structured.get("eligible_for_strategy_learning") is not True:
+                return False
+
+            structured["human_verified"] = True
+            structured["needs_human_review"] = False
+            cursor.execute("""
+                UPDATE strategy_records
+                SET structured_json = ?, status = 'approved'
+                WHERE id = ? AND status = 'pending'
+            """, (
+                json.dumps(structured, ensure_ascii=False, allow_nan=False),
+                record_id,
+            ))
+            return cursor.rowcount == 1
+    finally:
+        connection.close()
+
+
+def save_strategy_relationship(relationship):
+    """Persist an evidence-backed relationship as pending unless human-verified."""
+    if not isinstance(relationship, dict):
+        raise TypeError("relationship must be a dictionary")
+
+    source_id = relationship.get("source_rule_id")
+    target_id = relationship.get("target_rule_id")
+    lesson_id = relationship.get("source_lesson_id")
+    relation_type = relationship.get("relation_type")
+    relationship_text = relationship.get("relationship_text")
+    evidence = relationship.get("evidence")
+    human_verified = relationship.get("human_verified", False)
+
+    for value, field in (
+        (source_id, "source_rule_id"),
+        (target_id, "target_rule_id"),
+        (lesson_id, "source_lesson_id"),
+    ):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{field} must be a positive integer")
+    if source_id == target_id:
+        raise ValueError("a strategy cannot have a relationship with itself")
+    if relation_type not in {
+        "prerequisite", "confirmation", "continuation",
+        "invalidation", "alternative", "contradicts"
+    }:
+        raise ValueError("unsupported relationship type")
+    if not isinstance(relationship_text, str) or not relationship_text.strip():
+        raise ValueError("relationship_text must be non-empty")
+    if not isinstance(evidence, dict) or not evidence:
+        raise ValueError("evidence must be a non-empty dictionary")
+    if not isinstance(human_verified, bool):
+        raise ValueError("human_verified must be a boolean")
+
+    status = "approved" if human_verified else "pending"
+    evidence_json = json.dumps(evidence, ensure_ascii=False, allow_nan=False)
+
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                SELECT id, status FROM strategy_records
+                WHERE id IN (?, ?)
+            """, (source_id, target_id))
+            parent_rows = cursor.fetchall()
+            if len(parent_rows) != 2:
+                raise ValueError("both related strategy records must exist")
+            if human_verified and any(row[1] != "approved" for row in parent_rows):
+                raise ValueError("both strategy records must be approved first")
+
+            cursor.execute("""
+                INSERT OR IGNORE INTO strategy_relationships
+                (source_strategy_id, target_strategy_id, relation_type,
+                 relationship_text, source_lesson_id, evidence_json, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (
+                source_id,
+                target_id,
+                relation_type,
+                relationship_text.strip(),
+                lesson_id,
+                evidence_json,
+                status,
+            ))
+            cursor.execute("""
+                SELECT id FROM strategy_relationships
+                WHERE source_strategy_id = ? AND target_strategy_id = ?
+                  AND relation_type = ? AND source_lesson_id = ?
+            """, (source_id, target_id, relation_type, lesson_id))
+            row = cursor.fetchone()
+            if row is None:
+                raise RuntimeError("strategy relationship could not be persisted")
+            return row[0]
+    finally:
+        connection.close()
+
+
+def get_pending_strategy_relationships():
+    """Return pending relationships with their source evidence."""
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            SELECT id, source_strategy_id, target_strategy_id, relation_type,
+                   relationship_text, source_lesson_id, evidence_json, created_at
+            FROM strategy_relationships
+            WHERE status = 'pending'
+            ORDER BY id
+        """)
+        results = []
+        for row in cursor.fetchall():
+            try:
+                evidence = json.loads(row[6])
+            except (TypeError, json.JSONDecodeError):
+                evidence = {}
+            if not isinstance(evidence, dict):
+                evidence = {}
+            results.append({
+                "id": row[0],
+                "source_strategy_id": row[1],
+                "target_strategy_id": row[2],
+                "relation_type": row[3],
+                "relationship_text": row[4],
+                "source_lesson_id": row[5],
+                "evidence": evidence,
+                "created_at": row[7],
+            })
+        return results
+    finally:
+        connection.close()
+
+
+def approve_strategy_relationship(relationship_id):
+    """Approve a pending relationship only after both parent records are approved."""
+    if (
+        isinstance(relationship_id, bool)
+        or not isinstance(relationship_id, int)
+        or relationship_id <= 0
+    ):
+        return False
+
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                SELECT source_strategy_id, target_strategy_id
+                FROM strategy_relationships
+                WHERE id = ? AND status = 'pending'
+            """, (relationship_id,))
+            row = cursor.fetchone()
+            if row is None:
+                return False
+
+            cursor.execute("""
+                SELECT COUNT(*) FROM strategy_records
+                WHERE id IN (?, ?) AND status = 'approved'
+            """, (row[0], row[1]))
+            if cursor.fetchone()[0] != 2:
+                return False
+
+            cursor.execute("""
+                UPDATE strategy_relationships
+                SET status = 'approved'
+                WHERE id = ? AND status = 'pending'
+            """, (relationship_id,))
+            return cursor.rowcount == 1
+    finally:
+        connection.close()

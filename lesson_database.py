@@ -72,6 +72,31 @@ def initialize_database():
         )
     """)
 
+    # Preserve source links for rules created before detailed evidence tracking.
+    # This does not pretend that old transcript or chart evidence was captured.
+    legacy_evidence = {
+        "legacy_source_link_only": True,
+        "note": (
+            "Original source lesson link retained from an older database version; "
+            "detailed transcript and chart evidence was not captured."
+        ),
+        "related_frames": [],
+        "occurrences": []
+    }
+    cursor.execute("""
+        INSERT INTO trading_rule_evidence
+        (trading_rule_id, source_lesson_id, evidence_json)
+        SELECT rules.id, rules.source_lesson_id, ?
+        FROM trading_rules AS rules
+        WHERE rules.source_lesson_id IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1
+              FROM trading_rule_evidence AS evidence
+              WHERE evidence.trading_rule_id = rules.id
+                AND evidence.source_lesson_id = rules.source_lesson_id
+          )
+    """, (json.dumps(legacy_evidence, ensure_ascii=False),))
+
     connection.commit()
     connection.close()
 
@@ -446,16 +471,22 @@ def get_trading_rule_evidence(rule_id):
             WHERE evidence.trading_rule_id = ?
             ORDER BY evidence.id
         """, (rule_id,))
-        return [
-            {
+        results = []
+        for row in cursor.fetchall():
+            evidence = json.loads(row[3])
+            evidence["evidence_type"] = (
+                "legacy_source_link"
+                if evidence.get("legacy_source_link_only")
+                else "lesson_evidence"
+            )
+            results.append({
                 "id": row[0],
                 "source_lesson_id": row[1],
                 "lesson_name": row[2],
-                "evidence": json.loads(row[3]),
+                "evidence": evidence,
                 "created_at": row[4]
-            }
-            for row in cursor.fetchall()
-        ]
+            })
+        return results
     finally:
         connection.close()
 
@@ -475,6 +506,14 @@ def get_trading_rules_with_evidence():
         for row in rules:
             evidence = get_trading_rule_evidence(row[0])
             lesson_ids = {item["source_lesson_id"] for item in evidence}
+            detailed_evidence = [
+                item for item in evidence
+                if not item["evidence"].get("legacy_source_link_only")
+            ]
+            legacy_source_count = sum(
+                1 for item in evidence
+                if item["evidence"].get("legacy_source_link_only")
+            )
             frame_count = sum(
                 sum(
                     len(occurrence.get("related_frames", []))
@@ -482,7 +521,7 @@ def get_trading_rules_with_evidence():
                 )
                 if item["evidence"].get("occurrences")
                 else len(item["evidence"].get("related_frames", []))
-                for item in evidence
+                for item in detailed_evidence
             )
             results.append({
                 "id": row[0],
@@ -492,8 +531,9 @@ def get_trading_rules_with_evidence():
                 "verified": bool(row[4]),
                 "created_at": row[5],
                 "evidence": evidence,
-                "evidence_count": len(evidence),
+                "evidence_count": len(detailed_evidence),
                 "lesson_count": len(lesson_ids),
+                "legacy_source_count": legacy_source_count,
                 "frame_count": frame_count
             })
         return results

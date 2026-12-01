@@ -309,24 +309,46 @@ def get_pending_rule_candidates():
         cursor.execute("""
             SELECT candidates.id, candidates.source_lesson_id,
                    lessons.lesson_name, candidates.rule_text,
-                   candidates.evidence_json, candidates.created_at
+                   candidates.evidence_json, candidates.created_at,
+                   lessons.transcript
             FROM rule_candidates AS candidates
             JOIN lessons ON lessons.id = candidates.source_lesson_id
             WHERE candidates.status = 'pending'
             ORDER BY candidates.id
         """)
         rows = cursor.fetchall()
-        return [
-            {
+        results = []
+        for row in rows:
+            evidence = json.loads(row[4])
+            try:
+                transcript = json.loads(row[6]) if row[6] else []
+            except (TypeError, json.JSONDecodeError):
+                transcript = []
+
+            # Attach the original ASR segment as review context without
+            # changing the immutable candidate text or stored evidence JSON.
+            occurrences = evidence.get("occurrences") or [evidence]
+            for occurrence in occurrences:
+                segment_index = occurrence.get("source_segment_index")
+                if (
+                    isinstance(segment_index, int)
+                    and not isinstance(segment_index, bool)
+                    and 0 <= segment_index < len(transcript)
+                    and isinstance(transcript[segment_index], dict)
+                ):
+                    occurrence["transcript_context"] = transcript[segment_index].get(
+                        "text", ""
+                    )
+
+            results.append({
                 "id": row[0],
                 "source_lesson_id": row[1],
                 "lesson_name": row[2],
                 "rule_text": row[3],
-                "evidence": json.loads(row[4]),
+                "evidence": evidence,
                 "created_at": row[5]
-            }
-            for row in rows
-        ]
+            })
+        return results
     finally:
         connection.close()
 

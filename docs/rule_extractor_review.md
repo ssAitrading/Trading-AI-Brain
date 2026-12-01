@@ -6,13 +6,15 @@
 
 1. A sentence shorter than 15 characters is rejected.
 2. A sentence is rejected unless it contains at least one configured trading keyword and one configured action keyword.
-3. If it also contains any configured condition keyword, it is labeled `strong`; otherwise it is labeled `review`. Recognized negation/prohibition terms force `review` when the sentence otherwise looks relevant, preventing an automatic Strong label.
+3. A conditional sentence is labeled `strong` only when it contains a configured condition and a clear trading instruction (for example, buy, sell, enter, exit, or wait). Broader observation verbs such as “watch/look” can produce `review`, but cannot by themselves promote a sentence to Strong. Recognized negation/prohibition terms also force `review` when the sentence otherwise looks relevant.
 4. Candidate splitting depends on punctuation. Repeated sentence text is deduplicated, and the containing transcript segment's timestamps are retained.
 5. Extracted candidates are marked `verified: False`.
 
 ## Main correctness risks
 
 ### 1. Keyword co-occurrence is not rule understanding
+
+The Strong gate now distinguishes clear trading instructions from broad observation verbs. This reduces one known false-positive path, but remains a keyword heuristic rather than semantic understanding.
 
 The classifier checks whether an action word and a condition word occur somewhere in the same sentence. It does not establish that the condition actually governs the action.
 

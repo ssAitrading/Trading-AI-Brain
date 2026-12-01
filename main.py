@@ -34,6 +34,12 @@ lesson_name = st.text_input(
     "Trading Lesson"
 )
 
+market_type_label = st.selectbox(
+    "Lesson Market Type",
+    ["Choose market type", "Forex (normal market)", "OTC (excluded)"],
+    index=0
+)
+
 uploaded_file = st.file_uploader(
     "Upload Teacher Lesson Video",
     type=["mp4", "mov", "mkv", "avi"]
@@ -42,7 +48,10 @@ uploaded_file = st.file_uploader(
 if uploaded_file is not None:
     st.video(uploaded_file)
 
-    if st.button("Process Lesson Video"):
+    if st.button(
+        "Process Lesson Video",
+        disabled=market_type_label == "Choose market type"
+    ):
         os.makedirs("uploaded_lessons", exist_ok=True)
 
         original_name = os.path.basename(uploaded_file.name)
@@ -60,7 +69,14 @@ if uploaded_file is not None:
                     file.write(uploaded_file.getbuffer())
 
                 with st.spinner("AI is learning from the lesson..."):
-                    success, message = process_lesson(video_path, lesson_name)
+                    market_type = (
+                        "forex"
+                        if market_type_label == "Forex (normal market)"
+                        else "otc"
+                    )
+                    success, message = process_lesson(
+                        video_path, lesson_name, market_type
+                    )
 
                 if success:
                     st.success(message)

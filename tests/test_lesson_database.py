@@ -986,7 +986,7 @@ class LessonDatabaseTests(unittest.TestCase):
                 INSERT INTO rule_candidates
                 (source_lesson_id, rule_text, normalized_text, evidence_json)
                 VALUES (?, ?, ?, ?)
-            """, (lesson_id, "   ", None, "{}"))
+            """, (lesson_id, "   ", "", "{}"))
             candidate_id = cursor.lastrowid
 
             cursor.execute("""

@@ -175,6 +175,26 @@ class StrategyUnderstandingTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIn("strong_candle", detect_strategy_concepts(text))
 
+    def test_tags_only_explicit_no_trade_until_strong_candle_rules(self):
+        examples = (
+            "Do not trade until a strong candle appears.",
+            "جب تک آپ کو شٹرون کندل نہ ملے تب تک آپ کو ٹریڈ لینا ہی نہیں ہے",
+        )
+        for text in examples:
+            with self.subTest(text=text):
+                concepts = detect_strategy_concepts(text)
+                self.assertIn("strong_candle", concepts)
+                self.assertIn("no_trade_without_strong_candle", concepts)
+
+        self.assertNotIn(
+            "no_trade_without_strong_candle",
+            detect_strategy_concepts("Wait for a strong candle.")
+        )
+        self.assertNotIn(
+            "no_trade_without_strong_candle",
+            detect_strategy_concepts("Do not trade after a strong candle.")
+        )
+
     def test_extracts_urdu_as_soon_as_clause_with_comma(self):
         result = extract_explicit_rule_structure(
             "جیسے ہی price resistance توڑے، buy کریں۔"

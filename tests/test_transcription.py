@@ -139,5 +139,54 @@ class TranscriptionTests(unittest.TestCase):
             transcription.transcribe_audio("")
 
 
+    def test_malformed_whisper_segment_values_are_sanitized_without_shifting_indexes(self):
+        model = FakeWhisperModel([
+            SimpleNamespace(
+                start=float("nan"),
+                end=float("inf"),
+                text=None,
+                avg_logprob=float("nan"),
+                no_speech_prob="invalid",
+                compression_ratio=1.2
+            ),
+            SimpleNamespace(
+                start=4.0,
+                end=3.0,
+                text="  Wait for confirmation.  "
+            )
+        ])
+        model_info = SimpleNamespace(
+            language="ur",
+            language_probability=float("nan")
+        )
+        model.transcribe = lambda audio_path, **kwargs: (iter(model.segments), model_info)
+
+        with patch.dict(os.environ, {}, clear=True), patch.object(
+            transcription, "_load_model", return_value=model
+        ):
+            result = transcription.transcribe_audio("lesson.wav")
+
+        self.assertEqual(len(result), 2)
+        self.assertEqual(
+            result[0],
+            {
+                "start": 0.0,
+                "end": 0.0,
+                "text": "",
+                "detected_language": "ur",
+                "compression_ratio": 1.2
+            }
+        )
+        self.assertEqual(
+            result[1],
+            {
+                "start": 4.0,
+                "end": 4.0,
+                "text": "Wait for confirmation.",
+                "detected_language": "ur"
+            }
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

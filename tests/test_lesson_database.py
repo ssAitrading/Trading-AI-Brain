@@ -784,5 +784,32 @@ class LessonDatabaseTests(unittest.TestCase):
             {"related_frames": []}
         ])
 
+    def test_rule_evidence_retrieval_handles_malformed_json_shapes(self):
+        lesson_id = lesson_database.save_lesson(
+            "Malformed evidence retrieval", [], {}, []
+        )
+        with sqlite3.connect(self.database_path) as connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                INSERT INTO trading_rules
+                (rule_name, rule_description, source_lesson_id, verified)
+                VALUES (?, ?, ?, ?)
+            """, ("Evidence rule", "Wait for confirmation.", lesson_id, 0))
+            rule_id = cursor.lastrowid
+            for payload in ("{", "[]", "null", '"text"'):
+                cursor.execute("""
+                    INSERT INTO trading_rule_evidence
+                    (trading_rule_id, source_lesson_id, evidence_json)
+                    VALUES (?, ?, ?)
+                """, (rule_id, lesson_id, payload))
+
+        evidence = lesson_database.get_trading_rule_evidence(rule_id)
+
+        self.assertEqual(len(evidence), 4)
+        for item in evidence:
+            self.assertEqual(item["evidence"], {
+                "evidence_type": "lesson_evidence"
+            })
+
 if __name__ == "__main__":
     unittest.main()

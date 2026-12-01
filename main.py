@@ -133,9 +133,9 @@ else:
                 frame_note = f"Chart frame at {frame_time}s · match: {match_type}"
                 if offset is not None:
                     frame_note += f" · offset from segment midpoint: {offset}s"
-                if frame_path and os.path.isfile(frame_path):
+                if isinstance(frame_path, str) and frame_path and os.path.isfile(frame_path):
                     st.image(frame_path, caption=frame_note)
-                elif frame_path:
+                elif isinstance(frame_path, str) and frame_path:
                     st.caption(f"{frame_note} · file unavailable: {frame_path}")
 
         approve_col, reject_col = st.columns(2)
@@ -232,7 +232,7 @@ else:
 
                     for frame in occurrence.get("related_frames", []):
                         frame_path = frame.get("path")
-                        if frame_path and os.path.isfile(frame_path):
+                        if isinstance(frame_path, str) and frame_path and os.path.isfile(frame_path):
                             st.image(
                                 frame_path,
                                 caption=f"Chart frame at {frame.get('timestamp', '?')}s"

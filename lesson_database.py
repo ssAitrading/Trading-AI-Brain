@@ -1,6 +1,7 @@
 
 import sqlite3
 import json
+import math
 
 
 DB_NAME = "trading_ai_memory.db"
@@ -1110,6 +1111,16 @@ def save_strategy_relationship(relationship):
         raise ValueError("relationship_text must be non-empty")
     if not isinstance(evidence, dict) or not evidence:
         raise ValueError("evidence must be a non-empty dictionary")
+    for key in ("start", "end"):
+        value = evidence.get(key)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            raise ValueError(f"evidence {key} must be a finite number")
+    if evidence["start"] > evidence["end"]:
+        raise ValueError("evidence start cannot be after end")
     if not isinstance(human_verified, bool):
         raise ValueError("human_verified must be a boolean")
 

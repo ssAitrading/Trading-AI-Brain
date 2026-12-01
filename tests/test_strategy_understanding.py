@@ -18,6 +18,9 @@ class StrategyUnderstandingTests(unittest.TestCase):
             detect_strategy_concepts(text),
             [
                 "breakout_retest",
+                "breakout",
+                "retest",
+                "price_rejection",
                 "support_resistance",
                 "wick_body_behavior",
                 "momentum",
@@ -38,6 +41,16 @@ class StrategyUnderstandingTests(unittest.TestCase):
             "breakout_retest",
             detect_strategy_concepts("Wait for breakout, then retest.")
         )
+
+    def test_detects_reversal_continuation_and_buyer_seller_pressure(self):
+        concepts = detect_strategy_concepts(
+            "A reversal may follow when buyers lose momentum and sellers gain strength; "
+            "continuation may begin after confirmation."
+        )
+        self.assertIn("reversal_context", concepts)
+        self.assertIn("continuation_context", concepts)
+        self.assertIn("buyer_seller_pressure", concepts)
+        self.assertIn("momentum", concepts)
 
     def test_detects_error_candle_and_gap_filling_terms(self):
         concepts = detect_strategy_concepts(
@@ -94,7 +107,10 @@ class StrategyUnderstandingTests(unittest.TestCase):
 
         self.assertEqual(record["source_rule_text"], candidate["rule_text"])
         self.assertEqual(record["source_lesson_id"], 12)
-        self.assertEqual(record["concepts"], ["breakout_retest", "support_resistance"])
+        self.assertEqual(
+            record["concepts"],
+            ["breakout_retest", "breakout", "retest", "support_resistance"]
+        )
         self.assertEqual(record["condition"], "price breaks out above support")
         self.assertEqual(record["action"], "wait for retest")
         self.assertEqual(record["confirmation"], "wait for retest")

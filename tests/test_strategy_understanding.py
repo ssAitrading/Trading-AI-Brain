@@ -24,6 +24,20 @@ class StrategyUnderstandingTests(unittest.TestCase):
             ],
         )
 
+    def test_breakout_and_retest_tag_requires_both_terms(self):
+        self.assertNotIn(
+            "breakout_retest",
+            detect_strategy_concepts("Wait for the breakout candle.")
+        )
+        self.assertNotIn(
+            "breakout_retest",
+            detect_strategy_concepts("Wait for a retest at the zone.")
+        )
+        self.assertIn(
+            "breakout_retest",
+            detect_strategy_concepts("Wait for breakout, then retest.")
+        )
+
     def test_detects_urdu_strategy_terms(self):
         concepts = detect_strategy_concepts(
             "اگر price سپورٹ پر آئے اور کینڈل کلوز ہو تو وک دیکھیں۔"

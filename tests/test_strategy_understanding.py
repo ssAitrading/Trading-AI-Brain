@@ -105,6 +105,15 @@ class StrategyUnderstandingTests(unittest.TestCase):
         self.assertTrue(record["human_verified"])
         self.assertFalse(record["needs_human_review"])
 
+    def test_human_verification_does_not_guess_unknown_market_scope(self):
+        record = build_strategy_record(
+            {"rule_text": "Wait for support."},
+            human_verified=True,
+        )
+        self.assertTrue(record["human_verified"])
+        self.assertIsNone(record["eligible_for_strategy_learning"])
+        self.assertTrue(record["needs_human_review"])
+
     def test_invalid_inputs_are_rejected(self):
         with self.assertRaises(TypeError):
             build_strategy_record("not a candidate")

@@ -157,10 +157,22 @@ def detect_explicit_timeframes(rule_text):
             if value <= 0 or value in seen:
                 continue
             seen.add(value)
+            context = text[
+                max(0, match.start() - 24):
+                min(len(text), match.end() + 28)
+            ].casefold()
+            role = "unspecified"
+            if any(term in context for term in ("analysis", "analyz", "تجزیہ")):
+                role = "analysis"
+            elif any(term in context for term in ("entry", "enter", "انٹری")):
+                role = "entry"
+            elif any(term in context for term in ("confirmation", "confirm", "تصدیق")):
+                role = "confirmation"
             found.append({
                 "value": value,
                 "unit": "minute",
                 "source_text": match.group(0),
+                "role": role,
             })
     return sorted(found, key=lambda item: text.casefold().find(item["source_text"].casefold()))
 

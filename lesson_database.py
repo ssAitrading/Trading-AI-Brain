@@ -333,6 +333,16 @@ def get_pending_rule_candidates():
             if not isinstance(transcript, list):
                 transcript = []
 
+            # Normalize supplied frame metadata before the UI iterates it.
+            if "related_frames" in evidence:
+                related_frames = evidence.get("related_frames")
+                if not isinstance(related_frames, list):
+                    related_frames = []
+                evidence["related_frames"] = [
+                    frame for frame in related_frames
+                    if isinstance(frame, dict)
+                ]
+
             # Attach the original ASR segment as review context without
             # changing the immutable candidate text or stored evidence JSON.
             occurrences = evidence.get("occurrences") or [evidence]

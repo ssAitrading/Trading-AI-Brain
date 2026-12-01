@@ -845,7 +845,7 @@ def save_strategy_record(record):
         raise ValueError("human_verified must be a boolean")
 
     status = "excluded" if eligible is False else (
-        "approved" if human_verified else "pending"
+        "approved" if eligible is True and human_verified else "pending"
     )
     normalized = " ".join(rule_text.casefold().split())
     structured_json = json.dumps(record, ensure_ascii=False, allow_nan=False)

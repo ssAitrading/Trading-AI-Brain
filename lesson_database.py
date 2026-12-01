@@ -41,6 +41,23 @@ def initialize_database():
     """)
 
     cursor.execute("""
+        CREATE TABLE IF NOT EXISTS trading_rule_evidence (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            trading_rule_id INTEGER NOT NULL,
+            source_lesson_id INTEGER NOT NULL,
+            evidence_json TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(trading_rule_id) REFERENCES trading_rules(id),
+            FOREIGN KEY(source_lesson_id) REFERENCES lessons(id)
+        )
+    """)
+
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_rule_evidence_rule
+        ON trading_rule_evidence(trading_rule_id)
+    """)
+
+    cursor.execute("""
         CREATE TABLE IF NOT EXISTS rule_candidates (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             source_lesson_id INTEGER NOT NULL,
@@ -104,6 +121,23 @@ if __name__ == "__main__":
     initialize_database()
 
 
+def _save_rule_evidence(cursor, rule_id, lesson_id, rule):
+    """Keep every lesson's supporting evidence, even when its rule already exists."""
+    evidence = {
+        "start": rule.get("start"),
+        "end": rule.get("end"),
+        "source_segment_index": rule.get("source_segment_index"),
+        "sentence_index": rule.get("sentence_index"),
+        "related_frames": rule.get("related_frames", []),
+        "occurrences": rule.get("occurrences", [])
+    }
+    cursor.execute("""
+        INSERT INTO trading_rule_evidence
+        (trading_rule_id, source_lesson_id, evidence_json)
+        VALUES (?, ?, ?)
+    """, (rule_id, lesson_id, json.dumps(evidence, ensure_ascii=False)))
+
+
 def save_trading_rules(rules, lesson_id):
     connection = connect_db()
     saved_count = 0
@@ -112,9 +146,9 @@ def save_trading_rules(rules, lesson_id):
     try:
         with connection:
             cursor = connection.cursor()
-            cursor.execute("SELECT rule_description FROM trading_rules")
+            cursor.execute("SELECT id, rule_description FROM trading_rules")
             existing_rules = {
-                " ".join(row[0].casefold().split())
+                " ".join(row[1].casefold().split()): row[0]
                 for row in cursor.fetchall()
             }
 
@@ -127,16 +161,18 @@ def save_trading_rules(rules, lesson_id):
 
                 if normalized in existing_rules:
                     duplicate_count += 1
-                    continue
+                    rule_id = existing_rules[normalized]
+                else:
+                    cursor.execute("""
+                        INSERT INTO trading_rules
+                        (rule_name, rule_description, source_lesson_id, verified)
+                        VALUES (?, ?, ?, ?)
+                    """, (rule_text[:100], rule_text, lesson_id, 0))
+                    rule_id = cursor.lastrowid
+                    existing_rules[normalized] = rule_id
+                    saved_count += 1
 
-                cursor.execute("""
-                    INSERT INTO trading_rules
-                    (rule_name, rule_description, source_lesson_id, verified)
-                    VALUES (?, ?, ?, ?)
-                """, (rule_text[:100], rule_text, lesson_id, 0))
-
-                existing_rules.add(normalized)
-                saved_count += 1
+                _save_rule_evidence(cursor, rule_id, lesson_id, rule)
     finally:
         connection.close()
 
@@ -163,9 +199,9 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
         ))
         lesson_id = cursor.lastrowid
 
-        cursor.execute("SELECT rule_description FROM trading_rules")
+        cursor.execute("SELECT id, rule_description FROM trading_rules")
         existing_rules = {
-            " ".join(row[0].casefold().split())
+            " ".join(row[1].casefold().split()): row[0]
             for row in cursor.fetchall()
         }
 
@@ -178,16 +214,18 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
 
             if normalized in existing_rules:
                 duplicate_count += 1
-                continue
+                rule_id = existing_rules[normalized]
+            else:
+                cursor.execute("""
+                    INSERT INTO trading_rules
+                    (rule_name, rule_description, source_lesson_id, verified)
+                    VALUES (?, ?, ?, ?)
+                """, (rule_text[:100], rule_text, lesson_id, 0))
+                rule_id = cursor.lastrowid
+                existing_rules[normalized] = rule_id
+                saved_count += 1
 
-            cursor.execute("""
-                INSERT INTO trading_rules
-                (rule_name, rule_description, source_lesson_id, verified)
-                VALUES (?, ?, ?, ?)
-            """, (rule_text[:100], rule_text, lesson_id, 0))
-
-            existing_rules.add(normalized)
-            saved_count += 1
+            _save_rule_evidence(cursor, rule_id, lesson_id, rule)
 
         review_saved = 0
         for rule in rules:

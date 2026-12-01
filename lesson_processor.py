@@ -10,27 +10,56 @@ from rule_extractor import extract_rule_candidates
 
 
 def _link_transcript_to_frames(transcript, frames, max_fallback_offset_seconds=5.0):
-    """Attach in-interval frames or a nearby frame within a bounded offset."""
-    linked_transcript = []
+    """Attach valid frames without allowing malformed metadata to break linking."""
+    import math
 
+    def finite_number(value):
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return number if math.isfinite(number) else None
+
+    fallback_limit = finite_number(max_fallback_offset_seconds)
+    if fallback_limit is None or fallback_limit < 0:
+        fallback_limit = 5.0
+
+    valid_frames = []
+    if isinstance(frames, list):
+        for frame in frames:
+            if not isinstance(frame, dict):
+                continue
+            timestamp = finite_number(frame.get("timestamp"))
+            path = frame.get("path")
+            if timestamp is None or not isinstance(path, str) or not path.strip():
+                continue
+            valid_frames.append({"path": path, "timestamp": timestamp})
+
+    linked_transcript = []
     for segment in transcript:
-        item = dict(segment)
-        start = float(item.get("start", 0) or 0)
-        end = float(item.get("end", start) or start)
+        # Keep one output entry per source segment so evidence indexes never shift.
+        item = dict(segment) if isinstance(segment, dict) else {"text": ""}
+        start = finite_number(item.get("start"))
+        start = start if start is not None else 0.0
+        end = finite_number(item.get("end"))
+        end = end if end is not None else start
+        if end < start:
+            end = start
+
         related = [
-            frame for frame in frames
-            if start <= float(frame["timestamp"]) <= end
+            frame for frame in valid_frames
+            if start <= frame["timestamp"] <= end
         ]
 
         match_type = "within_segment"
         midpoint = (start + end) / 2
-        if not related and frames:
+        if not related and valid_frames:
             nearest = min(
-                frames,
-                key=lambda frame: abs(float(frame["timestamp"]) - midpoint)
+                valid_frames,
+                key=lambda frame: abs(frame["timestamp"] - midpoint)
             )
-            offset = float(nearest["timestamp"]) - midpoint
-            if abs(offset) <= max_fallback_offset_seconds:
+            offset = nearest["timestamp"] - midpoint
+            if abs(offset) <= fallback_limit:
                 related = [nearest]
                 match_type = "nearest_fallback"
 
@@ -40,7 +69,7 @@ def _link_transcript_to_frames(transcript, frames, max_fallback_offset_seconds=5
                 "timestamp": frame["timestamp"],
                 "match_type": match_type,
                 "offset_from_segment_midpoint_seconds": round(
-                    float(frame["timestamp"]) - midpoint, 3
+                    frame["timestamp"] - midpoint, 3
                 )
             }
             for frame in related

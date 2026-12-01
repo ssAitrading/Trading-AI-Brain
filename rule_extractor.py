@@ -49,6 +49,16 @@ ACTION_KEYWORDS = [
     "ब्रेक", "इंतजार", "लें"
 ]
 
+# Clear trading instructions that may qualify for automatic Strong classification.
+# Broader observation verbs below can create Review candidates, but not Strong rules.
+STRONG_ACTION_KEYWORDS = [
+    "buy", "sell", "enter", "exit", "wait", "take", "avoid", "place", "hold", "reject",
+    "خریدیں", "بیچیں", "بند کریں", "لیں گے", "لینا ہے", "لینا",
+    "انٹر ہو جائیں", "رکھ دینا", "رکھی دینا", "لیں", "انتظار",
+    "انتظار کرنا", "ٹریڈ لو", "انٹر ہوں گے",
+    "लें", "इंतजार"
+]
+
 # Words indicating a condition
 CONDITION_KEYWORDS = [
     "if", "when", "whenever", "once",
@@ -101,6 +111,7 @@ def classify_rule_candidate(sentence):
         return "reject"
 
     has_action = contains_keyword(sentence, ACTION_KEYWORDS)
+    has_strong_action = contains_keyword(sentence, STRONG_ACTION_KEYWORDS)
     has_condition = contains_keyword(sentence, CONDITION_KEYWORDS)
     has_negation = contains_keyword(sentence, NEGATION_KEYWORDS)
 
@@ -109,10 +120,10 @@ def classify_rule_candidate(sentence):
     if has_negation:
         return "review" if has_action or has_condition else "reject"
 
-    if has_condition and has_action:
+    if has_condition and has_strong_action:
         return "strong"
 
-    if has_condition:
+    if has_condition and has_action:
         # Conditional chart observations may be useful rules even when the
         # teacher describes market behavior rather than giving an entry action.
         # Keep these in manual Review; do not auto-save them as Strong.

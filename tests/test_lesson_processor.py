@@ -18,6 +18,7 @@ sys.modules.setdefault("moviepy", moviepy_stub)
 sys.modules.setdefault("faster_whisper", whisper_stub)
 
 import lesson_processor
+from rule_extractor import extract_rule_candidates
 
 
 class LessonProcessorTests(unittest.TestCase):
@@ -111,9 +112,7 @@ class LessonProcessorTests(unittest.TestCase):
 
         # Confirm the real extractor receives the linked frames and carries
         # them into the candidate record (the pipeline call itself is mocked).
-        real_candidates = lesson_processor.extract_rule_candidates.__globals__[
-            "extract_rule_candidates"
-        ](candidate_input)
+        real_candidates = extract_rule_candidates(candidate_input)
         self.assertEqual(len(real_candidates), 1)
         self.assertEqual(
             real_candidates[0]["related_frames"],

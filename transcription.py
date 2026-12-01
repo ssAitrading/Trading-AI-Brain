@@ -1,3 +1,4 @@
+import math
 import os
 from functools import lru_cache
 
@@ -91,24 +92,39 @@ def transcribe_audio(
     detected_language = getattr(info, "language", None)
     language_probability = getattr(info, "language_probability", None)
 
+    def finite_float(value):
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return number if math.isfinite(number) else None
+
     for segment in segments:
+        # Keep one output item per Whisper segment so downstream evidence
+        # indexes remain stable even if a segment contains malformed values.
+        start = finite_float(getattr(segment, "start", None))
+        start = start if start is not None else 0.0
+        end = finite_float(getattr(segment, "end", None))
+        end = end if end is not None and end >= start else start
+        raw_text = getattr(segment, "text", "")
         item = {
-            "start": float(segment.start),
-            "end": float(segment.end),
-            "text": segment.text.strip()
+            "start": start,
+            "end": end,
+            "text": raw_text.strip() if isinstance(raw_text, str) else ""
         }
 
-        # Preserve model diagnostics when the installed Whisper version exposes
-        # them. These are review signals, not calibrated accuracy scores.
+        # Preserve only finite numeric diagnostics; these are review signals,
+        # not calibrated accuracy scores.
         for field in ("avg_logprob", "no_speech_prob", "compression_ratio"):
-            value = getattr(segment, field, None)
+            value = finite_float(getattr(segment, field, None))
             if value is not None:
-                item[field] = float(value)
+                item[field] = value
 
-        if detected_language is not None:
+        if isinstance(detected_language, str) and detected_language:
             item["detected_language"] = detected_language
-        if language_probability is not None:
-            item["language_probability"] = float(language_probability)
+        probability = finite_float(language_probability)
+        if probability is not None:
+            item["language_probability"] = probability
 
         transcript.append(item)
 

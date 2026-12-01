@@ -571,6 +571,47 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(rules[0]["frame_count"], 2)
         self.assertEqual(rules[0]["evidence"][0]["source_lesson_id"], lesson_id)
 
+    def test_saved_rule_library_includes_original_transcript_context(self):
+        lesson_database.save_lesson_with_rules(
+            "Saved rule transcript lesson",
+            [{
+                "start": 8.0,
+                "end": 11.0,
+                "text": "Wait for the retest candle to close.",
+                "detected_language": "ur",
+                "language_probability": 0.95,
+                "avg_logprob": -0.2
+            }],
+            {},
+            [],
+            [{
+                "rule_text": "Wait for the retest candle to close.",
+                "confidence_level": "strong",
+                "occurrences": [{
+                    "start": 8.0,
+                    "end": 11.0,
+                    "source_segment_index": 0
+                }]
+            }]
+        )
+
+        rules = lesson_database.get_trading_rules_with_evidence()
+
+        self.assertEqual(len(rules), 1)
+        occurrence = rules[0]["evidence"][0]["evidence"]["occurrences"][0]
+        self.assertEqual(
+            occurrence["transcript_context"],
+            "Wait for the retest candle to close."
+        )
+        self.assertEqual(
+            occurrence["transcription_diagnostics"],
+            {
+                "detected_language": "ur",
+                "language_probability": 0.95,
+                "avg_logprob": -0.2
+            }
+        )
+
     def test_legacy_rule_source_link_is_migrated_without_fabricating_evidence(self):
         lesson_id = lesson_database.save_lesson("Older lesson", [], {}, [])
         with sqlite3.connect(self.database_path) as connection:

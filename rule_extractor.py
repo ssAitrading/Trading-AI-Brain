@@ -52,7 +52,8 @@ ACTION_KEYWORDS = [
 # Clear trading instructions that may qualify for automatic Strong classification.
 # Broader observation verbs below can create Review candidates, but not Strong rules.
 STRONG_ACTION_KEYWORDS = [
-    "buy", "sell", "enter", "exit", "wait", "take", "avoid", "place", "hold", "reject",
+    "buy", "sell", "enter", "exit", "wait", "avoid", "place", "hold", "reject",
+    "take profit", "take the trade", "take a trade",
     "خریدیں", "بیچیں", "بند کریں", "لیں گے", "لینا ہے", "لینا",
     "انٹر ہو جائیں", "رکھ دینا", "رکھی دینا", "لیں", "انتظار",
     "انتظار کرنا", "ٹریڈ لو", "انٹر ہوں گے",

@@ -1139,6 +1139,7 @@ class LessonDatabaseTests(unittest.TestCase):
             lesson_database.save_strategy_record({
                 "source_rule_text": "Wait for support.",
                 "source_lesson_id": lesson_id,
+                "market_type": "forex",
                 "eligible_for_strategy_learning": 0,
                 "source_evidence": {}
             })

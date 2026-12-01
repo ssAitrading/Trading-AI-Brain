@@ -544,7 +544,12 @@ def get_trading_rule_evidence(rule_id):
         """, (rule_id,))
         results = []
         for row in cursor.fetchall():
-            evidence = json.loads(row[3])
+            try:
+                evidence = json.loads(row[3]) if row[3] else {}
+            except (TypeError, json.JSONDecodeError):
+                evidence = {}
+            if not isinstance(evidence, dict):
+                evidence = {}
             evidence["evidence_type"] = (
                 "legacy_source_link"
                 if evidence.get("legacy_source_link_only")

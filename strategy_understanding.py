@@ -126,7 +126,7 @@ def _matches_any(text, patterns):
 NO_TRADE_WITHOUT_STRONG_CANDLE_PATTERNS = (
     r"(?is)\b(?:no\s+trade|do\s+not\s+trade|don't\s+trade)\b.{0,80}\buntil\b.{0,80}\bstrong\s+candle\b",
     r"(?is)\bstrong\s+candle\b.{0,80}\b(?:avoid\s+trading|no\s+trade)\b",
-    r"جب\s*تک.{0,100}(?:سٹرونگ|سٹرانگ|اسٹرونگ|شٹرون)\s*(?:کینڈل|کندل).{0,100}تب\s*تک.{0,80}ٹریڈ.{0,30}نہیں",
+    r"جب\s*تک.{0,100}(?:سٹرونگ|سٹرانگ|اسٹرونگ|شٹرون)\s*(?:کینڈل|کندل).{0,100}(?:تب|سب)\s*تک.{0,80}ٹریڈ.{0,30}نہیں",
 )
 
 
@@ -223,7 +223,7 @@ URDU_CONDITIONAL_PATTERN = re.compile(
     r"(?P<action>.+?)\s*$"
 )
 URDU_UNTIL_THEN_PATTERN = re.compile(
-    r"^\s*جب تک\s+(?P<condition>.+?)\s+تب تک\s+"
+    r"^\s*جب تک\s+(?P<condition>.+?)\s+(?:تب|سب) تک\s+"
     r"(?P<action>.+?)\s*$"
 )
 URDU_COMMA_CONDITIONAL_PATTERN = re.compile(

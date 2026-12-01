@@ -270,6 +270,13 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
 
     market_type is explicit lesson metadata: forex, otc, or None when unknown.
     """
+    if market_type is not None:
+        if not isinstance(market_type, str):
+            raise ValueError("market_type must be forex, otc, or None")
+        market_type = market_type.casefold().strip()
+        if market_type not in ("forex", "otc"):
+            raise ValueError("market_type must be forex, otc, or None")
+
     connection = connect_db()
     saved_count = 0
     duplicate_count = 0

@@ -319,16 +319,28 @@ def get_pending_rule_candidates():
         rows = cursor.fetchall()
         results = []
         for row in rows:
-            evidence = json.loads(row[4])
+            try:
+                evidence = json.loads(row[4]) if row[4] else {}
+            except (TypeError, json.JSONDecodeError):
+                evidence = {}
+            if not isinstance(evidence, dict):
+                evidence = {}
+
             try:
                 transcript = json.loads(row[6]) if row[6] else []
             except (TypeError, json.JSONDecodeError):
+                transcript = []
+            if not isinstance(transcript, list):
                 transcript = []
 
             # Attach the original ASR segment as review context without
             # changing the immutable candidate text or stored evidence JSON.
             occurrences = evidence.get("occurrences") or [evidence]
+            if not isinstance(occurrences, list):
+                occurrences = [evidence]
             for occurrence in occurrences:
+                if not isinstance(occurrence, dict):
+                    continue
                 segment_index = occurrence.get("source_segment_index")
                 if (
                     isinstance(segment_index, int)

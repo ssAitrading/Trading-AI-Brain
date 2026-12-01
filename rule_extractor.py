@@ -108,31 +108,38 @@ def is_rule_candidate(sentence):
 
 def extract_rule_candidates(transcript):
     candidates = []
-    seen = set()
+    candidate_indexes = {}
 
     for segment_index, segment in enumerate(transcript):
         text = segment.get("text", "").strip()
-
-        sentences = re.split(r'(?<=[.!?۔])\s+', text)
+        sentences = re.split(r'(?<=[.!?۔])\\s+', text)
 
         for sentence_index, sentence in enumerate(sentences):
             sentence = sentence.strip()
-
             if not sentence:
                 continue
 
             confidence_level = classify_rule_candidate(sentence)
-
             if confidence_level == "reject":
                 continue
 
-            key = sentence.casefold()
+            key = " ".join(sentence.casefold().split())
+            occurrence = {
+                "start": segment.get("start"),
+                "end": segment.get("end"),
+                "source_segment_index": segment_index,
+                "sentence_index": sentence_index,
+                "related_frames": [
+                    dict(frame) for frame in segment.get("related_frames", [])
+                ]
+            }
 
-            if key in seen:
+            if key in candidate_indexes:
+                # Repeated explanations may have different chart evidence.
+                candidates[candidate_indexes[key]]["occurrences"].append(occurrence)
                 continue
 
-            seen.add(key)
-
+            candidate_indexes[key] = len(candidates)
             candidates.append({
                 "start": segment.get("start"),
                 "end": segment.get("end"),
@@ -141,13 +148,11 @@ def extract_rule_candidates(transcript):
                 "verified": False,
                 "source_segment_index": segment_index,
                 "sentence_index": sentence_index,
-                "related_frames": [
-                    dict(frame) for frame in segment.get("related_frames", [])
-                ]
+                "related_frames": occurrence["related_frames"],
+                "occurrences": [occurrence]
             })
 
     return candidates
-
 
 if __name__ == "__main__":
     print("Trading Rule Extractor Ready")

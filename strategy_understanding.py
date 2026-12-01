@@ -155,9 +155,9 @@ URDU_CONDITIONAL_PATTERN = re.compile(
     r"(?P<action>.+?)\s*$"
 )
 URDU_COMMA_CONDITIONAL_PATTERN = re.compile(
-    r"^\\s*(?:اگر|جب|جب بھی|جیسے ہی|جب تک)\\s+"
-    r"(?P<condition>.+?)\\s*(?:،|,)\\s*"
-    r"(?P<action>.+?)\\s*$"
+    r"^\s*(?:اگر|جب|جب بھی|جیسے ہی|جب تک)\s+"
+    r"(?P<condition>.+?)\s*(?:،|,)\s*"
+    r"(?P<action>.+?)\s*$"
 )
 CONFIRMATION_PATTERNS = (
     r"(?<!\w)confirmation(?!\w)",

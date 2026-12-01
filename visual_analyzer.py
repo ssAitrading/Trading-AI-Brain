@@ -36,8 +36,12 @@ def extract_frames(
 
     saved_frames = []
     try:
-        fps = video.get(cv2.CAP_PROP_FPS)
-        if not math.isfinite(fps) or fps <= 0:
+        raw_fps = video.get(cv2.CAP_PROP_FPS)
+        try:
+            fps = float(raw_fps)
+        except (TypeError, ValueError, OverflowError):
+            fps = None
+        if fps is None or not math.isfinite(fps) or fps <= 0:
             print("Invalid video frame rate.")
             return []
 

@@ -1165,6 +1165,30 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertTrue(lesson_database.approve_strategy_relationship(relationship_id))
         self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
 
+    def test_rejected_or_otc_strategy_records_cannot_be_linked(self):
+        lesson_id = lesson_database.save_lesson("Excluded relationship parent", [], {}, [])
+        eligible_id = lesson_database.save_strategy_record({
+            "source_rule_text": "Eligible Forex strategy.",
+            "source_lesson_id": lesson_id,
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {}
+        })
+        otc_id = lesson_database.save_strategy_record({
+            "source_rule_text": "OTC-only strategy.",
+            "source_lesson_id": lesson_id,
+            "eligible_for_strategy_learning": False,
+            "human_verified": False,
+            "source_evidence": {}
+        })
+        relationship = build_relationship_candidate(
+            eligible_id, otc_id, "alternative", "Explicit relation text.",
+            lesson_id, {"start": 2.0, "end": 3.0}
+        )
+
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_relationship(relationship)
+
     def test_verified_relationship_cannot_be_saved_before_parent_approval(self):
         lesson_id = lesson_database.save_lesson("Unapproved relationship", [], {}, [])
         base_record = {

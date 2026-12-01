@@ -59,6 +59,11 @@ class StrategyRelationshipTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     build_relationship_candidate(**args)
 
+    def test_requires_both_source_timestamps(self):
+        args = dict(self.valid_args, evidence={"transcript_excerpt": "A linked statement."})
+        with self.assertRaises(ValueError):
+            build_relationship_candidate(**args)
+
     def test_rejects_malformed_timestamps(self):
         for evidence in (
             {"start": float("nan")},

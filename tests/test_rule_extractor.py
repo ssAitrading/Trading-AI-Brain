@@ -163,6 +163,18 @@ class RuleExtractorTests(unittest.TestCase):
             ]
         )
 
+    def test_additional_urdu_and_hindi_condition_phrases_are_recognized(self):
+        examples = [
+            "جب تک price support نہ توڑے، انتظار کریں۔",
+            "جیسے ہی price resistance توڑے، buy کریں۔",
+            "जब तक price support न तोड़े, इंतजार करें।",
+            "जैसे ही price resistance तोड़े, buy करें।"
+        ]
+
+        for sentence in examples:
+            with self.subTest(sentence=sentence):
+                self.assertEqual(classify_rule_candidate(sentence), "strong")
+
 
 if __name__ == "__main__":
     unittest.main()

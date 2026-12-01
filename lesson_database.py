@@ -888,9 +888,23 @@ def save_strategy_record(record):
     ):
         raise ValueError("source_rule_id must be a positive integer or None")
 
+    market_type = record.get("market_type")
+    if market_type not in ("forex", "otc", "unknown"):
+        raise ValueError("market_type must be forex, otc, or unknown")
+
     eligible = record.get("eligible_for_strategy_learning")
-    if eligible is not True and eligible is not False and eligible is not None:
-        raise ValueError("eligible_for_strategy_learning must be true, false, or None")
+    expected_eligibility = {
+        "forex": True,
+        "otc": False,
+        "unknown": None,
+    }[market_type]
+    if eligible is not expected_eligibility:
+        raise ValueError("market_type and strategy eligibility do not match")
+
+    source_evidence = record.get("source_evidence")
+    if not isinstance(source_evidence, dict):
+        raise ValueError("source_evidence must be a dictionary")
+
     human_verified = record.get("human_verified", False)
     if not isinstance(human_verified, bool):
         raise ValueError("human_verified must be a boolean")

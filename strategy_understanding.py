@@ -1,0 +1,167 @@
+"""Conservative, evidence-preserving strategy structure for lesson-derived rules.
+
+This module labels explicit concepts and timeframes only. It deliberately does
+not infer missing conditions, actions, market context, or rule relationships.
+"""
+import re
+
+
+CONCEPT_PATTERNS = {
+    "error_candle": (
+        r"(?<!\w)error\s+candle(?!\w)",
+        r"ایرر\s+کینڈل",
+    ),
+    "gap_filling": (
+        r"(?<!\w)gap\s*(?:fill|filling)(?!\w)",
+        r"گیپ\s*فلنگ",
+        r"گیپ\s*فل",
+    ),
+    "breakout_retest": (
+        r"(?<!\w)break\s*out(?!\w)",
+        r"(?<!\w)breakout(?!\w)",
+        r"(?<!\w)retest(?!\w)",
+        r"ری\s*ٹیسٹ",
+        r"بریک\s*آؤٹ",
+    ),
+    "support_resistance": (
+        r"(?<!\w)support(?!\w)",
+        r"(?<!\w)resistance(?!\w)",
+        r"سپورٹ",
+        r"ریزسٹنس",
+    ),
+    "wick_body_behavior": (
+        r"(?<!\w)wick(?!\w)",
+        r"(?<!\w)wicks(?!\w)",
+        r"(?<!\w)body(?!\w)",
+        r"وک",
+        r"وِک",
+        r"باڈی",
+    ),
+    "momentum": (
+        r"(?<!\w)momentum(?!\w)",
+        r"مومنٹم",
+    ),
+    "trend_context": (
+        r"(?<!\w)trend(?!\w)",
+        r"(?<!\w)uptrend(?!\w)",
+        r"(?<!\w)downtrend(?!\w)",
+        r"اپ\s*ٹرینڈ",
+        r"ڈاؤن\s*ٹرینڈ",
+        r"ٹرینڈ",
+    ),
+    "candle_close": (
+        r"(?<!\w)candle\s+close(?!\w)",
+        r"(?<!\w)close\s+inside(?!\w)",
+        r"کینڈل\s*کلوز",
+        r"کندل\s*کلوز",
+    ),
+}
+
+TIMEFRAME_PATTERN = re.compile(
+    r"(?<![\w])(?P<value>\d{1,3})\s*"
+    r"(?P<unit>m|min|mins|minute|minutes|منٹ|منٹس)(?![\w])",
+    re.IGNORECASE,
+)
+COMPACT_TIMEFRAME_PATTERN = re.compile(
+    r"(?<![\w])(?P<value>\d{1,3})m(?![\w])",
+    re.IGNORECASE,
+)
+
+
+def _text(value):
+    return value if isinstance(value, str) else ""
+
+
+def detect_strategy_concepts(rule_text):
+    """Return known concept tags found explicitly in the supplied text."""
+    text = _text(rule_text).casefold()
+    if not text:
+        return []
+
+    concepts = []
+    for concept, patterns in CONCEPT_PATTERNS.items():
+        if any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns):
+            concepts.append(concept)
+    return concepts
+
+
+def detect_explicit_timeframes(rule_text):
+    """Extract only explicitly stated minute timeframes; do not infer defaults."""
+    text = _text(rule_text)
+    if not text:
+        return []
+
+    found = []
+    seen = set()
+    for pattern in (TIMEFRAME_PATTERN, COMPACT_TIMEFRAME_PATTERN):
+        for match in pattern.finditer(text):
+            value = int(match.group("value"))
+            if value <= 0 or value in seen:
+                continue
+            seen.add(value)
+            found.append({
+                "value": value,
+                "unit": "minute",
+                "source_text": match.group(0),
+            })
+    return sorted(found, key=lambda item: text.casefold().find(item["source_text"].casefold()))
+
+
+def build_strategy_record(candidate, market_type=None, human_verified=False):
+    """Build a conservative structured record while retaining source evidence.
+
+    market_type must come from explicit lesson/user metadata. It is never
+    guessed from rule wording. human_verified must be an explicit boolean.
+    """
+    if not isinstance(candidate, dict):
+        raise TypeError("candidate must be a dictionary")
+
+    rule_text = candidate.get("rule_text")
+    if not isinstance(rule_text, str) or not rule_text.strip():
+        rule_text = candidate.get("rule_description")
+    if not isinstance(rule_text, str) or not rule_text.strip():
+        raise ValueError("candidate must contain non-empty rule_text or rule_description")
+    if not isinstance(human_verified, bool):
+        raise TypeError("human_verified must be a boolean")
+
+    normalized_market = market_type.casefold().strip() if isinstance(market_type, str) else None
+    if normalized_market not in (None, "forex", "otc"):
+        raise ValueError("market_type must be 'forex', 'otc', or None")
+
+    evidence_keys = (
+        "start",
+        "end",
+        "source_segment_index",
+        "sentence_index",
+        "related_frames",
+        "occurrences",
+        "evidence",
+    )
+    evidence = {
+        key: candidate[key]
+        for key in evidence_keys
+        if key in candidate
+    }
+
+    return {
+        "schema_version": 1,
+        "source_rule_text": rule_text.strip(),
+        "source_rule_id": candidate.get("source_rule_id"),
+        "source_lesson_id": candidate.get("source_lesson_id"),
+        "concepts": detect_strategy_concepts(rule_text),
+        "timeframes": detect_explicit_timeframes(rule_text),
+        "market_type": normalized_market or "unknown",
+        "eligible_for_strategy_learning": (
+            False if normalized_market == "otc"
+            else True if normalized_market == "forex"
+            else None
+        ),
+        "condition": None,
+        "action": None,
+        "confirmation": None,
+        "invalidation": None,
+        "relationships": [],
+        "source_evidence": evidence,
+        "human_verified": human_verified,
+        "needs_human_review": not human_verified,
+    }

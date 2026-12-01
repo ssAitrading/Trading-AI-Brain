@@ -838,7 +838,7 @@ def save_strategy_record(record):
         raise ValueError("source_rule_id must be a positive integer or None")
 
     eligible = record.get("eligible_for_strategy_learning")
-    if eligible not in (True, False, None):
+    if eligible is not True and eligible is not False and eligible is not None:
         raise ValueError("eligible_for_strategy_learning must be true, false, or None")
     human_verified = record.get("human_verified", False)
     if not isinstance(human_verified, bool):
@@ -882,7 +882,9 @@ def save_strategy_record(record):
 def get_strategy_records(status=None):
     """Return stored strategy records, optionally filtered by review status."""
     allowed_statuses = {"pending", "approved", "rejected", "excluded"}
-    if status is not None and status not in allowed_statuses:
+    if status is not None and (
+        not isinstance(status, str) or status not in allowed_statuses
+    ):
         raise ValueError("unsupported strategy record status")
 
     connection = connect_db()
@@ -982,7 +984,7 @@ def save_strategy_relationship(relationship):
             raise ValueError(f"{field} must be a positive integer")
     if source_id == target_id:
         raise ValueError("a strategy cannot have a relationship with itself")
-    if relation_type not in {
+    if not isinstance(relation_type, str) or relation_type not in {
         "prerequisite", "confirmation", "continuation",
         "invalidation", "alternative", "contradicts"
     }:

@@ -351,6 +351,35 @@ class LessonDatabaseTests(unittest.TestCase):
             "frames/chart.jpg"
         )
 
+    def test_pending_candidate_includes_original_transcript_context(self):
+        lesson_database.save_lesson_with_rules(
+            "Transcript context lesson",
+            [
+                {"start": 1.0, "end": 2.0, "text": "Earlier unrelated sentence."},
+                {"start": 4.0, "end": 7.0, "text": "If price breaks the zone, wait for retest."}
+            ],
+            {},
+            [],
+            [{
+                "rule_text": "If price breaks the zone, wait for retest.",
+                "confidence_level": "review",
+                "occurrences": [{
+                    "start": 4.0,
+                    "end": 7.0,
+                    "source_segment_index": 1
+                }]
+            }]
+        )
+
+        pending = lesson_database.get_pending_rule_candidates()
+
+        self.assertEqual(len(pending), 1)
+        occurrence = pending[0]["evidence"]["occurrences"][0]
+        self.assertEqual(
+            occurrence["transcript_context"],
+            "If price breaks the zone, wait for retest."
+        )
+
     def test_approving_pending_candidate_saves_verified_rule(self):
         lesson_id = lesson_database.save_lesson_with_rules(
             "Approve queue lesson", [], {}, [],

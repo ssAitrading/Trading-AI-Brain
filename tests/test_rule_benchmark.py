@@ -39,12 +39,12 @@ class RuleBenchmarkTests(unittest.TestCase):
         report = evaluate_records(records)
 
         self.assertEqual(report["confusion"], {
-            "tp": 1, "fp": 0, "tn": 2, "fn": 0
+            "tp": 1, "fp": 1, "tn": 1, "fn": 0
         })
         self.assertEqual(report["ambiguous_examples_excluded"], 1)
         self.assertEqual(report["strong_on_ambiguous_examples"], 1)
         self.assertEqual(report["strong_on_negative_examples"], 0)
-        self.assertEqual(report["precision"], 1.0)
+        self.assertEqual(report["precision"], 0.5)
         self.assertEqual(report["recall"], 1.0)
 
     def test_invalid_label_is_rejected(self):

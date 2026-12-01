@@ -137,6 +137,13 @@ class StrategyUnderstandingTests(unittest.TestCase):
         self.assertEqual(result["action"], "wait کریں")
         self.assertEqual(result["parse_status"], "explicit_conditional")
 
+    def test_extracts_urdu_whenever_condition(self):
+        result = extract_explicit_rule_structure(
+            "جب بھی price support پر آئے تو wait کریں۔"
+        )
+        self.assertEqual(result["condition"], "price support پر آئے")
+        self.assertEqual(result["action"], "wait کریں")
+
     def test_extracts_urdu_until_condition_without_misreading_verb(self):
         result = extract_explicit_rule_structure(
             "جب تک price support نہ توڑے، انتظار کریں۔"

@@ -1092,6 +1092,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "schema_version": 1,
             "source_rule_text": "If price reaches support, wait for confirmation.",
             "source_lesson_id": lesson_id,
+            "market_type": "forex",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
             "needs_human_review": True,
@@ -1112,6 +1113,7 @@ class LessonDatabaseTests(unittest.TestCase):
         record = {
             "source_rule_text": "Gap filling after breakout.",
             "source_lesson_id": lesson_id,
+            "market_type": "otc",
             "eligible_for_strategy_learning": False,
             "human_verified": False,
             "source_evidence": {}
@@ -1127,7 +1129,8 @@ class LessonDatabaseTests(unittest.TestCase):
             lesson_database.save_strategy_record({
                 "source_rule_text": "Wait for support.",
                 "source_lesson_id": 999999,
-                "eligible_for_strategy_learning": True,
+                "market_type": "forex",
+            "eligible_for_strategy_learning": True,
                 "source_evidence": {}
             })
 
@@ -1145,6 +1148,7 @@ class LessonDatabaseTests(unittest.TestCase):
         record_id = lesson_database.save_strategy_record({
             "source_rule_text": "Wait for support.",
             "source_lesson_id": lesson_id,
+            "market_type": "unknown",
             "eligible_for_strategy_learning": None,
             "human_verified": True,
             "source_evidence": {}
@@ -1157,6 +1161,7 @@ class LessonDatabaseTests(unittest.TestCase):
         lesson_id = lesson_database.save_lesson("Relationship source", [], {}, [])
         base_record = {
             "source_lesson_id": lesson_id,
+            "market_type": "forex",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
             "source_evidence": {}
@@ -1191,6 +1196,7 @@ class LessonDatabaseTests(unittest.TestCase):
         eligible_id = lesson_database.save_strategy_record({
             "source_rule_text": "Eligible Forex strategy.",
             "source_lesson_id": lesson_id,
+            "market_type": "forex",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
             "source_evidence": {}
@@ -1198,6 +1204,7 @@ class LessonDatabaseTests(unittest.TestCase):
         otc_id = lesson_database.save_strategy_record({
             "source_rule_text": "OTC-only strategy.",
             "source_lesson_id": lesson_id,
+            "market_type": "otc",
             "eligible_for_strategy_learning": False,
             "human_verified": False,
             "source_evidence": {}
@@ -1214,6 +1221,7 @@ class LessonDatabaseTests(unittest.TestCase):
         lesson_id = lesson_database.save_lesson("Unapproved relationship", [], {}, [])
         base_record = {
             "source_lesson_id": lesson_id,
+            "market_type": "forex",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
             "source_evidence": {}
@@ -1236,6 +1244,7 @@ class LessonDatabaseTests(unittest.TestCase):
         lesson_id = lesson_database.save_lesson("Duplicate relationship", [], {}, [])
         base_record = {
             "source_lesson_id": lesson_id,
+            "market_type": "forex",
             "eligible_for_strategy_learning": True,
             "human_verified": True,
             "source_evidence": {}
@@ -1269,6 +1278,7 @@ class LessonDatabaseTests(unittest.TestCase):
         record_id = lesson_database.save_strategy_record({
             "source_rule_text": "Wait for a confirmed retest.",
             "source_lesson_id": lesson_id,
+            "market_type": "forex",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
             "source_evidence": {}

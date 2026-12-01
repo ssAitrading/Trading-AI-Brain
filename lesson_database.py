@@ -421,8 +421,15 @@ def approve_review_candidate(candidate_id):
                 rule_id = cursor.lastrowid
                 status = 'approved'
 
+            try:
+                evidence = json.loads(evidence_json) if evidence_json else {}
+            except (TypeError, json.JSONDecodeError):
+                evidence = {}
+            if not isinstance(evidence, dict):
+                evidence = {}
+
             _save_rule_evidence(
-                cursor, rule_id, lesson_id, json.loads(evidence_json)
+                cursor, rule_id, lesson_id, evidence
             )
             cursor.execute("""
                 UPDATE rule_candidates SET status = ?

@@ -121,9 +121,10 @@ class TranscriptionTests(unittest.TestCase):
             os.environ, {"TRADING_AI_WHISPER_USE_PROMPT": "sometimes"}, clear=True
         ), patch.object(
             transcription, "_load_model", return_value=FakeWhisperModel([])
-        ):
+        ) as load_model:
             with self.assertRaisesRegex(ValueError, "TRADING_AI_WHISPER_USE_PROMPT"):
                 transcription.transcribe_audio("lesson.wav")
+        load_model.assert_not_called()
 
     def test_rejects_invalid_beam_size_environment_value(self):
         with patch.dict(

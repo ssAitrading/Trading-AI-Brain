@@ -1058,6 +1058,19 @@ class LessonDatabaseTests(unittest.TestCase):
                 "source_evidence": {}
             })
 
+    def test_unknown_market_record_stays_pending_even_after_human_review(self):
+        lesson_id = lesson_database.save_lesson("Unknown market source", [], {}, [])
+        record_id = lesson_database.save_strategy_record({
+            "source_rule_text": "Wait for support.",
+            "source_lesson_id": lesson_id,
+            "eligible_for_strategy_learning": None,
+            "human_verified": True,
+            "source_evidence": {}
+        })
+
+        self.assertFalse(lesson_database.approve_strategy_record(record_id))
+        self.assertEqual(len(lesson_database.get_strategy_records("pending")), 1)
+
     def test_strategy_relationship_waits_for_both_parent_records_to_be_approved(self):
         lesson_id = lesson_database.save_lesson("Relationship source", [], {}, [])
         base_record = {

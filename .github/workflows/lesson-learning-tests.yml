@@ -5,6 +5,7 @@ on:
     branches:
       - step-2-lesson-learning
       - safe-improvements/**
+      - step-3-strategy-understanding
   pull_request:
     branches:
       - main
@@ -26,6 +27,7 @@ jobs:
           python -m py_compile main.py lesson_database.py lesson_processor.py
           rule_extractor.py transcription.py video_processor.py visual_analyzer.py
           scripts/smoke_test_lesson.py scripts/evaluate_rule_benchmark.py
+          strategy_understanding.py strategy_relationships.py
 
       - name: Run lesson learning unit tests
         run: python -m unittest discover -s tests -v

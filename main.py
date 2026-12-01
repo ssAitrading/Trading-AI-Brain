@@ -12,6 +12,7 @@ from lesson_database import (
     get_pending_rule_candidates,
     get_pending_strategy_relationships,
     get_all_lessons,
+    get_lesson_evidence,
     get_strategy_records,
     get_trading_rules_with_evidence,
     initialize_database,
@@ -469,6 +470,49 @@ else:
 
         relationship_evidence = relationship.get("evidence", {})
         if isinstance(relationship_evidence, dict):
+            relation_start = relationship_evidence.get("start")
+            relation_end = relationship_evidence.get("end")
+            st.caption(
+                f"Relationship source lesson #{relationship['source_lesson_id']} · "
+                f"{relation_start}s–{relation_end}s"
+            )
+            lesson_evidence = get_lesson_evidence(relationship["source_lesson_id"])
+            if lesson_evidence:
+                for segment in lesson_evidence["transcript"]:
+                    if not isinstance(segment, dict):
+                        continue
+                    segment_start = segment.get("start")
+                    segment_end = segment.get("end")
+                    if (
+                        isinstance(segment_start, (int, float))
+                        and not isinstance(segment_start, bool)
+                        and isinstance(segment_end, (int, float))
+                        and not isinstance(segment_end, bool)
+                        and segment_start <= relation_end
+                        and segment_end >= relation_start
+                    ):
+                        st.write(
+                            f"[{segment_start:.2f}s–{segment_end:.2f}s] "
+                            f"{segment.get('text', '')}"
+                        )
+                for frame in lesson_evidence["frames"]:
+                    if not isinstance(frame, dict):
+                        continue
+                    timestamp = frame.get("timestamp")
+                    frame_path = frame.get("path")
+                    if (
+                        isinstance(timestamp, (int, float))
+                        and not isinstance(timestamp, bool)
+                        and relation_start <= timestamp <= relation_end
+                        and isinstance(frame_path, str)
+                        and frame_path
+                        and os.path.isfile(frame_path)
+                    ):
+                        st.image(
+                            frame_path,
+                            caption=f"Relationship evidence chart at {timestamp}s"
+                        )
+
             for evidence_label, evidence_key in (
                 ("First strategy source", "source_strategy_evidence"),
                 ("Related strategy source", "target_strategy_evidence"),

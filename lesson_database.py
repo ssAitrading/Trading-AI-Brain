@@ -72,6 +72,56 @@ def initialize_database():
         )
     """)
 
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS strategy_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            source_rule_id INTEGER,
+            source_lesson_id INTEGER NOT NULL,
+            source_rule_text TEXT NOT NULL,
+            normalized_text TEXT NOT NULL,
+            structured_json TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK(status IN ('pending', 'approved', 'rejected', 'excluded')),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(source_rule_id) REFERENCES trading_rules(id),
+            FOREIGN KEY(source_lesson_id) REFERENCES lessons(id),
+            UNIQUE(source_lesson_id, normalized_text)
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS strategy_relationships (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            source_strategy_id INTEGER NOT NULL,
+            target_strategy_id INTEGER NOT NULL,
+            relation_type TEXT NOT NULL CHECK(
+                relation_type IN (
+                    'prerequisite', 'confirmation', 'continuation',
+                    'invalidation', 'alternative', 'contradicts'
+                )
+            ),
+            relationship_text TEXT NOT NULL,
+            source_lesson_id INTEGER NOT NULL,
+            evidence_json TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK(status IN ('pending', 'approved', 'rejected')),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(source_strategy_id) REFERENCES strategy_records(id),
+            FOREIGN KEY(target_strategy_id) REFERENCES strategy_records(id),
+            FOREIGN KEY(source_lesson_id) REFERENCES lessons(id),
+            CHECK(source_strategy_id != target_strategy_id),
+            UNIQUE(
+                source_strategy_id, target_strategy_id,
+                relation_type, source_lesson_id
+            )
+        )
+    """)
+
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_strategy_relationship_source
+        ON strategy_relationships(source_strategy_id)
+    """)
+
     # Preserve source links for rules created before detailed evidence tracking.
     # This does not pretend that old transcript or chart evidence was captured.
     legacy_evidence = {

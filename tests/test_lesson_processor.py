@@ -152,6 +152,10 @@ class LessonProcessorTests(unittest.TestCase):
         self.assertEqual(linked[0]["related_frames"], [])
         self.assertEqual(linked[1]["related_frames"], [])
         self.assertEqual(linked[2]["related_frames"], [])
+        self.assertEqual(linked[1]["start"], 0.0)
+        self.assertEqual(linked[1]["end"], 0.0)
+        self.assertEqual(linked[2]["start"], 3.0)
+        self.assertEqual(linked[2]["end"], 3.0)
         self.assertEqual(linked[3]["related_frames"][0]["path"], "frame.jpg")
 
     def test_transcript_segments_are_linked_to_video_frames(self):

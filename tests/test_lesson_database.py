@@ -1211,13 +1211,14 @@ class LessonDatabaseTests(unittest.TestCase):
             lesson_id,
             {"start": 10.0, "end": 13.0, "source_segment_index": 2}
         )
-        relationship_id = lesson_database.save_strategy_relationship(relationship)
-
-        self.assertEqual(len(lesson_database.get_pending_strategy_relationships()), 1)
-        self.assertFalse(lesson_database.approve_strategy_relationship(relationship_id))
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_relationship(relationship)
 
         self.assertTrue(lesson_database.approve_strategy_record(first_id))
         self.assertTrue(lesson_database.approve_strategy_record(second_id))
+        relationship_id = lesson_database.save_strategy_relationship(relationship)
+
+        self.assertEqual(len(lesson_database.get_pending_strategy_relationships()), 1)
         self.assertTrue(lesson_database.approve_strategy_relationship(relationship_id))
         self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
 

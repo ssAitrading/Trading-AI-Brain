@@ -1,8 +1,8 @@
 """Run the real lesson pipeline against a local video without keeping test artifacts.
 
 Usage:
-    python scripts/smoke_test_lesson.py /path/to/lesson.mp4
-    python scripts/smoke_test_lesson.py /path/to/lesson.mp4 --compare-transcription
+    python scripts/smoke_test_lesson.py /path/to/lesson.mp4 --market-type forex
+    python scripts/smoke_test_lesson.py /path/to/lesson.mp4 --market-type otc
 """
 import argparse
 import json
@@ -197,12 +197,16 @@ def main():
                 )
                 strategy_records.append(strategy)
 
+            expected_strategy_texts = {
+                " ".join(rule["rule_text"].casefold().split())
+                for rule in result.get("rules", [])
+                if isinstance(rule, dict)
+                and isinstance(rule.get("rule_text"), str)
+                and rule["rule_text"].strip()
+            }
             strategy_pipeline_valid = (
                 strategy_records_valid
-                and (
-                    not result.get("rules")
-                    or bool(strategy_records)
-                )
+                and len(strategy_records) == len(expected_strategy_texts)
             )
             otc_exclusion_valid = (
                 args.market_type != "otc"

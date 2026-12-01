@@ -40,6 +40,36 @@ class RuleExtractorTests(unittest.TestCase):
         )
         self.assertEqual(candidates[0]["rule_text"], transcript[0]["text"])
 
+    def test_duplicate_rule_preserves_each_occurrence_and_its_chart_frames(self):
+        transcript = [
+            {
+                "start": 12.0,
+                "end": 15.0,
+                "text": "If price reaches support, wait for confirmation.",
+                "related_frames": [{"path": "frames/first.jpg", "timestamp": 13.0}]
+            },
+            {
+                "start": 42.0,
+                "end": 46.0,
+                "text": "IF price reaches support, wait for confirmation.",
+                "related_frames": [{"path": "frames/second.jpg", "timestamp": 44.0}]
+            }
+        ]
+
+        candidates = extract_rule_candidates(transcript)
+
+        self.assertEqual(len(candidates), 1)
+        self.assertEqual(len(candidates[0]["occurrences"]), 2)
+        self.assertEqual(
+            [item["start"] for item in candidates[0]["occurrences"]],
+            [12.0, 42.0]
+        )
+        self.assertEqual(
+            [item["related_frames"][0]["path"]
+             for item in candidates[0]["occurrences"]],
+            ["frames/first.jpg", "frames/second.jpg"]
+        )
+
     def test_candidates_keep_source_timestamps_and_remove_duplicates(self):
         transcript = [
             {

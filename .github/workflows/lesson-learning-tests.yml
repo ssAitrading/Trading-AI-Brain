@@ -21,5 +21,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Compile lesson learning modules
+        run: >-
+          python -m py_compile main.py lesson_database.py lesson_processor.py
+          rule_extractor.py transcription.py video_processor.py visual_analyzer.py
+          scripts/smoke_test_lesson.py
+
       - name: Run lesson learning unit tests
         run: python -m unittest discover -s tests -v

@@ -16,13 +16,6 @@ CONCEPT_PATTERNS = {
         r"گیپ\s*فلنگ",
         r"گیپ\s*فل",
     ),
-    "breakout_retest": (
-        r"(?<!\w)break\s*out(?!\w)",
-        r"(?<!\w)breakout(?!\w)",
-        r"(?<!\w)retest(?!\w)",
-        r"ری\s*ٹیسٹ",
-        r"بریک\s*آؤٹ",
-    ),
     "support_resistance": (
         r"(?<!\w)support(?!\w)",
         r"(?<!\w)resistance(?!\w)",
@@ -56,9 +49,18 @@ CONCEPT_PATTERNS = {
         r"کندل\s*کلوز",
     ),
 }
+BREAKOUT_PATTERNS = (
+    r"(?<!\w)break\s*out(?!\w)",
+    r"(?<!\w)breakout(?!\w)",
+    r"بریک\s*آؤٹ",
+)
+RETEST_PATTERNS = (
+    r"(?<!\w)retest(?!\w)",
+    r"ری\s*ٹیسٹ",
+)
 
 TIMEFRAME_PATTERN = re.compile(
-    r"(?<![\w])(?P<value>\d{1,3})\s*"
+    r"(?<![\w])(?P<value>\d{1,3})\s*[- ]?\s*"
     r"(?P<unit>m|min|mins|minute|minutes|منٹ|منٹس)(?![\w])",
     re.IGNORECASE,
 )
@@ -72,16 +74,23 @@ def _text(value):
     return value if isinstance(value, str) else ""
 
 
+def _matches_any(text, patterns):
+    return any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns)
+
+
 def detect_strategy_concepts(rule_text):
     """Return known concept tags found explicitly in the supplied text."""
     text = _text(rule_text).casefold()
     if not text:
         return []
 
-    concepts = []
-    for concept, patterns in CONCEPT_PATTERNS.items():
-        if any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns):
-            concepts.append(concept)
+    concepts = [
+        concept
+        for concept, patterns in CONCEPT_PATTERNS.items()
+        if _matches_any(text, patterns)
+    ]
+    if _matches_any(text, BREAKOUT_PATTERNS) and _matches_any(text, RETEST_PATTERNS):
+        concepts.append("breakout_retest")
     return concepts
 
 

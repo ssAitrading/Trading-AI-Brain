@@ -50,3 +50,14 @@ Turn lesson-derived trading-rule candidates into a structured, evidence-backed s
 ## Explicitly out of scope
 
 Historical backtesting, performance claims, live alerts, broker integration, and trade execution belong to later steps. Step 4 is Historical Backtesting.
+
+
+## Current implementation notes
+
+- The first strategy record layer now tags explicit concepts such as error candle, gap direction/filling, breakout, retest, support/resistance, wick/body behavior, rejection, momentum, trend, reversal, continuation, and buyer/seller pressure.
+- Explicit minute timeframes are retained with nearby analysis, entry, or confirmation roles when the wording supports them.
+- Condition/action parsing is intentionally limited to clearly marked English and Urdu clauses. Unclear sentences remain unparsed rather than being split by guesswork.
+- Strategy records are stored with lesson and chart-frame evidence. Forex records remain pending until human approval; OTC records are excluded from both trading-rule review queues and strategy learning.
+- Relationships can be recorded only with source evidence and remain pending until reviewed. Rejected or OTC records cannot be linked.
+- The Streamlit review flow now supports strategy approval/rejection and explicit relationship mapping.
+- Automated validation is still pending; no Step 3 test pass is claimed yet.

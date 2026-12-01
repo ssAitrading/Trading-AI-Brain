@@ -6,8 +6,8 @@ from strategy_relationships import build_relationship_candidate
 class StrategyRelationshipTests(unittest.TestCase):
     def setUp(self):
         self.valid_args = {
-            "source_rule_id": 1,
-            "target_rule_id": 2,
+            "source_strategy_id": 1,
+            "target_strategy_id": 2,
             "relation_type": "confirmation",
             "relationship_text": "Teacher explicitly says wait for this confirmation.",
             "source_lesson_id": 7,
@@ -23,8 +23,8 @@ class StrategyRelationshipTests(unittest.TestCase):
         result = build_relationship_candidate(**self.valid_args)
         self.assertEqual(result["status"], "pending")
         self.assertFalse(result["human_verified"])
-        self.assertEqual(result["source_rule_id"], 1)
-        self.assertEqual(result["target_rule_id"], 2)
+        self.assertEqual(result["source_strategy_id"], 1)
+        self.assertEqual(result["target_strategy_id"], 2)
         self.assertEqual(result["evidence"], self.valid_args["evidence"])
 
     def test_only_explicit_human_verification_approves_relationship(self):
@@ -33,12 +33,12 @@ class StrategyRelationshipTests(unittest.TestCase):
         self.assertTrue(result["human_verified"])
 
     def test_rejects_self_relationship(self):
-        args = dict(self.valid_args, target_rule_id=1)
+        args = dict(self.valid_args, target_strategy_id=1)
         with self.assertRaises(ValueError):
             build_relationship_candidate(**args)
 
     def test_rejects_invalid_ids(self):
-        for field in ("source_rule_id", "target_rule_id", "source_lesson_id"):
+        for field in ("source_strategy_id", "target_strategy_id", "source_lesson_id"):
             for value in (0, -1, True, "2", None):
                 with self.subTest(field=field, value=value):
                     args = dict(self.valid_args)

@@ -175,6 +175,17 @@ class RuleExtractorTests(unittest.TestCase):
             with self.subTest(sentence=sentence):
                 self.assertEqual(classify_rule_candidate(sentence), "strong")
 
+    def test_negated_trading_instructions_are_never_auto_strong(self):
+        examples = [
+            "If price breaks support, do not buy.",
+            "اگر قیمت سپورٹ توڑے تو خریدیں مت۔",
+            "अगर price support तोड़े तो buy मत करें।"
+        ]
+
+        for sentence in examples:
+            with self.subTest(sentence=sentence):
+                self.assertEqual(classify_rule_candidate(sentence), "review")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,6 +4,27 @@ from rule_extractor import classify_rule_candidate, extract_rule_candidates
 
 
 class RuleExtractorTests(unittest.TestCase):
+    def test_malformed_transcript_segments_are_skipped_without_shifting_indexes(self):
+        transcript = [
+            None,
+            {"start": 1.0, "end": 2.0, "text": 123},
+            {"start": 3.0, "end": 4.0,
+             "text": "If price reaches support, wait for confirmation.",
+             "related_frames": [None, "bad-frame", {"path": "frame.jpg"}]},
+            "not-a-segment"
+        ]
+
+        candidates = extract_rule_candidates(transcript)
+
+        self.assertEqual(len(candidates), 1)
+        self.assertEqual(candidates[0]["source_segment_index"], 2)
+        self.assertEqual(candidates[0]["related_frames"], [{"path": "frame.jpg"}])
+
+    def test_classifier_rejects_non_string_input(self):
+        for value in (None, 123, [], {}):
+            with self.subTest(value=value):
+                self.assertEqual(classify_rule_candidate(value), "reject")
+
     def test_conditional_urdu_english_rule_is_strong(self):
         sentence = "اگر price support پر آئے تو wait کریں۔"
         self.assertEqual(classify_rule_candidate(sentence), "strong")

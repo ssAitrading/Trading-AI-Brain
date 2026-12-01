@@ -6,10 +6,13 @@ import streamlit as st
 from lesson_processor import process_lesson
 from lesson_database import (
     approve_review_candidate,
+    approve_strategy_record,
     get_pending_rule_candidates,
+    get_strategy_records,
     get_trading_rules_with_evidence,
     initialize_database,
     reject_review_candidate,
+    reject_strategy_record,
 )
 
 
@@ -254,3 +257,72 @@ else:
                                 caption=f"Chart frame at {frame.get('timestamp', '?')}s"
                             )
 
+
+
+st.divider()
+st.header("🧠 Strategy Understanding Review")
+st.caption(
+    "Concept tags and explicit timeframes are suggestions from the lesson text. "
+    "Approve only after checking the original transcript and chart evidence."
+)
+
+pending_strategy_records = get_strategy_records("pending")
+
+if not pending_strategy_records:
+    st.info("No strategy interpretations are waiting for review.")
+else:
+    for item in pending_strategy_records:
+        strategy = item["strategy"]
+        st.subheader(f"Strategy interpretation #{item['id']}")
+        st.write(strategy["source_rule_text"])
+
+        concepts = strategy.get("concepts", [])
+        timeframes = strategy.get("timeframes", [])
+        concept_label = ", ".join(concepts) if concepts else "No known concept tag"
+        timeframe_label = ", ".join(
+            timeframe.get("source_text", "")
+            for timeframe in timeframes
+            if isinstance(timeframe, dict)
+        ) or "No explicit timeframe"
+        st.caption(
+            f"Market: {strategy.get('market_type', 'unknown')} · "
+            f"Concepts: {concept_label} · Timeframes: {timeframe_label}"
+        )
+
+        evidence = strategy.get("source_evidence", {})
+        if isinstance(evidence, dict):
+            start = evidence.get("start")
+            end = evidence.get("end")
+            if start is not None or end is not None:
+                st.caption(
+                    f"Source timestamp: {start if start is not None else '?'}s – "
+                    f"{end if end is not None else '?'}s"
+                )
+            for frame in evidence.get("related_frames", []):
+                if not isinstance(frame, dict):
+                    continue
+                frame_path = frame.get("path")
+                if isinstance(frame_path, str) and frame_path and os.path.isfile(frame_path):
+                    st.image(
+                        frame_path,
+                        caption=f"Linked chart frame at {frame.get('timestamp', '?')}s"
+                    )
+
+        approve_col, reject_col = st.columns(2)
+        with approve_col:
+            if st.button(
+                "Approve strategy",
+                key=f"approve_strategy_{item['id']}",
+                disabled=strategy.get("eligible_for_strategy_learning") is not True
+            ):
+                if approve_strategy_record(item["id"]):
+                    st.success("Strategy interpretation approved.")
+                else:
+                    st.warning("Strategy interpretation was not approved.")
+                st.rerun()
+        with reject_col:
+            if st.button("Reject interpretation", key=f"reject_strategy_{item['id']}"):
+                if reject_strategy_record(item["id"]):
+                    st.info("Interpretation rejected; source evidence was retained.")
+                st.rerun()
+        st.divider()

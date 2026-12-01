@@ -1119,8 +1119,8 @@ def save_strategy_relationship(relationship):
             or not math.isfinite(value)
         ):
             raise ValueError(f"evidence {key} must be a finite number")
-    if evidence["start"] > evidence["end"]:
-        raise ValueError("evidence start cannot be after end")
+    if evidence["start"] >= evidence["end"]:
+        raise ValueError("evidence end must be after start")
     if not isinstance(human_verified, bool):
         raise ValueError("human_verified must be a boolean")
 

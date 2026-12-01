@@ -87,8 +87,17 @@ def main():
         parser.error(f"Video file not found: {video_path}")
 
     original_cwd = Path.cwd()
-    temporary_directory = tempfile.TemporaryDirectory(prefix="trading_ai_smoke_")
-    work_dir = Path(temporary_directory.name)
+    temporary_directory = None
+    if args.keep_artifacts:
+        # Keep review files inside the workspace so Codespaces Explorer can access them.
+        work_dir = Path(tempfile.mkdtemp(
+            prefix="lesson_review_artifacts_", dir=str(original_cwd)
+        ))
+    else:
+        temporary_directory = tempfile.TemporaryDirectory(
+            prefix="trading_ai_smoke_"
+        )
+        work_dir = Path(temporary_directory.name)
     try:
         os.chdir(work_dir)
         success, message = process_lesson(
@@ -279,10 +288,10 @@ def main():
         return 0
     finally:
         os.chdir(original_cwd)
-        if args.keep_artifacts:
-            print(f"Artifacts preserved at: {work_dir}")
-        else:
+        if temporary_directory is not None:
             temporary_directory.cleanup()
+        elif args.keep_artifacts:
+            print(f"Artifacts preserved in workspace: {work_dir}")
 
 
 if __name__ == "__main__":

@@ -190,7 +190,7 @@ def save_trading_rules(rules, lesson_id):
                 if not isinstance(rule, dict) or rule.get("confidence_level") != "strong":
                     continue
 
-                rule_text = rule.get("rule_text")
+                rule_text = rule["rule_text"]
                 if not isinstance(rule_text, str) or not rule_text.strip():
                     continue
                 normalized = " ".join(rule_text.casefold().split())
@@ -245,7 +245,7 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
             if not isinstance(rule, dict) or rule.get("confidence_level") != "strong":
                 continue
 
-            rule_text = rule.get("rule_text")
+            rule_text = rule["rule_text"]
             if not isinstance(rule_text, str) or not rule_text.strip():
                 continue
             normalized = " ".join(rule_text.casefold().split())

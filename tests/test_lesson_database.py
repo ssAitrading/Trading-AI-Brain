@@ -1274,6 +1274,48 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(row[0], "approved")
         self.assertIn("frame.jpg", row[1])
 
+    def test_strategy_record_can_be_rejected_without_deleting_evidence(self):
+        lesson_id = lesson_database.save_lesson("Rejected strategy", [], {}, [])
+        record_id = lesson_database.save_strategy_record({
+            "source_rule_text": "Wait for a weak candle to close.",
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {"start": 3.0, "end": 5.0}
+        })
+
+        self.assertTrue(lesson_database.reject_strategy_record(record_id))
+        self.assertFalse(lesson_database.reject_strategy_record(record_id))
+        rejected = lesson_database.get_strategy_records("rejected")
+        self.assertEqual(len(rejected), 1)
+        self.assertEqual(rejected[0]["strategy"]["source_evidence"]["start"], 3.0)
+
+    def test_pending_strategy_relationship_can_be_rejected(self):
+        lesson_id = lesson_database.save_lesson("Rejected relationship", [], {}, [])
+        base_record = {
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": True,
+            "source_evidence": {}
+        }
+        first_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="First strategy."
+        ))
+        second_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="Second strategy."
+        ))
+        relationship = build_relationship_candidate(
+            first_id, second_id, "alternative", "Teacher explicitly compares the two.",
+            lesson_id, {"start": 4.0, "end": 6.0}
+        )
+        relationship_id = lesson_database.save_strategy_relationship(relationship)
+
+        self.assertTrue(lesson_database.reject_strategy_relationship(relationship_id))
+        self.assertFalse(lesson_database.reject_strategy_relationship(relationship_id))
+        self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
+
     def test_strategy_record_approval_is_idempotent(self):
         lesson_id = lesson_database.save_lesson("Strategy approval", [], {}, [])
         record_id = lesson_database.save_strategy_record({

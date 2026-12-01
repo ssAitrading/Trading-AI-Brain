@@ -1036,6 +1036,28 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         self.assertTrue(lesson_database.approve_strategy_record(pending[0]["id"]))
 
+    def test_strong_strategy_record_links_to_its_saved_trading_rule(self):
+        lesson_database.save_lesson_with_rules(
+            "Linked strong strategy",
+            [],
+            {},
+            [],
+            [{
+                "rule_text": "If price reaches support, wait for confirmation.",
+                "confidence_level": "strong",
+                "start": 3.0,
+                "end": 6.0
+            }],
+            market_type="forex"
+        )
+
+        with sqlite3.connect(self.database_path) as connection:
+            rule_id = connection.execute(
+                "SELECT id FROM trading_rules"
+            ).fetchone()[0]
+        strategy = lesson_database.get_strategy_records("pending")[0]["strategy"]
+        self.assertEqual(strategy["source_rule_id"], rule_id)
+
     def test_lesson_ingestion_archives_otc_strategy_as_excluded(self):
         lesson_database.save_lesson_with_rules(
             "OTC strategy lesson",

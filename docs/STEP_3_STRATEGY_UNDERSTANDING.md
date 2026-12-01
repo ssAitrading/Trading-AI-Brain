@@ -25,7 +25,7 @@ Turn lesson-derived trading-rule candidates into a structured, evidence-backed s
    - Treat labels as classification metadata, not proof that the teacher's rule has been correctly understood.
 
 3. **Represent relationships and context**
-   - Link prerequisite, confirmation, continuation, reversal, and invalidation relationships only when supported by explicit lesson evidence.
+   - Link prerequisite, confirmation, continuation, invalidation, alternative, and contradiction relationships only when supported by explicit lesson evidence.
    - Preserve timeframe context (for example, 15-minute analysis and 1-minute entry) without assuming it applies universally.
 
 4. **Add conservative validation**

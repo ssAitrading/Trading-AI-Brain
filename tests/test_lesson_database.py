@@ -742,6 +742,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
 
     def test_saved_rule_library_ignores_malformed_frame_shapes(self):
+        import json
         lesson_id = lesson_database.save_lesson(
             "Malformed saved evidence lesson",
             [{"text": "Wait for a candle close."}],

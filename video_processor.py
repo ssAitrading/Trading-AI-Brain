@@ -34,21 +34,23 @@ def get_video_info(video_path):
         return None
 
     try:
-        fps = video.get(cv2.CAP_PROP_FPS)
-        frame_count = video.get(cv2.CAP_PROP_FRAME_COUNT)
-        width = video.get(cv2.CAP_PROP_FRAME_WIDTH)
-        height = video.get(cv2.CAP_PROP_FRAME_HEIGHT)
-        metadata = (fps, frame_count, width, height)
-        if (
-            any(not math.isfinite(value) for value in metadata)
-            or fps <= 0
-            or frame_count <= 0
-            or width <= 0
-            or height <= 0
+        raw_metadata = (
+            video.get(cv2.CAP_PROP_FPS),
+            video.get(cv2.CAP_PROP_FRAME_COUNT),
+            video.get(cv2.CAP_PROP_FRAME_WIDTH),
+            video.get(cv2.CAP_PROP_FRAME_HEIGHT),
+        )
+        try:
+            metadata = tuple(float(value) for value in raw_metadata)
+        except (TypeError, ValueError, OverflowError):
+            metadata = ()
+        if len(metadata) != 4 or any(
+            not math.isfinite(value) or value <= 0 for value in metadata
         ):
             print("Video has invalid frame rate, frame count, or dimensions.")
             return None
 
+        fps, frame_count, width, height = metadata
         return {
             "fps": fps,
             "frames": frame_count,

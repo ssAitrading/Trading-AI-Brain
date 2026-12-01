@@ -7,12 +7,16 @@ from lesson_processor import process_lesson
 from lesson_database import (
     approve_review_candidate,
     approve_strategy_record,
+    approve_strategy_relationship,
     get_pending_rule_candidates,
+    get_pending_strategy_relationships,
     get_strategy_records,
     get_trading_rules_with_evidence,
     initialize_database,
     reject_review_candidate,
     reject_strategy_record,
+    reject_strategy_relationship,
+    save_strategy_relationship,
 )
 
 
@@ -324,5 +328,117 @@ else:
             if st.button("Reject interpretation", key=f"reject_strategy_{item['id']}"):
                 if reject_strategy_record(item["id"]):
                     st.info("Interpretation rejected; source evidence was retained.")
+                st.rerun()
+        st.divider()
+
+
+st.divider()
+st.header("🔗 Strategy Relationship Mapping")
+st.caption(
+    "Create a relationship only when the teacher explicitly connects the two rules. "
+    "Shared keywords alone are not enough."
+)
+
+approved_strategy_records = get_strategy_records("approved")
+if len(approved_strategy_records) < 2:
+    st.info("Approve at least two Forex strategy interpretations before linking them.")
+else:
+    strategy_by_id = {
+        item["id"]: item for item in approved_strategy_records
+    }
+    strategy_ids = list(strategy_by_id)
+    strategy_labels = {
+        item_id: (
+            f"#{item_id} — "
+            f"{strategy_by_id[item_id]['strategy']['source_rule_text'][:90]}"
+        )
+        for item_id in strategy_ids
+    }
+
+    with st.form("strategy_relationship_form"):
+        source_strategy_id = st.selectbox(
+            "First strategy",
+            strategy_ids,
+            format_func=lambda item_id: strategy_labels[item_id]
+        )
+        target_strategy_id = st.selectbox(
+            "Related strategy",
+            strategy_ids,
+            index=1 if len(strategy_ids) > 1 else 0,
+            format_func=lambda item_id: strategy_labels[item_id]
+        )
+        relation_type = st.selectbox(
+            "Relationship",
+            [
+                "prerequisite",
+                "confirmation",
+                "continuation",
+                "invalidation",
+                "alternative",
+                "contradicts"
+            ]
+        )
+        relationship_text = st.text_area(
+            "Teacher's explicit explanation linking these strategies"
+        )
+        submit_relationship = st.form_submit_button("Save relationship for review")
+
+    if submit_relationship:
+        if source_strategy_id == target_strategy_id:
+            st.error("Choose two different strategy records.")
+        else:
+            source_strategy = strategy_by_id[source_strategy_id]["strategy"]
+            target_strategy = strategy_by_id[target_strategy_id]["strategy"]
+            source_evidence = source_strategy.get("source_evidence", {})
+            target_evidence = target_strategy.get("source_evidence", {})
+            evidence = {
+                "source_strategy_evidence": source_evidence,
+                "target_strategy_evidence": target_evidence
+            }
+            try:
+                relationship = build_relationship_candidate(
+                    source_strategy_id,
+                    target_strategy_id,
+                    relation_type,
+                    relationship_text,
+                    source_strategy.get("source_lesson_id"),
+                    evidence
+                )
+                relationship_id = save_strategy_relationship(relationship)
+                st.success(f"Relationship #{relationship_id} saved for review.")
+                st.rerun()
+            except (TypeError, ValueError) as error:
+                st.error(f"Relationship was not saved: {error}")
+
+pending_relationships = get_pending_strategy_relationships()
+st.subheader("Pending Relationship Review")
+if not pending_relationships:
+    st.info("No strategy relationships are waiting for review.")
+else:
+    for relationship in pending_relationships:
+        st.write(
+            f"**{relationship['relation_type']}** — "
+            f"Strategy #{relationship['source_strategy_id']} → "
+            f"Strategy #{relationship['target_strategy_id']}"
+        )
+        st.write(relationship["relationship_text"])
+        approve_col, reject_col = st.columns(2)
+        with approve_col:
+            if st.button(
+                "Approve relationship",
+                key=f"approve_relationship_{relationship['id']}"
+            ):
+                if approve_strategy_relationship(relationship["id"]):
+                    st.success("Relationship approved.")
+                else:
+                    st.warning("Relationship could not be approved.")
+                st.rerun()
+        with reject_col:
+            if st.button(
+                "Reject relationship",
+                key=f"reject_relationship_{relationship['id']}"
+            ):
+                if reject_strategy_relationship(relationship["id"]):
+                    st.info("Relationship rejected; its evidence was retained.")
                 st.rerun()
         st.divider()

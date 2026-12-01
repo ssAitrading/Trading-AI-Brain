@@ -1004,6 +1004,67 @@ class LessonDatabaseTests(unittest.TestCase):
 
 
 
+    def test_lesson_ingestion_builds_strategy_record_from_explicit_forex_context(self):
+        lesson_id = lesson_database.save_lesson_with_rules(
+            "Forex strategy lesson",
+            [{"start": 10.0, "end": 15.0, "text": "Breakout and retest on 15m at support."}],
+            {},
+            [],
+            [{
+                "rule_text": "On 15m trend, wait for breakout and retest at support.",
+                "confidence_level": "review",
+                "start": 10.0,
+                "end": 15.0,
+                "source_segment_index": 0,
+                "related_frames": [{"path": "frames/setup.jpg", "timestamp": 12.0}]
+            }],
+            market_type="forex"
+        )
+
+        pending = lesson_database.get_strategy_records("pending")
+        self.assertEqual(len(pending), 1)
+        strategy = pending[0]["strategy"]
+        self.assertEqual(strategy["source_lesson_id"], lesson_id)
+        self.assertEqual(strategy["market_type"], "forex")
+        self.assertTrue(strategy["eligible_for_strategy_learning"])
+        self.assertIn("breakout_retest", strategy["concepts"])
+        self.assertIn("support_resistance", strategy["concepts"])
+        self.assertEqual([item["value"] for item in strategy["timeframes"]], [15])
+        self.assertEqual(
+            strategy["source_evidence"]["related_frames"][0]["path"],
+            "frames/setup.jpg"
+        )
+        self.assertTrue(lesson_database.approve_strategy_record(pending[0]["id"]))
+
+    def test_lesson_ingestion_archives_otc_strategy_as_excluded(self):
+        lesson_database.save_lesson_with_rules(
+            "OTC strategy lesson",
+            [],
+            {},
+            [],
+            [{"rule_text": "Gap filling after an error candle.", "confidence_level": "review"}],
+            market_type="otc"
+        )
+
+        self.assertEqual(lesson_database.get_strategy_records("pending"), [])
+        excluded = lesson_database.get_strategy_records("excluded")
+        self.assertEqual(len(excluded), 1)
+        self.assertFalse(excluded[0]["strategy"]["eligible_for_strategy_learning"])
+
+    def test_lesson_ingestion_keeps_unspecified_market_context_pending(self):
+        lesson_database.save_lesson_with_rules(
+            "Unspecified market lesson",
+            [],
+            {},
+            [],
+            [{"rule_text": "Wait for a support retest.", "confidence_level": "review"}]
+        )
+
+        pending = lesson_database.get_strategy_records("pending")
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["strategy"]["market_type"], "unknown")
+        self.assertIsNone(pending[0]["strategy"]["eligible_for_strategy_learning"])
+
     def test_strategy_records_are_persisted_once_with_pending_review(self):
         lesson_id = lesson_database.save_lesson("Strategy source", [], {}, [])
         record = {

@@ -38,6 +38,19 @@ class StrategyUnderstandingTests(unittest.TestCase):
             detect_strategy_concepts("Wait for breakout, then retest.")
         )
 
+    def test_detects_error_candle_and_gap_filling_terms(self):
+        concepts = detect_strategy_concepts(
+            "An error candle may appear before gap filling."
+        )
+        self.assertIn("error_candle", concepts)
+        self.assertIn("gap_filling", concepts)
+
+    def test_detects_urdu_gap_direction(self):
+        self.assertIn(
+            "gap_up_down",
+            detect_strategy_concepts("گیپ ڈاؤن کے بعد price حرکت کرے۔")
+        )
+
     def test_detects_gap_direction_and_multiple_timeframe_context(self):
         concepts = detect_strategy_concepts(
             "Use 15m analysis and 1m entry after a gap up."

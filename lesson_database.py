@@ -144,7 +144,7 @@ def save_trading_rules(rules, lesson_id):
     print(f"Duplicate Rules Skipped: {duplicate_count}")
 
 def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
-    """Save a lesson and its eligible Strong rules in one atomic transaction."""
+    """Atomically save a lesson, Strong rules, and pending Review candidates."""
     connection = connect_db()
     saved_count = 0
     duplicate_count = 0
@@ -225,6 +225,7 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
 
     print(f"Strong Trading Rules Saved: {saved_count}")
     print(f"Duplicate Rules Skipped: {duplicate_count}")
+    print(f"Review Candidates Saved: {review_saved}")
     return lesson_id
 
 

@@ -1004,6 +1004,22 @@ class LessonDatabaseTests(unittest.TestCase):
 
 
 
+    def test_get_lesson_evidence_returns_saved_transcript_and_frames(self):
+        transcript = [{"start": 2.0, "end": 4.0, "text": "Teacher explanation."}]
+        frames = [{"path": "frames/chart.jpg", "timestamp": 3.0}]
+        video_info = {"market_type": "forex"}
+        lesson_id = lesson_database.save_lesson(
+            "Evidence lookup", transcript, video_info, frames
+        )
+
+        result = lesson_database.get_lesson_evidence(lesson_id)
+
+        self.assertEqual(result["transcript"], transcript)
+        self.assertEqual(result["frames"], frames)
+        self.assertEqual(result["video_info"], video_info)
+        self.assertIsNone(lesson_database.get_lesson_evidence(999999))
+        self.assertIsNone(lesson_database.get_lesson_evidence(True))
+
     def test_lesson_ingestion_builds_strategy_record_from_explicit_forex_context(self):
         lesson_id = lesson_database.save_lesson_with_rules(
             "Forex strategy lesson",

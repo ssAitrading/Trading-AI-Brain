@@ -1198,3 +1198,26 @@ def reject_strategy_record(record_id):
             return cursor.rowcount == 1
     finally:
         connection.close()
+
+
+def reject_strategy_relationship(relationship_id):
+    """Reject one pending strategy relationship without deleting its evidence."""
+    if (
+        isinstance(relationship_id, bool)
+        or not isinstance(relationship_id, int)
+        or relationship_id <= 0
+    ):
+        return False
+
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                UPDATE strategy_relationships
+                SET status = 'rejected'
+                WHERE id = ? AND status = 'pending'
+            """, (relationship_id,))
+            return cursor.rowcount == 1
+    finally:
+        connection.close()

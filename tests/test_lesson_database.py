@@ -105,8 +105,12 @@ class LessonDatabaseTests(unittest.TestCase):
             count = connection.execute(
                 "SELECT COUNT(*) FROM trading_rules"
             ).fetchone()[0]
+            evidence_count = connection.execute(
+                "SELECT COUNT(*) FROM trading_rule_evidence"
+            ).fetchone()[0]
 
         self.assertEqual(count, 1)
+        self.assertEqual(evidence_count, 1)
 
 
     def test_atomic_save_rolls_back_lesson_when_rule_insert_fails(self):

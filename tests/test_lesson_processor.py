@@ -109,6 +109,17 @@ class LessonProcessorTests(unittest.TestCase):
             "within_segment"
         )
 
+        # Confirm the real extractor receives the linked frames and carries
+        # them into the candidate record (the pipeline call itself is mocked).
+        real_candidates = lesson_processor.extract_rule_candidates.__globals__[
+            "extract_rule_candidates"
+        ](candidate_input)
+        self.assertEqual(len(real_candidates), 1)
+        self.assertEqual(
+            real_candidates[0]["related_frames"],
+            candidate_input[0]["related_frames"]
+        )
+
     def test_transcript_segments_are_linked_to_video_frames(self):
         linked = lesson_processor._link_transcript_to_frames(
             [{"start": 1.0, "end": 2.0, "text": "A rule"}],

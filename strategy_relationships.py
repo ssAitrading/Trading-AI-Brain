@@ -24,8 +24,8 @@ def _positive_id(value, field_name):
 
 
 def build_relationship_candidate(
-    source_rule_id,
-    target_rule_id,
+    source_strategy_id,
+    target_strategy_id,
     relation_type,
     relationship_text,
     source_lesson_id,
@@ -33,11 +33,11 @@ def build_relationship_candidate(
     human_verified=False,
 ):
     """Build a pending relationship unless a human explicitly verifies it."""
-    source_rule_id = _positive_id(source_rule_id, "source_rule_id")
-    target_rule_id = _positive_id(target_rule_id, "target_rule_id")
+    source_strategy_id = _positive_id(source_strategy_id, "source_strategy_id")
+    target_strategy_id = _positive_id(target_strategy_id, "target_strategy_id")
     source_lesson_id = _positive_id(source_lesson_id, "source_lesson_id")
 
-    if source_rule_id == target_rule_id:
+    if source_strategy_id == target_strategy_id:
         raise ValueError("a rule cannot have a relationship with itself")
     if not isinstance(relation_type, str):
         raise ValueError("relation_type must be a supported string")
@@ -63,8 +63,8 @@ def build_relationship_candidate(
         raise ValueError("evidence start cannot be after end")
 
     return {
-        "source_rule_id": source_rule_id,
-        "target_rule_id": target_rule_id,
+        "source_strategy_id": source_strategy_id,
+        "target_strategy_id": target_strategy_id,
         "relation_type": relation_type,
         "relationship_text": relationship_text.strip(),
         "source_lesson_id": source_lesson_id,

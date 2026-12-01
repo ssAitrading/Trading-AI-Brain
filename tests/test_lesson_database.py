@@ -839,5 +839,34 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(saved_context["transcript_context"], "")
         self.assertEqual(pending_context["transcript_context"], "")
 
+    def test_review_candidate_approval_survives_malformed_evidence_json(self):
+        lesson_id = lesson_database.save_lesson(
+            "Malformed approval evidence", [], {}, []
+        )
+        rule_text = "Wait for confirmation after a breakout."
+        with sqlite3.connect(self.database_path) as connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                INSERT INTO rule_candidates
+                (source_lesson_id, rule_text, normalized_text, evidence_json)
+                VALUES (?, ?, ?, ?)
+            """, (
+                lesson_id,
+                rule_text,
+                " ".join(rule_text.casefold().split()),
+                "{invalid-json"
+            ))
+            candidate_id = cursor.lastrowid
+
+        approved = lesson_database.approve_review_candidate(candidate_id)
+        saved_evidence = lesson_database.get_trading_rule_evidence(1)
+
+        self.assertTrue(approved)
+        self.assertEqual(len(saved_evidence), 1)
+        self.assertEqual(saved_evidence[0]["evidence"], {
+            "evidence_type": "lesson_evidence"
+        })
+        self.assertEqual(lesson_database.get_pending_rule_candidates(), [])
+
 if __name__ == "__main__":
     unittest.main()

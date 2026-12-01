@@ -76,7 +76,7 @@ class VideoProcessorTests(unittest.TestCase):
     def test_video_info_rejects_non_finite_frame_rate(self):
         capture = unittest.mock.Mock()
         capture.isOpened.return_value = True
-        capture.get.side_effect = [float("nan"), 600.0]
+        capture.get.side_effect = [float("nan"), 600.0, 1280.0, 720.0]
 
         cv2 = sys.modules["cv2"]
         cv2.VideoCapture = object

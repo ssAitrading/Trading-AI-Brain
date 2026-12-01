@@ -449,6 +449,35 @@ class LessonDatabaseTests(unittest.TestCase):
             "frames/supporting.jpg"
         )
 
+    def test_rule_library_summarizes_evidence_without_double_counting_frames(self):
+        rule_text = "Wait for a confirmed breakout before entering."
+        lesson_id = lesson_database.save_lesson_with_rules(
+            "Rule library lesson", [], {}, [],
+            [{
+                "rule_text": rule_text,
+                "confidence_level": "strong",
+                "related_frames": [{"path": "frames/frame.jpg", "timestamp": 4.0}],
+                "occurrences": [
+                    {"start": 3.0, "end": 5.0, "related_frames": [
+                        {"path": "frames/frame.jpg", "timestamp": 4.0}
+                    ]},
+                    {"start": 8.0, "end": 10.0, "related_frames": [
+                        {"path": "frames/frame2.jpg", "timestamp": 9.0}
+                    ]}
+                ]
+            }]
+        )
+
+        rules = lesson_database.get_trading_rules_with_evidence()
+
+        self.assertEqual(len(rules), 1)
+        self.assertEqual(rules[0]["rule_description"], rule_text)
+        self.assertFalse(rules[0]["verified"])
+        self.assertEqual(rules[0]["evidence_count"], 1)
+        self.assertEqual(rules[0]["lesson_count"], 1)
+        self.assertEqual(rules[0]["frame_count"], 2)
+        self.assertEqual(rules[0]["evidence"][0]["source_lesson_id"], lesson_id)
+
     def test_rejecting_pending_candidate_does_not_save_trading_rule(self):
         lesson_database.save_lesson_with_rules(
             "Reject queue lesson", [], {}, [],

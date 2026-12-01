@@ -17,8 +17,14 @@ def extract_frames(
     include_metadata=True, return dictionaries containing each frame path,
     frame number, and timestamp in seconds.
     """
-    if interval <= 0:
-        raise ValueError("interval must be greater than zero")
+    if isinstance(interval, bool):
+        raise ValueError("interval must be a finite number greater than zero")
+    try:
+        interval = float(interval)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("interval must be a finite number greater than zero")
+    if not math.isfinite(interval) or interval <= 0:
+        raise ValueError("interval must be a finite number greater than zero")
 
     os.makedirs(output_folder, exist_ok=True)
     video = cv2.VideoCapture(video_path)

@@ -38,6 +38,13 @@ class StrategyUnderstandingTests(unittest.TestCase):
             detect_strategy_concepts("Wait for breakout, then retest.")
         )
 
+    def test_detects_gap_direction_and_multiple_timeframe_context(self):
+        concepts = detect_strategy_concepts(
+            "Use 15m analysis and 1m entry after a gap up."
+        )
+        self.assertIn("gap_up_down", concepts)
+        self.assertIn("multi_timeframe_context", concepts)
+
     def test_detects_urdu_strategy_terms(self):
         concepts = detect_strategy_concepts(
             "اگر price سپورٹ پر آئے اور کینڈل کلوز ہو تو وک دیکھیں۔"

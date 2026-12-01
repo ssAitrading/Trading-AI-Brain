@@ -471,11 +471,12 @@ def get_trading_rules_with_evidence():
             evidence = get_trading_rule_evidence(row[0])
             lesson_ids = {item["source_lesson_id"] for item in evidence}
             frame_count = sum(
-                len(item["evidence"].get("related_frames", []))
-                + sum(
+                sum(
                     len(occurrence.get("related_frames", []))
                     for occurrence in item["evidence"].get("occurrences", [])
                 )
+                if item["evidence"].get("occurrences")
+                else len(item["evidence"].get("related_frames", []))
                 for item in evidence
             )
             results.append({

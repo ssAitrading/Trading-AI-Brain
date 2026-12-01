@@ -121,6 +121,38 @@ class LessonProcessorTests(unittest.TestCase):
             candidate_input[0]["related_frames"]
         )
 
+    def test_frame_linking_skips_malformed_frame_metadata(self):
+        linked = lesson_processor._link_transcript_to_frames(
+            [{"start": 1.0, "end": 2.0, "text": "Rule"}],
+            [
+                None,
+                {"path": "missing-time.jpg"},
+                {"path": "bad-time.jpg", "timestamp": "nan"},
+                {"path": "", "timestamp": 1.5},
+                {"path": "valid.jpg", "timestamp": 1.5}
+            ]
+        )
+
+        self.assertEqual(len(linked), 1)
+        self.assertEqual(linked[0]["related_frames"][0]["path"], "valid.jpg")
+
+    def test_frame_linking_preserves_indexes_for_malformed_transcript_segments(self):
+        linked = lesson_processor._link_transcript_to_frames(
+            [
+                None,
+                {"start": "invalid", "end": float("inf"), "text": "Bad time"},
+                {"start": 3.0, "end": 2.0, "text": "Reversed time"},
+                {"start": 4.0, "end": 5.0, "text": "Valid"}
+            ],
+            [{"path": "frame.jpg", "timestamp": 4.5}]
+        )
+
+        self.assertEqual(len(linked), 4)
+        self.assertEqual(linked[0]["related_frames"], [])
+        self.assertEqual(linked[1]["related_frames"], [])
+        self.assertEqual(linked[2]["related_frames"], [])
+        self.assertEqual(linked[3]["related_frames"][0]["path"], "frame.jpg")
+
     def test_transcript_segments_are_linked_to_video_frames(self):
         linked = lesson_processor._link_transcript_to_frames(
             [{"start": 1.0, "end": 2.0, "text": "A rule"}],

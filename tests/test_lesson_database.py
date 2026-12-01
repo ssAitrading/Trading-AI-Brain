@@ -811,5 +811,33 @@ class LessonDatabaseTests(unittest.TestCase):
                 "evidence_type": "lesson_evidence"
             })
 
+    def test_non_string_transcript_text_is_safe_in_evidence_context(self):
+        lesson_database.save_lesson_with_rules(
+            "Non-string transcript text",
+            [{"text": 123}],
+            {},
+            [],
+            [
+                {
+                    "rule_text": "Wait for a confirmed breakout before entering.",
+                    "confidence_level": "strong",
+                    "occurrences": [{"source_segment_index": 0}]
+                },
+                {
+                    "rule_text": "Wait for the retest after a breakout.",
+                    "confidence_level": "review",
+                    "occurrences": [{"source_segment_index": 0}]
+                }
+            ]
+        )
+
+        saved_rules = lesson_database.get_trading_rules_with_evidence()
+        pending_rules = lesson_database.get_pending_rule_candidates()
+
+        saved_context = saved_rules[0]["evidence"][0]["evidence"]["occurrences"][0]
+        pending_context = pending_rules[0]["evidence"]["occurrences"][0]
+        self.assertEqual(saved_context["transcript_context"], "")
+        self.assertEqual(pending_context["transcript_context"], "")
+
 if __name__ == "__main__":
     unittest.main()

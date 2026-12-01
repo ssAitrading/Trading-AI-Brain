@@ -29,6 +29,18 @@ class RuleExtractorTests(unittest.TestCase):
         )
         self.assertNotEqual(classify_rule_candidate(sentence), "strong")
 
+
+    def test_observation_verbs_cannot_auto_promote_a_conditional_to_strong(self):
+        examples = [
+            "اگر price support پر آئے تو دیکھیں۔",
+            "اگر price resistance توڑے تو جا سکتے ہیں۔",
+            "If price reaches support, watch for rejection."
+        ]
+
+        for sentence in examples:
+            with self.subTest(sentence=sentence):
+                self.assertEqual(classify_rule_candidate(sentence), "review")
+
     def test_general_lesson_conversation_is_rejected(self):
         sentence = "اب میں آپ کو ایک نئی بات سمجھاتا ہوں۔"
         self.assertEqual(classify_rule_candidate(sentence), "reject")

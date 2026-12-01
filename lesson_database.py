@@ -1117,8 +1117,9 @@ def save_strategy_relationship(relationship):
             isinstance(value, bool)
             or not isinstance(value, (int, float))
             or not math.isfinite(value)
+            or value < 0
         ):
-            raise ValueError(f"evidence {key} must be a finite number")
+            raise ValueError(f"evidence {key} must be a finite non-negative number")
     if evidence["start"] >= evidence["end"]:
         raise ValueError("evidence end must be after start")
     if not isinstance(human_verified, bool):
@@ -1217,12 +1218,29 @@ def approve_strategy_relationship(relationship_id):
         with connection:
             cursor = connection.cursor()
             cursor.execute("""
-                SELECT source_strategy_id, target_strategy_id
+                SELECT source_strategy_id, target_strategy_id, evidence_json
                 FROM strategy_relationships
                 WHERE id = ? AND status = 'pending'
             """, (relationship_id,))
             row = cursor.fetchone()
             if row is None:
+                return False
+
+            try:
+                evidence = json.loads(row[2])
+            except (TypeError, json.JSONDecodeError):
+                return False
+            if not isinstance(evidence, dict):
+                return False
+            start = evidence.get("start")
+            end = evidence.get("end")
+            if any(
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or value < 0
+                for value in (start, end)
+            ) or start >= end:
                 return False
 
             cursor.execute("""

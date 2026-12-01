@@ -58,7 +58,7 @@ class TranscriptionTests(unittest.TestCase):
         audio_path, options = model.call_args
         self.assertEqual(audio_path, "lesson.wav")
         self.assertEqual(options["language"], "ur")
-        self.assertIn("Support, Resistance", options["initial_prompt"])
+        self.assertNotIn("initial_prompt", options)
         self.assertEqual(options["beam_size"], 5)
 
     def test_allows_language_auto_detection_when_requested(self):
@@ -105,6 +105,25 @@ class TranscriptionTests(unittest.TestCase):
         self.assertEqual(result[0]["avg_logprob"], -0.25)
         self.assertEqual(result[0]["no_speech_prob"], 0.02)
         self.assertEqual(result[0]["compression_ratio"], 1.1)
+
+
+    def test_trading_prompt_is_opt_in(self):
+        model = FakeWhisperModel([])
+        with patch.dict(
+            os.environ, {"TRADING_AI_WHISPER_USE_PROMPT": "1"}, clear=True
+        ), patch.object(transcription, "_load_model", return_value=model):
+            transcription.transcribe_audio("lesson.wav")
+
+        self.assertIn("Support, Resistance", model.call_args[1]["initial_prompt"])
+
+    def test_rejects_invalid_prompt_environment_value(self):
+        with patch.dict(
+            os.environ, {"TRADING_AI_WHISPER_USE_PROMPT": "sometimes"}, clear=True
+        ), patch.object(
+            transcription, "_load_model", return_value=FakeWhisperModel([])
+        ):
+            with self.assertRaisesRegex(ValueError, "TRADING_AI_WHISPER_USE_PROMPT"):
+                transcription.transcribe_audio("lesson.wav")
 
     def test_rejects_invalid_beam_size_environment_value(self):
         with patch.dict(

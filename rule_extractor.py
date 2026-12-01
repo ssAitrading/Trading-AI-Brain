@@ -59,6 +59,14 @@ CONDITION_KEYWORDS = [
     "जब तक", "जैसे ही", "वरना", "अन्यथा"
 ]
 
+
+# Negated instructions must never be auto-saved as Strong rules.
+NEGATION_KEYWORDS = [
+    "not", "don't", "dont", "do not", "never", "no longer",
+    "نہیں", "نہ", "مت", "ہرگز نہیں",
+    "नहीं", "मत", "कभी नहीं"
+]
+
 # General conversation that should not become trading rules
 IGNORE_PHRASES = [
     "तो चलो", "अब में आपको", "अब मैं आपको",
@@ -94,6 +102,12 @@ def classify_rule_candidate(sentence):
 
     has_action = contains_keyword(sentence, ACTION_KEYWORDS)
     has_condition = contains_keyword(sentence, CONDITION_KEYWORDS)
+    has_negation = contains_keyword(sentence, NEGATION_KEYWORDS)
+
+    # Negated or prohibitive language needs human review to avoid reversing
+    # the teacher's intended instruction during automatic rule extraction.
+    if has_negation:
+        return "review" if has_action or has_condition else "reject"
 
     if has_condition and has_action:
         return "strong"

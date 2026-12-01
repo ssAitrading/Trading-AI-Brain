@@ -6,6 +6,7 @@ Usage:
 """
 import argparse
 import json
+import math
 import os
 import sqlite3
 import sys
@@ -97,19 +98,67 @@ def main():
 
             with sqlite3.connect("trading_ai_memory.db") as connection:
                 saved_lesson = connection.execute(
-                    "SELECT id FROM lessons WHERE id = ?",
+                    "SELECT id, transcript, frames FROM lessons WHERE id = ?",
                     (result.get("lesson_id"),)
                 ).fetchone()
+
+            valid_frames = [
+                frame for frame in frames
+                if isinstance(frame, dict)
+                and isinstance(frame.get("path"), str)
+                and frame["path"].strip()
+                and isinstance(frame.get("timestamp"), (int, float))
+                and not isinstance(frame.get("timestamp"), bool)
+                and math.isfinite(frame["timestamp"])
+            ]
+            frame_paths = {frame["path"] for frame in valid_frames}
+            linked_frames = [
+                frame
+                for segment in transcript if isinstance(segment, dict)
+                for frame in segment.get("related_frames", [])
+                if isinstance(segment.get("related_frames"), list)
+                and isinstance(frame, dict)
+            ]
+            valid_transcript = all(
+                isinstance(segment, dict)
+                and isinstance(segment.get("text"), str)
+                and isinstance(segment.get("start"), (int, float))
+                and isinstance(segment.get("end"), (int, float))
+                and math.isfinite(segment["start"])
+                and math.isfinite(segment["end"])
+                and segment["start"] <= segment["end"]
+                for segment in transcript
+            )
+            frame_links_valid = bool(linked_frames) and all(
+                frame.get("path") in frame_paths
+                and isinstance(frame.get("timestamp"), (int, float))
+                and not isinstance(frame.get("timestamp"), bool)
+                and math.isfinite(frame["timestamp"])
+                for frame in linked_frames
+            )
+            saved_transcript_matches = False
+            saved_frames_match = False
+            if saved_lesson is not None:
+                try:
+                    saved_transcript_matches = (
+                        json.loads(saved_lesson[1]) == transcript
+                    )
+                    saved_frames_match = json.loads(saved_lesson[2]) == frames
+                except (TypeError, json.JSONDecodeError):
+                    pass
 
             checks = {
                 "audio file exists and is non-empty": audio_path.is_file()
                 and audio_path.stat().st_size > 0,
-                "at least one video frame extracted": len(frames) > 0,
-                "transcript contains at least one segment": len(transcript) > 0,
-                "transcript segments include frame links": all(
-                    "related_frames" in segment for segment in transcript
-                ),
+                "all extracted frame files exist": bool(valid_frames)
+                and len(valid_frames) == len(frames)
+                and all(Path(frame["path"]).is_file() for frame in valid_frames),
+                "transcript contains valid text and timestamps": bool(transcript)
+                and valid_transcript,
+                "transcript-to-chart frame links are valid": frame_links_valid,
                 "processed lesson is present in SQLite": saved_lesson is not None,
+                "SQLite transcript matches exported transcript": saved_transcript_matches,
+                "SQLite frames match exported frame metadata": saved_frames_match,
             }
 
             print("\nREAL PIPELINE CHECKS:")

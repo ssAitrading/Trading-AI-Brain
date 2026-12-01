@@ -236,7 +236,7 @@ def save_trading_rules(rules, lesson_id):
                 for row in cursor.fetchall()
             }
 
-            for rule in rules if isinstance(rules, list) and market_type != "otc" else []:
+            for rule in rules if isinstance(rules, list) else []:
                 if not isinstance(rule, dict) or rule.get("confidence_level") != "strong":
                     continue
 
@@ -319,7 +319,7 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
             _save_rule_evidence(cursor, rule_id, lesson_id, rule)
 
         review_saved = 0
-        for rule in rules if isinstance(rules, list) else []:
+        for rule in rules if isinstance(rules, list) and market_type != "otc" else []:
             if not isinstance(rule, dict) or rule.get("confidence_level") != "review":
                 continue
 

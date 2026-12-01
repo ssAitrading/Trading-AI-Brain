@@ -399,6 +399,49 @@ class LessonDatabaseTests(unittest.TestCase):
             }
         )
 
+    def test_pending_queue_handles_malformed_evidence_and_transcript_shapes(self):
+        lesson_id = lesson_database.save_lesson(
+            "Malformed evidence lesson",
+            [{"text": "Wait for confirmation."}],
+            {},
+            []
+        )
+        with sqlite3.connect(self.database_path) as connection:
+            connection.execute(
+                """
+                INSERT INTO rule_candidates
+                (source_lesson_id, rule_text, normalized_text, evidence_json)
+                VALUES (?, ?, ?, ?)
+                """,
+                (lesson_id, "Malformed JSON candidate", "malformed json candidate", "{")
+            )
+            connection.execute(
+                """
+                INSERT INTO rule_candidates
+                (source_lesson_id, rule_text, normalized_text, evidence_json)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    lesson_id,
+                    "Malformed occurrence candidate",
+                    "malformed occurrence candidate",
+                    '{"occurrences": [null, "bad", {"source_segment_index": 0}]}'
+                )
+            )
+
+        pending = lesson_database.get_pending_rule_candidates()
+
+        self.assertEqual(len(pending), 2)
+        self.assertEqual(pending[0]["evidence"], {})
+        occurrences = pending[1]["evidence"]["occurrences"]
+        self.assertEqual(len(occurrences), 3)
+        self.assertNotIn("transcript_context", occurrences[0])
+        self.assertNotIn("transcript_context", occurrences[1])
+        self.assertEqual(
+            occurrences[2]["transcript_context"],
+            "Wait for confirmation."
+        )
+
     def test_approving_pending_candidate_saves_verified_rule(self):
         lesson_id = lesson_database.save_lesson_with_rules(
             "Approve queue lesson", [], {}, [],

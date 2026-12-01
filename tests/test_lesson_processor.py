@@ -144,7 +144,8 @@ class LessonProcessorTests(unittest.TestCase):
                 {"start": 3.0, "end": 2.0, "text": "Reversed time"},
                 {"start": 4.0, "end": 5.0, "text": "Valid"}
             ],
-            [{"path": "frame.jpg", "timestamp": 4.5}]
+            [{"path": "frame.jpg", "timestamp": 4.5}],
+            max_fallback_offset_seconds=0.5
         )
 
         self.assertEqual(len(linked), 4)

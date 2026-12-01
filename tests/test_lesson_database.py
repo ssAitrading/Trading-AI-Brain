@@ -1050,6 +1050,15 @@ class LessonDatabaseTests(unittest.TestCase):
         excluded = lesson_database.get_strategy_records("excluded")
         self.assertEqual(len(excluded), 1)
         self.assertFalse(excluded[0]["strategy"]["eligible_for_strategy_learning"])
+        with sqlite3.connect(self.database_path) as connection:
+            trading_rule_count = connection.execute(
+                "SELECT COUNT(*) FROM trading_rules"
+            ).fetchone()[0]
+            review_candidate_count = connection.execute(
+                "SELECT COUNT(*) FROM rule_candidates"
+            ).fetchone()[0]
+        self.assertEqual(trading_rule_count, 0)
+        self.assertEqual(review_candidate_count, 0)
 
     def test_lesson_ingestion_keeps_unspecified_market_context_pending(self):
         lesson_database.save_lesson_with_rules(

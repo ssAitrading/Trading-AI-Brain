@@ -300,6 +300,10 @@ else:
             f"Market: {strategy.get('market_type', 'unknown')} · "
             f"Concepts: {concept_label} · Timeframes: {timeframe_label}"
         )
+        st.caption(
+            f"Rule extractor classification: "
+            f"{strategy.get('extractor_classification', 'unknown')}"
+        )
         st.write(f"Condition: {strategy.get('condition') or 'Not extracted'}")
         st.write(f"Action: {strategy.get('action') or 'Not extracted'}")
         if strategy.get("confirmation"):

@@ -650,8 +650,9 @@ def get_trading_rules_with_evidence():
                     and isinstance(transcript[segment_index], dict)
                 ):
                     source_segment = transcript[segment_index]
-                    occurrence["transcript_context"] = source_segment.get(
-                        "text", ""
+                    source_text = source_segment.get("text", "")
+                    occurrence["transcript_context"] = (
+                        source_text if isinstance(source_text, str) else ""
                     )
                     occurrence["transcription_diagnostics"] = {
                         field: source_segment[field]

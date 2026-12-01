@@ -293,6 +293,14 @@ else:
             f"Market: {strategy.get('market_type', 'unknown')} · "
             f"Concepts: {concept_label} · Timeframes: {timeframe_label}"
         )
+        st.write(f"Condition: {strategy.get('condition') or 'Not extracted'}")
+        st.write(f"Action: {strategy.get('action') or 'Not extracted'}")
+        if strategy.get("confirmation"):
+            st.caption(f"Confirmation: {strategy['confirmation']}")
+        if strategy.get("invalidation"):
+            st.caption(f"Invalidation: {strategy['invalidation']}")
+        if strategy.get("parse_status") == "unparsed":
+            st.caption("Condition/action need manual interpretation from the source lesson.")
 
         evidence = strategy.get("source_evidence", {})
         if isinstance(evidence, dict):

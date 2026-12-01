@@ -9,6 +9,7 @@ on:
   pull_request:
     branches:
       - main
+      - safe-improvements/db-integrity-2026-11-29
 
 jobs:
   test:

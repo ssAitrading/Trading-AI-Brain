@@ -36,20 +36,24 @@ def get_video_info(video_path):
     try:
         fps = video.get(cv2.CAP_PROP_FPS)
         frame_count = video.get(cv2.CAP_PROP_FRAME_COUNT)
+        width = video.get(cv2.CAP_PROP_FRAME_WIDTH)
+        height = video.get(cv2.CAP_PROP_FRAME_HEIGHT)
+        metadata = (fps, frame_count, width, height)
         if (
-            not math.isfinite(fps)
+            any(not math.isfinite(value) for value in metadata)
             or fps <= 0
-            or not math.isfinite(frame_count)
             or frame_count <= 0
+            or width <= 0
+            or height <= 0
         ):
-            print("Video has invalid frame rate or frame count.")
+            print("Video has invalid frame rate, frame count, or dimensions.")
             return None
 
         return {
             "fps": fps,
             "frames": frame_count,
-            "width": video.get(cv2.CAP_PROP_FRAME_WIDTH),
-            "height": video.get(cv2.CAP_PROP_FRAME_HEIGHT),
+            "width": width,
+            "height": height,
         }
     finally:
         video.release()

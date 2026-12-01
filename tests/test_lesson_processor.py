@@ -209,5 +209,16 @@ class LessonProcessorTests(unittest.TestCase):
         self.assertIn("Audio extraction failed", message)
 
 
+    def test_json_export_failure_reports_database_save_as_success(self):
+        patches = self._patch_pipeline()
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], \
+             patch("builtins.open", side_effect=OSError("disk full")):
+            success, message = lesson_processor.process_lesson(self.video_path)
+
+        self.assertTrue(success)
+        self.assertIn("saved to database", message)
+        self.assertIn("JSON export failed", message)
+
+
 if __name__ == "__main__":
     unittest.main()

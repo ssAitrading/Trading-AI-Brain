@@ -338,9 +338,13 @@ def get_pending_rule_candidates():
             occurrences = evidence.get("occurrences") or [evidence]
             if not isinstance(occurrences, list):
                 occurrences = [evidence]
+            occurrences = [
+                occurrence for occurrence in occurrences
+                if isinstance(occurrence, dict)
+            ]
+            if "occurrences" in evidence:
+                evidence["occurrences"] = occurrences
             for occurrence in occurrences:
-                if not isinstance(occurrence, dict):
-                    continue
                 segment_index = occurrence.get("source_segment_index")
                 if (
                     isinstance(segment_index, int)

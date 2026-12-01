@@ -1060,6 +1060,18 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(trading_rule_count, 0)
         self.assertEqual(review_candidate_count, 0)
 
+    def test_lesson_ingestion_rejects_unsupported_market_type_before_saving(self):
+        with self.assertRaises(ValueError):
+            lesson_database.save_lesson_with_rules(
+                "Unsupported market lesson", [], {}, [],
+                [{"rule_text": "Wait for support.", "confidence_level": "review"}],
+                market_type="crypto"
+            )
+
+        with sqlite3.connect(self.database_path) as connection:
+            count = connection.execute("SELECT COUNT(*) FROM lessons").fetchone()[0]
+        self.assertEqual(count, 0)
+
     def test_lesson_ingestion_keeps_unspecified_market_context_pending(self):
         lesson_database.save_lesson_with_rules(
             "Unspecified market lesson",

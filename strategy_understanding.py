@@ -145,9 +145,9 @@ def detect_strategy_concepts(rule_text):
 
 def _timeframe_role(text, start, end):
     role_patterns = {
-        "analysis": r"(?<!\\w)(?:analysis|analyze|analysing|analyzing)(?!\\w)|تجزیہ",
-        "entry": r"(?<!\\w)(?:entry|enter)(?!\\w)|انٹری",
-        "confirmation": r"(?<!\\w)(?:confirmation|confirm)(?!\\w)|تصدیق",
+        "analysis": r"(?<!\w)(?:analysis|analyze|analysing|analyzing)(?!\w)|تجزیہ",
+        "entry": r"(?<!\w)(?:entry|enter)(?!\w)|انٹری",
+        "confirmation": r"(?<!\w)(?:confirmation|confirm)(?!\w)|تصدیق",
     }
     candidates = []
     for role, pattern in role_patterns.items():

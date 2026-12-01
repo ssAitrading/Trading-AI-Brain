@@ -137,32 +137,32 @@ def detect_explicit_timeframes(rule_text):
 
 ENGLISH_CONDITIONAL_PATTERNS = (
     re.compile(
-        r"^\\s*(?:if|when|whenever|once|as soon as)\\s+"
-        r"(?P<condition>.+?)\\s*(?:,|;|\\bthen\\b)\\s*"
-        r"(?P<action>.+?)\\s*$",
+        r"^\s*(?:if|when|whenever|once|as soon as)\s+"
+        r"(?P<condition>.+?)\s*(?:,|;|\bthen\b)\s*"
+        r"(?P<action>.+?)\s*$",
         re.IGNORECASE,
     ),
     re.compile(
-        r"^\\s*(?:after|before|until|unless)\\s+"
-        r"(?P<condition>.+?)\\s*(?:,|;|\\bthen\\b)\\s*"
-        r"(?P<action>.+?)\\s*$",
+        r"^\s*(?:after|before|until|unless)\s+"
+        r"(?P<condition>.+?)\s*(?:,|;|\bthen\b)\s*"
+        r"(?P<action>.+?)\s*$",
         re.IGNORECASE,
     ),
 )
 URDU_CONDITIONAL_PATTERN = re.compile(
-    r"^\\s*(?:اگر|جب|جب بھی|جیسے ہی|جب تک)\\s+"
-    r"(?P<condition>.+?)\\s*(?:،|,)?\\s*تو\\s*"
-    r"(?P<action>.+?)\\s*$"
+    r"^\s*(?:اگر|جب|جب بھی|جیسے ہی|جب تک)\s+"
+    r"(?P<condition>.+?)\s*(?:،|,)?\s*تو\s*"
+    r"(?P<action>.+?)\s*$"
 )
 CONFIRMATION_PATTERNS = (
-    r"(?<!\\w)confirmation(?!\\w)",
-    r"(?<!\\w)confirm(?!\\w)",
-    r"(?<!\\w)retest(?!\\w)",
-    r"(?<!\\w)candle\\s+close(?!\\w)",
+    r"(?<!\w)confirmation(?!\w)",
+    r"(?<!\w)confirm(?!\w)",
+    r"(?<!\w)retest(?!\w)",
+    r"(?<!\w)candle\s+close(?!\w)",
     r"تصدیق",
     r"کنفرم",
-    r"ری\\s*ٹیسٹ",
-    r"کینڈل\\s*کلوز",
+    r"ری\s*ٹیسٹ",
+    r"کینڈل\s*کلوز",
 )
 
 

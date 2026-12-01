@@ -121,6 +121,21 @@ class StrategyUnderstandingTests(unittest.TestCase):
         self.assertEqual(result["action"], "wait کریں")
         self.assertEqual(result["parse_status"], "explicit_conditional")
 
+    def test_extracts_urdu_until_condition_without_misreading_verb(self):
+        result = extract_explicit_rule_structure(
+            "جب تک price support نہ توڑے، انتظار کریں۔"
+        )
+        self.assertEqual(result["condition"], "price support نہ توڑے")
+        self.assertEqual(result["action"], "انتظار کریں")
+        self.assertEqual(result["invalidation"], "price support نہ توڑے")
+
+    def test_extracts_urdu_as_soon_as_clause_with_comma(self):
+        result = extract_explicit_rule_structure(
+            "جیسے ہی price resistance توڑے، buy کریں۔"
+        )
+        self.assertEqual(result["condition"], "price resistance توڑے")
+        self.assertEqual(result["action"], "buy کریں")
+
     def test_marks_only_explicit_unless_clause_as_invalidation(self):
         result = extract_explicit_rule_structure(
             "Unless price breaks support, avoid entry."

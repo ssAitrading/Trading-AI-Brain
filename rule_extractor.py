@@ -110,12 +110,12 @@ def extract_rule_candidates(transcript):
     candidates = []
     seen = set()
 
-    for segment in transcript:
+    for segment_index, segment in enumerate(transcript):
         text = segment.get("text", "").strip()
 
         sentences = re.split(r'(?<=[.!?۔])\s+', text)
 
-        for sentence in sentences:
+        for sentence_index, sentence in enumerate(sentences):
             sentence = sentence.strip()
 
             if not sentence:

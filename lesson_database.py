@@ -1014,7 +1014,10 @@ def approve_strategy_record(record_id):
                 return False
             if not isinstance(structured, dict):
                 return False
-            if structured.get("eligible_for_strategy_learning") is not True:
+            if (
+                structured.get("market_type") != "forex"
+                or structured.get("eligible_for_strategy_learning") is not True
+            ):
                 return False
 
             structured["human_verified"] = True

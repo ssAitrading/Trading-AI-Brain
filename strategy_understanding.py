@@ -151,7 +151,7 @@ ENGLISH_CONDITIONAL_PATTERNS = (
 )
 URDU_CONDITIONAL_PATTERN = re.compile(
     r"^\s*(?:اگر|جب|جب بھی|جیسے ہی|جب تک)\s+"
-    r"(?P<condition>.+?)\s*(?:،|,)?\s*تو\s*"
+    r"(?P<condition>.+?)\s*(?:،|,)?\s*تو(?=\s)\s*"
     r"(?P<action>.+?)\s*$"
 )
 URDU_COMMA_CONDITIONAL_PATTERN = re.compile(

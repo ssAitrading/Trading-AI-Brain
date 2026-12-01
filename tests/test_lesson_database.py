@@ -271,6 +271,92 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertFalse(second_result)
         self.assertEqual(saved, 1)
 
+    def test_review_candidates_are_persisted_with_chart_evidence(self):
+        lesson_id = lesson_database.save_lesson_with_rules(
+            "Review queue lesson",
+            [{"text": "Wait for confirmation."}],
+            {},
+            [],
+            [{
+                "rule_text": "Wait for confirmation after a breakout.",
+                "confidence_level": "review",
+                "start": 4.0,
+                "end": 7.0,
+                "source_segment_index": 2,
+                "sentence_index": 1,
+                "related_frames": [{"path": "frames/chart.jpg", "timestamp": 5.0}],
+                "occurrences": [{"start": 4.0, "end": 7.0}]
+            }]
+        )
+
+        pending = lesson_database.get_pending_rule_candidates()
+
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["source_lesson_id"], lesson_id)
+        self.assertEqual(pending[0]["lesson_name"], "Review queue lesson")
+        self.assertEqual(pending[0]["evidence"]["source_segment_index"], 2)
+        self.assertEqual(
+            pending[0]["evidence"]["related_frames"][0]["path"],
+            "frames/chart.jpg"
+        )
+
+    def test_approving_pending_candidate_saves_verified_rule(self):
+        lesson_id = lesson_database.save_lesson_with_rules(
+            "Approve queue lesson", [], {}, [],
+            [{
+                "rule_text": "Wait for confirmation after a breakout.",
+                "confidence_level": "review",
+                "related_frames": [{"path": "frames/review.jpg", "timestamp": 8.0}]
+            }]
+        )
+        candidate = lesson_database.get_pending_rule_candidates()[0]
+
+        approved = lesson_database.approve_review_candidate(candidate["id"])
+
+        with sqlite3.connect(self.database_path) as connection:
+            saved = connection.execute(
+                "SELECT rule_description, source_lesson_id, verified "
+                "FROM trading_rules"
+            ).fetchall()
+            status = connection.execute(
+                "SELECT status FROM rule_candidates WHERE id = ?",
+                (candidate["id"],)
+            ).fetchone()[0]
+
+        self.assertTrue(approved)
+        self.assertEqual(
+            saved,
+            [("Wait for confirmation after a breakout.", lesson_id, 1)]
+        )
+        self.assertEqual(status, "approved")
+        self.assertEqual(lesson_database.get_pending_rule_candidates(), [])
+
+    def test_rejecting_pending_candidate_does_not_save_trading_rule(self):
+        lesson_database.save_lesson_with_rules(
+            "Reject queue lesson", [], {}, [],
+            [{
+                "rule_text": "Avoid weak candles after a breakout.",
+                "confidence_level": "review"
+            }]
+        )
+        candidate = lesson_database.get_pending_rule_candidates()[0]
+
+        rejected = lesson_database.reject_review_candidate(candidate["id"])
+
+        with sqlite3.connect(self.database_path) as connection:
+            rule_count = connection.execute(
+                "SELECT COUNT(*) FROM trading_rules"
+            ).fetchone()[0]
+            status = connection.execute(
+                "SELECT status FROM rule_candidates WHERE id = ?",
+                (candidate["id"],)
+            ).fetchone()[0]
+
+        self.assertTrue(rejected)
+        self.assertEqual(rule_count, 0)
+        self.assertEqual(status, "rejected")
+        self.assertEqual(lesson_database.get_pending_rule_candidates(), [])
+
     def test_strong_rule_cannot_use_review_approval_path(self):
         lesson_id = lesson_database.save_lesson("Approval gate", [], {}, [])
         rule = {

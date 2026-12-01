@@ -55,7 +55,7 @@ Keep the original transcript text and timing immutable. Add separate metadata ra
 - `review_status`: pending / approved / rejected
 - `review_note`: optional human explanation
 
-The source indexes and `related_frames` references are now included in exported rule-candidate dictionaries. They are not new database columns; the database continues to store the rule text and existing verification fields only. The classifier itself is unchanged.
+The source indexes and `related_frames` references are now included in exported rule-candidate dictionaries. Repeated normalized rule text is grouped into one candidate while every occurrence keeps its own timestamps, source indexes, and chart-frame references; this avoids losing later examples during deduplication. These are exported candidate fields, not new database columns; the database continues to store the rule text and existing verification fields only. The classifier itself is unchanged.
 
 ## Acceptance criteria before changing extraction logic
 

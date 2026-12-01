@@ -135,6 +135,16 @@ class TranscriptionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "must be an integer"):
                 transcription.transcribe_audio("lesson.wav")
 
+    def test_rejects_non_integer_or_non_positive_beam_size(self):
+        for beam_size in (0, -1, 1.5, "3", True, None):
+            with self.subTest(beam_size=beam_size):
+                with patch.dict(os.environ, {}, clear=True), patch.object(
+                    transcription, "_load_model", return_value=FakeWhisperModel([])
+                ) as load_model:
+                    with self.assertRaisesRegex(ValueError, "positive integer"):
+                        transcription.transcribe_audio("lesson.wav", beam_size=beam_size)
+                load_model.assert_not_called()
+
     def test_rejects_missing_audio_path(self):
         with self.assertRaises(ValueError):
             transcription.transcribe_audio("")

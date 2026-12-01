@@ -157,6 +157,24 @@ class StrategyUnderstandingTests(unittest.TestCase):
         self.assertEqual(result["action"], "انتظار کریں")
         self.assertEqual(result["invalidation"], "price support نہ توڑے")
 
+    def test_extracts_urdu_until_then_strong_candle_trade_filter(self):
+        text = "جب تک آپ کو شٹرون کندل نہ ملے تب تک آپ کو ٹریڈ لینا ہی نہیں ہے"
+        result = extract_explicit_rule_structure(text)
+        self.assertEqual(result["condition"], "آپ کو شٹرون کندل نہ ملے")
+        self.assertEqual(result["action"], "آپ کو ٹریڈ لینا ہی نہیں ہے")
+        self.assertIsNone(result["invalidation"])
+        self.assertEqual(result["parse_status"], "explicit_until_then")
+        self.assertIn("strong_candle", detect_strategy_concepts(text))
+
+    def test_detects_strong_candle_in_common_urdu_and_hindi_spellings(self):
+        for text in (
+            "Wait for a strong candle.",
+            "سٹرانگ کینڈل آنے دیں۔",
+            "स्ट्रांग कैंडल आने दें।",
+        ):
+            with self.subTest(text=text):
+                self.assertIn("strong_candle", detect_strategy_concepts(text))
+
     def test_extracts_urdu_as_soon_as_clause_with_comma(self):
         result = extract_explicit_rule_structure(
             "جیسے ہی price resistance توڑے، buy کریں۔"

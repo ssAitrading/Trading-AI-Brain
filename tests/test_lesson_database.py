@@ -1238,6 +1238,43 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertTrue(lesson_database.approve_strategy_relationship(relationship_id))
         self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
 
+    def test_strategy_relationship_approval_rejects_invalid_saved_timestamps(self):
+        lesson_id = lesson_database.save_lesson("Invalid relationship timestamps", [], {}, [])
+        base_record = {
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {}
+        }
+        first_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="First verified strategy."
+        ))
+        second_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="Second verified strategy."
+        ))
+        self.assertTrue(lesson_database.approve_strategy_record(first_id))
+        self.assertTrue(lesson_database.approve_strategy_record(second_id))
+        relationship = build_relationship_candidate(
+            first_id, second_id, "confirmation", "Explicit teacher explanation.",
+            lesson_id, {"start": 1.0, "end": 2.0}
+        )
+        relationship_id = lesson_database.save_strategy_relationship(relationship)
+        connection = lesson_database.connect_db()
+        try:
+            connection.execute(
+                "UPDATE strategy_relationships SET evidence_json = ? WHERE id = ?",
+                ('{"start": 2.0, "end": 2.0}', relationship_id)
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        self.assertFalse(
+            lesson_database.approve_strategy_relationship(relationship_id)
+        )
+        self.assertEqual(len(lesson_database.get_pending_strategy_relationships()), 1)
+
     def test_rejected_or_otc_strategy_records_cannot_be_linked(self):
         lesson_id = lesson_database.save_lesson("Excluded relationship parent", [], {}, [])
         eligible_id = lesson_database.save_strategy_record({

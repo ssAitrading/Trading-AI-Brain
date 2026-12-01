@@ -154,6 +154,11 @@ URDU_CONDITIONAL_PATTERN = re.compile(
     r"(?P<condition>.+?)\s*(?:،|,)?\s*تو\s*"
     r"(?P<action>.+?)\s*$"
 )
+URDU_COMMA_CONDITIONAL_PATTERN = re.compile(
+    r"^\\s*(?:اگر|جب|جب بھی|جیسے ہی|جب تک)\\s+"
+    r"(?P<condition>.+?)\\s*(?:،|,)\\s*"
+    r"(?P<action>.+?)\\s*$"
+)
 CONFIRMATION_PATTERNS = (
     r"(?<!\w)confirmation(?!\w)",
     r"(?<!\w)confirm(?!\w)",
@@ -189,6 +194,8 @@ def extract_explicit_rule_structure(rule_text):
             break
     if match is None:
         match = URDU_CONDITIONAL_PATTERN.match(text)
+    if match is None:
+        match = URDU_COMMA_CONDITIONAL_PATTERN.match(text)
 
     if match is None:
         return {

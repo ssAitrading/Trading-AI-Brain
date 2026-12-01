@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import lesson_database
+from strategy_relationships import build_relationship_candidate
 
 
 class LessonDatabaseTests(unittest.TestCase):
@@ -1001,6 +1002,165 @@ class LessonDatabaseTests(unittest.TestCase):
         pending = lesson_database.get_pending_rule_candidates()
         self.assertEqual([item["id"] for item in pending], [candidate_id])
 
+
+
+    def test_strategy_records_are_persisted_once_with_pending_review(self):
+        lesson_id = lesson_database.save_lesson("Strategy source", [], {}, [])
+        record = {
+            "schema_version": 1,
+            "source_rule_text": "If price reaches support, wait for confirmation.",
+            "source_lesson_id": lesson_id,
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "needs_human_review": True,
+            "source_evidence": {"start": 4.0, "end": 8.0}
+        }
+
+        first_id = lesson_database.save_strategy_record(record)
+        second_id = lesson_database.save_strategy_record(record)
+        pending = lesson_database.get_strategy_records("pending")
+
+        self.assertEqual(first_id, second_id)
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["id"], first_id)
+        self.assertEqual(pending[0]["strategy"]["source_evidence"]["start"], 4.0)
+
+    def test_otc_strategy_record_is_excluded_and_cannot_be_approved(self):
+        lesson_id = lesson_database.save_lesson("OTC source", [], {}, [])
+        record = {
+            "source_rule_text": "Gap filling after breakout.",
+            "source_lesson_id": lesson_id,
+            "eligible_for_strategy_learning": False,
+            "human_verified": False,
+            "source_evidence": {}
+        }
+
+        record_id = lesson_database.save_strategy_record(record)
+
+        self.assertFalse(lesson_database.approve_strategy_record(record_id))
+        self.assertEqual(len(lesson_database.get_strategy_records("excluded")), 1)
+
+    def test_strategy_record_requires_existing_lesson_and_valid_metadata(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            lesson_database.save_strategy_record({
+                "source_rule_text": "Wait for support.",
+                "source_lesson_id": 999999,
+                "eligible_for_strategy_learning": True,
+                "source_evidence": {}
+            })
+
+        lesson_id = lesson_database.save_lesson("Invalid metadata", [], {}, [])
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_record({
+                "source_rule_text": "Wait for support.",
+                "source_lesson_id": lesson_id,
+                "eligible_for_strategy_learning": 0,
+                "source_evidence": {}
+            })
+
+    def test_strategy_relationship_waits_for_both_parent_records_to_be_approved(self):
+        lesson_id = lesson_database.save_lesson("Relationship source", [], {}, [])
+        base_record = {
+            "source_lesson_id": lesson_id,
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {}
+        }
+        first_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="Support holds before reversal."
+        ))
+        second_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="Wait for a candle close confirmation."
+        ))
+
+        relationship = build_relationship_candidate(
+            first_id,
+            second_id,
+            "confirmation",
+            "The teacher explicitly links the close to the support reaction.",
+            lesson_id,
+            {"start": 10.0, "end": 13.0, "source_segment_index": 2}
+        )
+        relationship_id = lesson_database.save_strategy_relationship(relationship)
+
+        self.assertEqual(len(lesson_database.get_pending_strategy_relationships()), 1)
+        self.assertFalse(lesson_database.approve_strategy_relationship(relationship_id))
+
+        self.assertTrue(lesson_database.approve_strategy_record(first_id))
+        self.assertTrue(lesson_database.approve_strategy_record(second_id))
+        self.assertTrue(lesson_database.approve_strategy_relationship(relationship_id))
+        self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
+
+    def test_verified_relationship_cannot_be_saved_before_parent_approval(self):
+        lesson_id = lesson_database.save_lesson("Unapproved relationship", [], {}, [])
+        base_record = {
+            "source_lesson_id": lesson_id,
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {}
+        }
+        first_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="First strategy rule."
+        ))
+        second_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="Second strategy rule."
+        ))
+        relationship = build_relationship_candidate(
+            first_id, second_id, "prerequisite", "Explicit prerequisite.",
+            lesson_id, {"start": 1.0, "end": 2.0}, human_verified=True
+        )
+
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_relationship(relationship)
+
+    def test_strategy_relationship_preserves_evidence_and_prevents_duplicates(self):
+        lesson_id = lesson_database.save_lesson("Duplicate relationship", [], {}, [])
+        base_record = {
+            "source_lesson_id": lesson_id,
+            "eligible_for_strategy_learning": True,
+            "human_verified": True,
+            "source_evidence": {}
+        }
+        first_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="First approved strategy."
+        ))
+        second_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="Second approved strategy."
+        ))
+        relationship = build_relationship_candidate(
+            first_id, second_id, "continuation", "Teacher explicitly describes continuation.",
+            lesson_id, {"start": 5.0, "end": 7.0, "related_frames": ["frame.jpg"]},
+            human_verified=True
+        )
+
+        first_saved = lesson_database.save_strategy_relationship(relationship)
+        second_saved = lesson_database.save_strategy_relationship(relationship)
+
+        self.assertEqual(first_saved, second_saved)
+        with sqlite3.connect(self.database_path) as connection:
+            row = connection.execute(
+                "SELECT status, evidence_json FROM strategy_relationships WHERE id = ?",
+                (first_saved,)
+            ).fetchone()
+        self.assertEqual(row[0], "approved")
+        self.assertIn("frame.jpg", row[1])
+
+    def test_strategy_record_approval_is_idempotent(self):
+        lesson_id = lesson_database.save_lesson("Strategy approval", [], {}, [])
+        record_id = lesson_database.save_strategy_record({
+            "source_rule_text": "Wait for a confirmed retest.",
+            "source_lesson_id": lesson_id,
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {}
+        })
+
+        self.assertTrue(lesson_database.approve_strategy_record(record_id))
+        self.assertFalse(lesson_database.approve_strategy_record(record_id))
+        approved = lesson_database.get_strategy_records("approved")
+        self.assertEqual(len(approved), 1)
+        self.assertTrue(approved[0]["strategy"]["human_verified"])
+        self.assertFalse(approved[0]["strategy"]["needs_human_review"])
 
 
 if __name__ == "__main__":

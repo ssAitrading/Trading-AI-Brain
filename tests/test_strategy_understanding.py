@@ -4,6 +4,7 @@ from strategy_understanding import (
     build_strategy_record,
     detect_explicit_timeframes,
     detect_strategy_concepts,
+    extract_explicit_rule_structure,
 )
 
 
@@ -94,14 +95,46 @@ class StrategyUnderstandingTests(unittest.TestCase):
         self.assertEqual(record["source_rule_text"], candidate["rule_text"])
         self.assertEqual(record["source_lesson_id"], 12)
         self.assertEqual(record["concepts"], ["breakout_retest", "support_resistance"])
-        self.assertIsNone(record["condition"])
-        self.assertIsNone(record["action"])
-        self.assertIsNone(record["confirmation"])
+        self.assertEqual(record["condition"], "price breaks out above support")
+        self.assertEqual(record["action"], "wait for retest")
+        self.assertEqual(record["confirmation"], "wait for retest")
         self.assertIsNone(record["invalidation"])
         self.assertEqual(record["relationships"], [])
         self.assertEqual(record["source_evidence"]["related_frames"], candidate["related_frames"])
         self.assertTrue(record["eligible_for_strategy_learning"])
         self.assertTrue(record["needs_human_review"])
+
+    def test_extracts_explicit_english_condition_and_action(self):
+        result = extract_explicit_rule_structure(
+            "If price reaches support, wait for confirmation."
+        )
+        self.assertEqual(result["condition"], "price reaches support")
+        self.assertEqual(result["action"], "wait for confirmation")
+        self.assertEqual(result["confirmation"], "wait for confirmation")
+        self.assertEqual(result["parse_status"], "explicit_conditional")
+
+    def test_extracts_explicit_urdu_condition_and_action(self):
+        result = extract_explicit_rule_structure(
+            "اگر price سپورٹ پر آئے تو wait کریں۔"
+        )
+        self.assertEqual(result["condition"], "price سپورٹ پر آئے")
+        self.assertEqual(result["action"], "wait کریں")
+        self.assertEqual(result["parse_status"], "explicit_conditional")
+
+    def test_marks_only_explicit_unless_clause_as_invalidation(self):
+        result = extract_explicit_rule_structure(
+            "Unless price breaks support, avoid entry."
+        )
+        self.assertEqual(result["invalidation"], "price breaks support")
+        self.assertEqual(result["action"], "avoid entry")
+
+    def test_unconditional_observation_is_not_split_into_guessed_parts(self):
+        result = extract_explicit_rule_structure(
+            "A large wick can indicate rejection near resistance."
+        )
+        self.assertIsNone(result["condition"])
+        self.assertIsNone(result["action"])
+        self.assertEqual(result["parse_status"], "unparsed")
 
     def test_otc_is_explicitly_excluded(self):
         record = build_strategy_record(

@@ -355,6 +355,9 @@ def get_pending_rule_candidates():
             if "occurrences" in evidence:
                 evidence["occurrences"] = occurrences
             for occurrence in occurrences:
+                diagnostics = occurrence.get("transcription_diagnostics")
+                if not isinstance(diagnostics, dict):
+                    occurrence["transcription_diagnostics"] = {}
                 if "related_frames" in occurrence:
                     related_frames = occurrence.get("related_frames")
                     if not isinstance(related_frames, list):
@@ -660,6 +663,9 @@ def get_trading_rules_with_evidence():
             if "occurrences" in evidence:
                 evidence["occurrences"] = occurrences
             for occurrence in occurrences:
+                diagnostics = occurrence.get("transcription_diagnostics")
+                if not isinstance(diagnostics, dict):
+                    occurrence["transcription_diagnostics"] = {}
                 occurrence_frames = occurrence.get("related_frames")
                 if not isinstance(occurrence_frames, list):
                     occurrence_frames = []

@@ -228,6 +228,94 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
     return lesson_id
 
 
+def get_pending_rule_candidates():
+    """Return Review candidates with their source lesson and chart evidence."""
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            SELECT candidates.id, candidates.source_lesson_id,
+                   lessons.lesson_name, candidates.rule_text,
+                   candidates.evidence_json, candidates.created_at
+            FROM rule_candidates AS candidates
+            JOIN lessons ON lessons.id = candidates.source_lesson_id
+            WHERE candidates.status = 'pending'
+            ORDER BY candidates.id
+        """)
+        rows = cursor.fetchall()
+        return [
+            {
+                "id": row[0],
+                "source_lesson_id": row[1],
+                "lesson_name": row[2],
+                "rule_text": row[3],
+                "evidence": json.loads(row[4]),
+                "created_at": row[5]
+            }
+            for row in rows
+        ]
+    finally:
+        connection.close()
+
+
+def approve_review_candidate(candidate_id):
+    """Approve one pending candidate and add it as a verified trading rule."""
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                SELECT source_lesson_id, rule_text, normalized_text
+                FROM rule_candidates
+                WHERE id = ? AND status = 'pending'
+            """, (candidate_id,))
+            candidate = cursor.fetchone()
+            if candidate is None:
+                return False
+
+            lesson_id, rule_text, normalized = candidate
+            cursor.execute("SELECT rule_description FROM trading_rules")
+            existing = {
+                " ".join(row[0].casefold().split())
+                for row in cursor.fetchall()
+            }
+
+            if normalized in existing:
+                cursor.execute("""
+                    UPDATE rule_candidates SET status = 'duplicate'
+                    WHERE id = ? AND status = 'pending'
+                """, (candidate_id,))
+                return False
+
+            cursor.execute("""
+                INSERT INTO trading_rules
+                (rule_name, rule_description, source_lesson_id, verified)
+                VALUES (?, ?, ?, 1)
+            """, (rule_text[:100], rule_text, lesson_id))
+            cursor.execute("""
+                UPDATE rule_candidates SET status = 'approved'
+                WHERE id = ? AND status = 'pending'
+            """, (candidate_id,))
+            return cursor.rowcount == 1
+    finally:
+        connection.close()
+
+
+def reject_review_candidate(candidate_id):
+    """Reject one pending candidate without adding it to trading rules."""
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                UPDATE rule_candidates SET status = 'rejected'
+                WHERE id = ? AND status = 'pending'
+            """, (candidate_id,))
+            return cursor.rowcount == 1
+    finally:
+        connection.close()
+
+
 def approve_review_rule(rule, lesson_id):
     if rule.get("confidence_level") != "review":
         print("Only Review Rules can be approved here.")

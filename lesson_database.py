@@ -453,3 +453,43 @@ def get_trading_rule_evidence(rule_id):
         ]
     finally:
         connection.close()
+
+def get_trading_rules_with_evidence():
+    """Return saved rules with their lesson-level supporting evidence."""
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            SELECT id, rule_name, rule_description, source_lesson_id,
+                   verified, created_at
+            FROM trading_rules
+            ORDER BY id DESC
+        """)
+        rules = cursor.fetchall()
+        results = []
+        for row in rules:
+            evidence = get_trading_rule_evidence(row[0])
+            lesson_ids = {item["source_lesson_id"] for item in evidence}
+            frame_count = sum(
+                len(item["evidence"].get("related_frames", []))
+                + sum(
+                    len(occurrence.get("related_frames", []))
+                    for occurrence in item["evidence"].get("occurrences", [])
+                )
+                for item in evidence
+            )
+            results.append({
+                "id": row[0],
+                "rule_name": row[1],
+                "rule_description": row[2],
+                "source_lesson_id": row[3],
+                "verified": bool(row[4]),
+                "created_at": row[5],
+                "evidence": evidence,
+                "evidence_count": len(evidence),
+                "lesson_count": len(lesson_ids),
+                "frame_count": frame_count
+            })
+        return results
+    finally:
+        connection.close()

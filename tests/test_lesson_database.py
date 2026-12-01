@@ -1218,6 +1218,31 @@ class LessonDatabaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             lesson_database.save_strategy_relationship(relationship)
 
+    def test_pending_relationship_cannot_be_saved_before_parent_approval(self):
+        lesson_id = lesson_database.save_lesson("Pending relationship", [], {}, [])
+        base_record = {
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {}
+        }
+        first_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="First pending strategy."
+        ))
+        second_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="Second pending strategy."
+        ))
+        relationship = build_relationship_candidate(
+            first_id, second_id, "confirmation", "Explicit teacher explanation.",
+            lesson_id, {"start": 1.0, "end": 2.0}
+        )
+
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_relationship(relationship)
+
+        self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
+
     def test_verified_relationship_cannot_be_saved_before_parent_approval(self):
         lesson_id = lesson_database.save_lesson("Unapproved relationship", [], {}, [])
         base_record = {

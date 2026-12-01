@@ -100,6 +100,8 @@ def contains_keyword(text, keywords):
 
 
 def classify_rule_candidate(sentence):
+    if not isinstance(sentence, str):
+        return "reject"
     sentence = sentence.strip()
 
     if len(sentence) < 15:
@@ -145,7 +147,11 @@ def extract_rule_candidates(transcript):
     candidate_indexes = {}
 
     for segment_index, segment in enumerate(transcript):
-        text = segment.get("text", "").strip()
+        # Preserve original indexes used by transcript evidence references.
+        if not isinstance(segment, dict):
+            continue
+        raw_text = segment.get("text", "")
+        text = raw_text.strip() if isinstance(raw_text, str) else ""
         sentences = re.split(r'(?<=[.!?۔؟])\s+|\n+', text)
 
         for sentence_index, sentence in enumerate(sentences):
@@ -158,14 +164,14 @@ def extract_rule_candidates(transcript):
                 continue
 
             key = " ".join(sentence.casefold().split())
+            raw_frames = segment.get("related_frames", [])
+            related_frames = [dict(frame) for frame in raw_frames if isinstance(frame, dict)] if isinstance(raw_frames, list) else []
             occurrence = {
                 "start": segment.get("start"),
                 "end": segment.get("end"),
                 "source_segment_index": segment_index,
                 "sentence_index": sentence_index,
-                "related_frames": [
-                    dict(frame) for frame in segment.get("related_frames", [])
-                ]
+                "related_frames": related_frames
             }
 
             if key in candidate_indexes:

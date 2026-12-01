@@ -91,13 +91,15 @@ class LessonProcessorTests(unittest.TestCase):
 
     def test_rule_candidates_receive_linked_chart_frame_evidence(self):
         patches = self._patch_pipeline()
-        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6]:
+        with patches[0], patches[1], patches[2], patches[3], \
+                patch.object(lesson_processor, "extract_rule_candidates", return_value=[]) as extract_mock, \
+                patches[5], patches[6]:
             success, message = lesson_processor.process_lesson(
                 self.video_path, "Frame Evidence Lesson"
             )
 
         self.assertTrue(success, message)
-        candidate_input = patches[4].call_args.args[0]
+        candidate_input = extract_mock.call_args.args[0]
         self.assertEqual(len(candidate_input), 2)
         self.assertEqual(
             candidate_input[0]["related_frames"][0]["timestamp"], 0.0

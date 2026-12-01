@@ -285,7 +285,12 @@ else:
         timeframes = strategy.get("timeframes", [])
         concept_label = ", ".join(concepts) if concepts else "No known concept tag"
         timeframe_label = ", ".join(
-            timeframe.get("source_text", "")
+            (
+                f"{timeframe.get('source_text', '')} "
+                f"({timeframe.get('role')})"
+                if timeframe.get("role") not in (None, "unspecified")
+                else timeframe.get("source_text", "")
+            )
             for timeframe in timeframes
             if isinstance(timeframe, dict)
         ) or "No explicit timeframe"

@@ -96,15 +96,26 @@ else:
                 f"{start if start is not None else '?'}s – "
                 f"{end if end is not None else '?'}s"
             )
-            for frame in occurrence.get("related_frames", []):
+            transcript_context = occurrence.get("transcript_context")
+            if transcript_context and transcript_context.strip() != candidate["rule_text"].strip():
+                st.caption("Original transcript segment:")
+                st.write(transcript_context)
+
+            related_frames = occurrence.get("related_frames", [])
+            if not related_frames:
+                st.caption("No chart frame was linked to this occurrence.")
+            for frame in related_frames:
                 frame_path = frame.get("path")
+                frame_time = frame.get("timestamp", "?")
+                match_type = frame.get("match_type", "unspecified")
+                offset = frame.get("offset_from_segment_midpoint_seconds")
+                frame_note = f"Chart frame at {frame_time}s · match: {match_type}"
+                if offset is not None:
+                    frame_note += f" · offset from segment midpoint: {offset}s"
                 if frame_path and os.path.isfile(frame_path):
-                    st.image(
-                        frame_path,
-                        caption=f"Chart frame at {frame.get('timestamp', '?')}s"
-                    )
+                    st.image(frame_path, caption=frame_note)
                 elif frame_path:
-                    st.caption(f"Chart frame file unavailable: {frame_path}")
+                    st.caption(f"{frame_note} · file unavailable: {frame_path}")
 
         approve_col, reject_col = st.columns(2)
         with approve_col:

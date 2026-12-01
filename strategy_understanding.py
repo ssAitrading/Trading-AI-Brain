@@ -217,7 +217,7 @@ def extract_explicit_rule_structure(rule_text):
     )
     invalidation = (
         condition
-        if re.match(r"^\\s*unless\\b", text, re.IGNORECASE)
+        if re.match(r"^\s*unless\b", text, re.IGNORECASE)
         else None
     )
     return {

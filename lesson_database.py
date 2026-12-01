@@ -350,6 +350,8 @@ def get_pending_rule_candidates():
                 occurrence for occurrence in occurrences
                 if isinstance(occurrence, dict)
             ]
+            if "occurrences" in evidence:
+                evidence["occurrences"] = occurrences
             for occurrence in occurrences:
                 occurrence_frames = occurrence.get("related_frames")
                 if not isinstance(occurrence_frames, list):

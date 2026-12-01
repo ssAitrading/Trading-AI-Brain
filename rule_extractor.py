@@ -54,7 +54,9 @@ CONDITION_KEYWORDS = [
     "if", "when", "whenever", "once",
     "after", "before", "until", "unless",
     "जब", "जब भी", "अगर", "यदि",
-    "جب", "جب بھی", "اگر"
+    "جب", "جب بھی", "اگر", "جب تک", "جیسے ہی", "ورنہ",
+    "جبکہ", "بصورت دیگر",
+    "जब तक", "जैसे ही", "वरना", "अन्यथा"
 ]
 
 # General conversation that should not become trading rules

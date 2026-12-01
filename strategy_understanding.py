@@ -123,6 +123,13 @@ def _matches_any(text, patterns):
     return any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns)
 
 
+NO_TRADE_WITHOUT_STRONG_CANDLE_PATTERNS = (
+    r"(?is)\b(?:no\s+trade|do\s+not\s+trade|don't\s+trade)\b.{0,80}\buntil\b.{0,80}\bstrong\s+candle\b",
+    r"(?is)\bstrong\s+candle\b.{0,80}\b(?:avoid\s+trading|no\s+trade)\b",
+    r"جب\s*تک.{0,100}(?:سٹرونگ|سٹرانگ|اسٹرونگ|شٹرون)\s*(?:کینڈل|کندل).{0,100}تب\s*تک.{0,80}ٹریڈ.{0,30}نہیں",
+)
+
+
 def detect_strategy_concepts(rule_text):
     """Return known concept tags found explicitly in the supplied text."""
     text = _text(rule_text).casefold()
@@ -130,6 +137,8 @@ def detect_strategy_concepts(rule_text):
         return []
 
     concepts = []
+    if _matches_any(text, NO_TRADE_WITHOUT_STRONG_CANDLE_PATTERNS):
+        concepts.append("no_trade_without_strong_candle")
     if _matches_any(text, BREAKOUT_PATTERNS) and _matches_any(text, RETEST_PATTERNS):
         concepts.append("breakout_retest")
     if (

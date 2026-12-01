@@ -304,7 +304,7 @@ def approve_review_candidate(candidate_id):
         with connection:
             cursor = connection.cursor()
             cursor.execute("""
-                SELECT source_lesson_id, rule_text, normalized_text
+                SELECT source_lesson_id, rule_text, normalized_text, evidence_json
                 FROM rule_candidates
                 WHERE id = ? AND status = 'pending'
             """, (candidate_id,))
@@ -312,29 +312,34 @@ def approve_review_candidate(candidate_id):
             if candidate is None:
                 return False
 
-            lesson_id, rule_text, normalized = candidate
-            cursor.execute("SELECT rule_description FROM trading_rules")
+            lesson_id, rule_text, normalized, evidence_json = candidate
+            cursor.execute("SELECT id, rule_description FROM trading_rules")
             existing = {
-                " ".join(row[0].casefold().split())
+                " ".join(row[1].casefold().split()): row[0]
                 for row in cursor.fetchall()
             }
 
             if normalized in existing:
+                rule_id = existing[normalized]
+                status = 'duplicate'
+            else:
                 cursor.execute("""
-                    UPDATE rule_candidates SET status = 'duplicate'
-                    WHERE id = ? AND status = 'pending'
-                """, (candidate_id,))
-                return False
+                    INSERT INTO trading_rules
+                    (rule_name, rule_description, source_lesson_id, verified)
+                    VALUES (?, ?, ?, 1)
+                """, (rule_text[:100], rule_text, lesson_id))
+                rule_id = cursor.lastrowid
+                status = 'approved'
 
             cursor.execute("""
-                INSERT INTO trading_rules
-                (rule_name, rule_description, source_lesson_id, verified)
-                VALUES (?, ?, ?, 1)
-            """, (rule_text[:100], rule_text, lesson_id))
+                INSERT INTO trading_rule_evidence
+                (trading_rule_id, source_lesson_id, evidence_json)
+                VALUES (?, ?, ?)
+            """, (rule_id, lesson_id, evidence_json))
             cursor.execute("""
-                UPDATE rule_candidates SET status = 'approved'
+                UPDATE rule_candidates SET status = ?
                 WHERE id = ? AND status = 'pending'
-            """, (candidate_id,))
+            """, (status, candidate_id))
             return cursor.rowcount == 1
     finally:
         connection.close()
@@ -388,6 +393,8 @@ def approve_review_rule(rule, lesson_id):
                 (rule_name, rule_description, source_lesson_id, verified)
                 VALUES (?, ?, ?, ?)
             """, (rule_text[:100], rule_text, lesson_id, 1))
+            rule_id = cursor.lastrowid
+            _save_rule_evidence(cursor, rule_id, lesson_id, rule)
 
         print("Review Rule Approved and Saved!")
         return True
@@ -419,3 +426,30 @@ def approve_review_rule(rule, lesson_id):
 #
 #     print("Review Rule Approved and Saved!")
 #     return True
+
+def get_trading_rule_evidence(rule_id):
+    """Return all lesson-level evidence linked to a saved trading rule."""
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            SELECT evidence.id, evidence.source_lesson_id,
+                   lessons.lesson_name, evidence.evidence_json,
+                   evidence.created_at
+            FROM trading_rule_evidence AS evidence
+            JOIN lessons ON lessons.id = evidence.source_lesson_id
+            WHERE evidence.trading_rule_id = ?
+            ORDER BY evidence.id
+        """, (rule_id,))
+        return [
+            {
+                "id": row[0],
+                "source_lesson_id": row[1],
+                "lesson_name": row[2],
+                "evidence": json.loads(row[3]),
+                "created_at": row[4]
+            }
+            for row in cursor.fetchall()
+        ]
+    finally:
+        connection.close()

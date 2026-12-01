@@ -935,5 +935,46 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(pending_occurrence["transcription_diagnostics"], {})
 
 
+    def test_lesson_save_skips_malformed_rule_record_shapes(self):
+        lesson_id = lesson_database.save_lesson_with_rules(
+            "Malformed rule records",
+            [],
+            {},
+            [],
+            [
+                None,
+                "not-a-rule",
+                {"confidence_level": "strong", "rule_text": 123},
+                {"confidence_level": "review", "rule_text": ""},
+                {
+                    "confidence_level": "strong",
+                    "rule_text": "If price reaches support, wait for confirmation."
+                },
+                {
+                    "confidence_level": "review",
+                    "rule_text": "If price breaks resistance, watch momentum."
+                }
+            ]
+        )
+
+        with sqlite3.connect(self.database_path) as connection:
+            saved_rules = connection.execute(
+                "SELECT rule_description FROM trading_rules"
+            ).fetchall()
+            candidates = connection.execute(
+                "SELECT rule_text FROM rule_candidates WHERE source_lesson_id = ?",
+                (lesson_id,)
+            ).fetchall()
+
+        self.assertEqual(
+            saved_rules,
+            [("If price reaches support, wait for confirmation.",)]
+        )
+        self.assertEqual(
+            candidates,
+            [("If price breaks resistance, watch momentum.",)]
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

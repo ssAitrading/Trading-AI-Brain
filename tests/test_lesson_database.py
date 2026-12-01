@@ -902,5 +902,38 @@ class LessonDatabaseTests(unittest.TestCase):
         })
         self.assertEqual(lesson_database.get_pending_rule_candidates(), [])
 
+    def test_malformed_transcription_diagnostics_are_normalized(self):
+        lesson_database.save_lesson_with_rules(
+            "Malformed ASR diagnostics",
+            [],
+            {},
+            [],
+            [
+                {
+                    "rule_text": "Wait for a confirmed breakout before entering.",
+                    "confidence_level": "strong",
+                    "occurrences": [{
+                        "transcription_diagnostics": "invalid-diagnostics"
+                    }]
+                },
+                {
+                    "rule_text": "Wait for a retest after the breakout.",
+                    "confidence_level": "review",
+                    "occurrences": [{
+                        "transcription_diagnostics": ["invalid-diagnostics"]
+                    }]
+                }
+            ]
+        )
+
+        saved_rules = lesson_database.get_trading_rules_with_evidence()
+        pending_rules = lesson_database.get_pending_rule_candidates()
+
+        saved_occurrence = saved_rules[0]["evidence"][0]["evidence"]["occurrences"][0]
+        pending_occurrence = pending_rules[0]["evidence"]["occurrences"][0]
+        self.assertEqual(saved_occurrence["transcription_diagnostics"], {})
+        self.assertEqual(pending_occurrence["transcription_diagnostics"], {})
+
+
 if __name__ == "__main__":
     unittest.main()

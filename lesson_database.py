@@ -40,6 +40,21 @@ def initialize_database():
         )
     """)
 
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS rule_candidates (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            source_lesson_id INTEGER NOT NULL,
+            rule_text TEXT NOT NULL,
+            normalized_text TEXT NOT NULL,
+            evidence_json TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK(status IN ('pending', 'approved', 'rejected', 'duplicate')),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(source_lesson_id) REFERENCES lessons(id),
+            UNIQUE(source_lesson_id, normalized_text)
+        )
+    """)
+
     connection.commit()
     connection.close()
 

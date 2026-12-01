@@ -967,8 +967,8 @@ def save_strategy_relationship(relationship):
     if not isinstance(relationship, dict):
         raise TypeError("relationship must be a dictionary")
 
-    source_id = relationship.get("source_rule_id")
-    target_id = relationship.get("target_rule_id")
+    source_id = relationship.get("source_strategy_id")
+    target_id = relationship.get("target_strategy_id")
     lesson_id = relationship.get("source_lesson_id")
     relation_type = relationship.get("relation_type")
     relationship_text = relationship.get("relationship_text")
@@ -976,8 +976,8 @@ def save_strategy_relationship(relationship):
     human_verified = relationship.get("human_verified", False)
 
     for value, field in (
-        (source_id, "source_rule_id"),
-        (target_id, "target_rule_id"),
+        (source_id, "source_strategy_id"),
+        (target_id, "target_strategy_id"),
         (lesson_id, "source_lesson_id"),
     ):
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:

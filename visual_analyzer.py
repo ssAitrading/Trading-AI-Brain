@@ -1,3 +1,4 @@
+import math
 import os
 
 import cv2
@@ -30,7 +31,7 @@ def extract_frames(
     saved_frames = []
     try:
         fps = video.get(cv2.CAP_PROP_FPS)
-        if fps <= 0:
+        if not math.isfinite(fps) or fps <= 0:
             print("Invalid video frame rate.")
             return []
 

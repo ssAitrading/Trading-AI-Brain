@@ -142,16 +142,27 @@ else:
         st.caption(status)
         st.write(rule["rule_description"])
         st.caption(
-            f"Supporting lessons: {rule['lesson_count']} · "
-            f"Evidence records: {rule['evidence_count']} · "
+            f"Source lessons: {rule['lesson_count']} · "
+            f"Detailed evidence records: {rule['evidence_count']} · "
             f"Chart frames: {rule['frame_count']}"
         )
+        if rule["legacy_source_count"]:
+            st.caption(
+                f"Older source links without detailed evidence: "
+                f"{rule['legacy_source_count']}"
+            )
 
         with st.expander("View supporting lesson evidence"):
             if not rule["evidence"]:
-                st.caption("No lesson-level evidence is available.")
+                st.caption("No lesson-level source information is available.")
             for item in rule["evidence"]:
                 st.write(f"**{item['lesson_name']}**")
+                if item["evidence"].get("legacy_source_link_only"):
+                    st.info(
+                        "This is an older source link. Detailed transcript "
+                        "and chart evidence was not captured in the earlier version."
+                    )
+                    continue
                 occurrences = item["evidence"].get("occurrences") or [item["evidence"]]
                 for occurrence_index, occurrence in enumerate(occurrences, start=1):
                     start = occurrence.get("start")

@@ -571,7 +571,7 @@ def get_trading_rules_with_evidence():
                    rules.source_lesson_id, rules.verified, rules.created_at,
                    evidence.id, evidence.source_lesson_id,
                    lessons.lesson_name, evidence.evidence_json,
-                   evidence.created_at
+                   evidence.created_at, lessons.transcript
             FROM trading_rules AS rules
             LEFT JOIN trading_rule_evidence AS evidence
                 ON evidence.trading_rule_id = rules.id
@@ -597,7 +597,53 @@ def get_trading_rules_with_evidence():
             if row[6] is None:
                 continue
 
-            evidence = json.loads(row[9])
+            try:
+                evidence = json.loads(row[9]) if row[9] else {}
+            except (TypeError, json.JSONDecodeError):
+                evidence = {}
+            if not isinstance(evidence, dict):
+                evidence = {}
+
+            try:
+                transcript = json.loads(row[11]) if row[11] else []
+            except (TypeError, json.JSONDecodeError):
+                transcript = []
+            if not isinstance(transcript, list):
+                transcript = []
+
+            occurrences = evidence.get("occurrences") or [evidence]
+            if not isinstance(occurrences, list):
+                occurrences = [evidence]
+            occurrences = [
+                occurrence for occurrence in occurrences
+                if isinstance(occurrence, dict)
+            ]
+            if "occurrences" in evidence:
+                evidence["occurrences"] = occurrences
+            for occurrence in occurrences:
+                segment_index = occurrence.get("source_segment_index")
+                if (
+                    isinstance(segment_index, int)
+                    and not isinstance(segment_index, bool)
+                    and 0 <= segment_index < len(transcript)
+                    and isinstance(transcript[segment_index], dict)
+                ):
+                    source_segment = transcript[segment_index]
+                    occurrence["transcript_context"] = source_segment.get(
+                        "text", ""
+                    )
+                    occurrence["transcription_diagnostics"] = {
+                        field: source_segment[field]
+                        for field in (
+                            "detected_language",
+                            "language_probability",
+                            "avg_logprob",
+                            "no_speech_prob",
+                            "compression_ratio"
+                        )
+                        if source_segment.get(field) is not None
+                    }
+
             evidence["evidence_type"] = (
                 "legacy_source_link"
                 if evidence.get("legacy_source_link_only")

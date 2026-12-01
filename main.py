@@ -409,12 +409,12 @@ else:
             else:
                 try:
                     relationship = build_relationship_candidate(
-                    source_strategy_id,
-                    target_strategy_id,
-                    relation_type,
-                    relationship_text,
-                    source_strategy.get("source_lesson_id"),
-                        evidence
+                        source_strategy_id,
+                        target_strategy_id,
+                        relation_type,
+                        relationship_text,
+                        source_strategy.get("source_lesson_id"),
+                        evidence,
                     )
                     relationship_id = save_strategy_relationship(relationship)
                     st.success(f"Relationship #{relationship_id} saved for review.")

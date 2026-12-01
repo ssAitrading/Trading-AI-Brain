@@ -81,13 +81,15 @@ class VisualAnalyzerTests(unittest.TestCase):
                 capture.assert_not_called()
 
     def test_invalid_fps_returns_empty_and_releases_capture(self):
-        capture = FakeCapture(fps=0, frames=["f0"])
-        with tempfile.TemporaryDirectory() as folder:
-            with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture):
-                result = visual_analyzer.extract_frames("lesson.mp4", folder)
+        for fps in (0, float("nan"), float("inf"), None, "invalid"):
+            with self.subTest(fps=fps):
+                capture = FakeCapture(fps=fps, frames=["f0"])
+                with tempfile.TemporaryDirectory() as folder:
+                    with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture):
+                        result = visual_analyzer.extract_frames("lesson.mp4", folder)
 
-        self.assertEqual(result, [])
-        self.assertTrue(capture.released)
+                self.assertEqual(result, [])
+                self.assertTrue(capture.released)
 
     def test_failed_frame_write_raises_and_releases_capture(self):
         capture = FakeCapture(fps=1, frames=["f0"])

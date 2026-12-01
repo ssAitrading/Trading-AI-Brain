@@ -148,7 +148,7 @@ class RuleExtractorTests(unittest.TestCase):
         transcript = [{
             "start": 5.0,
             "end": 12.0,
-            "text": "If price reaches support, wait for confirmation.\\n"
+            "text": "If price reaches support, wait for confirmation.\n"
                     "Buy the breakout candle now."
         }]
 

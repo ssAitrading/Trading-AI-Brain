@@ -7,6 +7,7 @@ from lesson_processor import process_lesson
 from lesson_database import (
     approve_review_candidate,
     get_pending_rule_candidates,
+    get_trading_rules_with_evidence,
     initialize_database,
     reject_review_candidate,
 )
@@ -119,3 +120,52 @@ else:
                     st.info("Candidate rejected; it was not added to trading rules.")
                 st.rerun()
         st.divider()
+
+st.divider()
+st.header("📚 Saved Trading Rule Library")
+st.caption(
+    "Evidence counts show where a rule appeared; they do not prove that the rule is profitable."
+)
+
+saved_rules = get_trading_rules_with_evidence()
+
+if not saved_rules:
+    st.info("No trading rules have been saved yet.")
+else:
+    for rule in saved_rules:
+        status = (
+            "Manually approved"
+            if rule["verified"]
+            else "Unverified — requires validation"
+        )
+        st.subheader(f"Rule #{rule['id']}: {rule['rule_name']}")
+        st.caption(status)
+        st.write(rule["rule_description"])
+        st.caption(
+            f"Supporting lessons: {rule['lesson_count']} · "
+            f"Evidence records: {rule['evidence_count']} · "
+            f"Chart frames: {rule['frame_count']}"
+        )
+
+        with st.expander("View supporting lesson evidence"):
+            if not rule["evidence"]:
+                st.caption("No lesson-level evidence is available.")
+            for item in rule["evidence"]:
+                st.write(f"**{item['lesson_name']}**")
+                occurrences = item["evidence"].get("occurrences") or [item["evidence"]]
+                for occurrence_index, occurrence in enumerate(occurrences, start=1):
+                    start = occurrence.get("start")
+                    end = occurrence.get("end")
+                    st.caption(
+                        f"Occurrence {occurrence_index}: "
+                        f"{start if start is not None else '?'}s – "
+                        f"{end if end is not None else '?'}s"
+                    )
+                    for frame in occurrence.get("related_frames", []):
+                        frame_path = frame.get("path")
+                        if frame_path and os.path.isfile(frame_path):
+                            st.image(
+                                frame_path,
+                                caption=f"Chart frame at {frame.get('timestamp', '?')}s"
+                            )
+

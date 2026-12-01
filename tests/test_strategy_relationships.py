@@ -70,6 +70,7 @@ class StrategyRelationshipTests(unittest.TestCase):
             {"end": float("inf")},
             {"start": "bad"},
             {"start": 5.0, "end": 4.0},
+            {"start": 5.0, "end": 5.0},
             {"start": True},
         ):
             with self.subTest(evidence=evidence):

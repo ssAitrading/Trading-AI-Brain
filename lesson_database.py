@@ -147,7 +147,15 @@ if __name__ == "__main__":
 
 
 def _save_rule_evidence(cursor, rule_id, lesson_id, rule):
-    """Keep every lesson's supporting evidence, even when its rule already exists."""
+    """Save at most one evidence record per rule and source lesson."""
+    cursor.execute("""
+        SELECT 1 FROM trading_rule_evidence
+        WHERE trading_rule_id = ? AND source_lesson_id = ?
+        LIMIT 1
+    """, (rule_id, lesson_id))
+    if cursor.fetchone():
+        return False
+
     evidence = {
         "start": rule.get("start"),
         "end": rule.get("end"),
@@ -161,6 +169,7 @@ def _save_rule_evidence(cursor, rule_id, lesson_id, rule):
         (trading_rule_id, source_lesson_id, evidence_json)
         VALUES (?, ?, ?)
     """, (rule_id, lesson_id, json.dumps(evidence, ensure_ascii=False)))
+    return True
 
 
 def save_trading_rules(rules, lesson_id):
@@ -361,11 +370,9 @@ def approve_review_candidate(candidate_id):
                 rule_id = cursor.lastrowid
                 status = 'approved'
 
-            cursor.execute("""
-                INSERT INTO trading_rule_evidence
-                (trading_rule_id, source_lesson_id, evidence_json)
-                VALUES (?, ?, ?)
-            """, (rule_id, lesson_id, evidence_json))
+            _save_rule_evidence(
+                cursor, rule_id, lesson_id, json.loads(evidence_json)
+            )
             cursor.execute("""
                 UPDATE rule_candidates SET status = ?
                 WHERE id = ? AND status = 'pending'
@@ -420,8 +427,14 @@ def approve_review_rule(rule, lesson_id):
                     "UPDATE trading_rules SET verified = 1 WHERE id = ?",
                     (rule_id,)
                 )
-                _save_rule_evidence(cursor, rule_id, lesson_id, rule)
-                message = "Duplicate Review Rule Linked and Verified!"
+                evidence_added = _save_rule_evidence(
+                    cursor, rule_id, lesson_id, rule
+                )
+                message = (
+                    "Duplicate Review Rule Linked and Verified!"
+                    if evidence_added
+                    else "Review Rule Evidence Already Linked."
+                )
             else:
                 cursor.execute("""
                     INSERT INTO trading_rules
@@ -429,11 +442,13 @@ def approve_review_rule(rule, lesson_id):
                     VALUES (?, ?, ?, ?)
                 """, (rule_text[:100], rule_text, lesson_id, 1))
                 rule_id = cursor.lastrowid
-                _save_rule_evidence(cursor, rule_id, lesson_id, rule)
+                evidence_added = _save_rule_evidence(
+                    cursor, rule_id, lesson_id, rule
+                )
                 message = "Review Rule Approved and Saved!"
 
         print(message)
-        return True
+        return evidence_added
     finally:
         connection.close()
 

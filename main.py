@@ -422,25 +422,25 @@ else:
             target_strategy = strategy_by_id[target_strategy_id]["strategy"]
             source_evidence = source_strategy.get("source_evidence", {})
             target_evidence = target_strategy.get("source_evidence", {})
-            evidence = {
-                "source_strategy_evidence": source_evidence,
-                "target_strategy_evidence": target_evidence
-            }
             if not source_evidence or not target_evidence:
                 st.error("Both strategy records must have saved source evidence before linking.")
             else:
+                evidence = {
+                    "start": relationship_start,
+                    "end": relationship_end,
+                    "transcript_excerpt": relationship_text,
+                    "source_strategy_evidence": source_evidence,
+                    "target_strategy_evidence": target_evidence,
+                }
                 try:
-                    evidence["start"] = relationship_start
-                evidence["end"] = relationship_end
-                evidence["transcript_excerpt"] = relationship_text
-                relationship = build_relationship_candidate(
-                    source_strategy_id,
-                    target_strategy_id,
-                    relation_type,
-                    relationship_text,
-                    relationship_source_lesson_id,
-                    evidence,
-                )
+                    relationship = build_relationship_candidate(
+                        source_strategy_id,
+                        target_strategy_id,
+                        relation_type,
+                        relationship_text,
+                        relationship_source_lesson_id,
+                        evidence,
+                    )
                     relationship_id = save_strategy_relationship(relationship)
                     st.success(f"Relationship #{relationship_id} saved for review.")
                     st.rerun()

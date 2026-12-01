@@ -271,6 +271,53 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertFalse(second_result)
         self.assertEqual(saved, 1)
 
+    def test_duplicate_strong_rule_keeps_evidence_from_each_lesson(self):
+        rule_text = "Wait for confirmation after a breakout."
+        first_lesson = lesson_database.save_lesson_with_rules(
+            "First evidence lesson", [], {}, [],
+            [{
+                "rule_text": rule_text,
+                "confidence_level": "strong",
+                "start": 10.0,
+                "end": 13.0,
+                "related_frames": [{"path": "frames/first.jpg", "timestamp": 11.0}]
+            }]
+        )
+        second_lesson = lesson_database.save_lesson_with_rules(
+            "Second evidence lesson", [], {}, [],
+            [{
+                "rule_text": "  WAIT   FOR CONFIRMATION after a breakout. ",
+                "confidence_level": "strong",
+                "start": 25.0,
+                "end": 28.0,
+                "related_frames": [{"path": "frames/second.jpg", "timestamp": 26.0}]
+            }]
+        )
+
+        with sqlite3.connect(self.database_path) as connection:
+            rule_count = connection.execute(
+                "SELECT COUNT(*) FROM trading_rules"
+            ).fetchone()[0]
+            evidence = connection.execute(
+                "SELECT source_lesson_id, evidence_json "
+                "FROM trading_rule_evidence ORDER BY id"
+            ).fetchall()
+
+        import json
+        self.assertEqual(rule_count, 1)
+        self.assertEqual(
+            [row[0] for row in evidence],
+            [first_lesson, second_lesson]
+        )
+        self.assertEqual(
+            json.loads(evidence[0][1])["related_frames"][0]["path"],
+            "frames/first.jpg"
+        )
+        self.assertEqual(
+            json.loads(evidence[1][1])["related_frames"][0]["path"],
+            "frames/second.jpg"
+        )
+
     def test_review_candidates_are_persisted_with_chart_evidence(self):
         lesson_id = lesson_database.save_lesson_with_rules(
             "Review queue lesson",

@@ -11,6 +11,7 @@ from lesson_database import (
     approve_strategy_relationship,
     get_pending_rule_candidates,
     get_pending_strategy_relationships,
+    get_all_lessons,
     get_strategy_records,
     get_trading_rules_with_evidence,
     initialize_database,
@@ -369,6 +370,11 @@ else:
         for item_id in strategy_ids
     }
 
+    relationship_lessons = get_all_lessons()
+    lesson_labels = {
+        lesson[0]: f"Lesson #{lesson[0]} — {lesson[1]}"
+        for lesson in relationship_lessons
+    }
     with st.form("strategy_relationship_form"):
         source_strategy_id = st.selectbox(
             "First strategy",
@@ -392,8 +398,19 @@ else:
                 "contradicts"
             ]
         )
+        relationship_source_lesson_id = st.selectbox(
+            "Lesson containing the teacher's relationship explanation",
+            list(lesson_labels),
+            format_func=lambda lesson_id: lesson_labels[lesson_id]
+        )
+        relationship_start = st.number_input(
+            "Explanation start time (seconds)", min_value=0.0, value=0.0, step=1.0
+        )
+        relationship_end = st.number_input(
+            "Explanation end time (seconds)", min_value=0.0, value=1.0, step=1.0
+        )
         relationship_text = st.text_area(
-            "Teacher's explicit explanation linking these strategies"
+            "Teacher's explicit explanation (transcript excerpt)"
         )
         submit_relationship = st.form_submit_button("Save relationship for review")
 
@@ -413,14 +430,17 @@ else:
                 st.error("Both strategy records must have saved source evidence before linking.")
             else:
                 try:
-                    relationship = build_relationship_candidate(
-                        source_strategy_id,
-                        target_strategy_id,
-                        relation_type,
-                        relationship_text,
-                        source_strategy.get("source_lesson_id"),
-                        evidence,
-                    )
+                    evidence["start"] = relationship_start
+                evidence["end"] = relationship_end
+                evidence["transcript_excerpt"] = relationship_text
+                relationship = build_relationship_candidate(
+                    source_strategy_id,
+                    target_strategy_id,
+                    relation_type,
+                    relationship_text,
+                    relationship_source_lesson_id,
+                    evidence,
+                )
                     relationship_id = save_strategy_relationship(relationship)
                     st.success(f"Relationship #{relationship_id} saved for review.")
                     st.rerun()

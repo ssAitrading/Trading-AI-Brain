@@ -215,11 +215,16 @@ def extract_explicit_rule_structure(rule_text):
         if _matches_any(action.casefold(), CONFIRMATION_PATTERNS)
         else None
     )
+    invalidation = (
+        condition
+        if re.match(r"^\\s*unless\\b", text, re.IGNORECASE)
+        else None
+    )
     return {
         "condition": condition,
         "action": action,
         "confirmation": confirmation,
-        "invalidation": None,
+        "invalidation": invalidation,
         "parse_status": "explicit_conditional",
     }
 

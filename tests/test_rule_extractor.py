@@ -12,6 +12,23 @@ class RuleExtractorTests(unittest.TestCase):
         sentence = "Buy the breakout candle now."
         self.assertEqual(classify_rule_candidate(sentence), "review")
 
+    def test_conditional_price_action_observation_without_entry_action_goes_to_review(self):
+        examples = [
+            "If the next candle closes inside the previous wick, watch for rejection.",
+            "جب سرخ کینڈل پچھلی ہائی نہ بنائے تو سیلر مضبوط ہو سکتے ہیں۔"
+        ]
+
+        for sentence in examples:
+            with self.subTest(sentence=sentence):
+                self.assertEqual(classify_rule_candidate(sentence), "review")
+
+    def test_conditional_observation_is_not_auto_classified_as_strong(self):
+        sentence = (
+            "If the next candle closes inside the previous wick, "
+            "watch for rejection."
+        )
+        self.assertNotEqual(classify_rule_candidate(sentence), "strong")
+
     def test_general_lesson_conversation_is_rejected(self):
         sentence = "اب میں آپ کو ایک نئی بات سمجھاتا ہوں۔"
         self.assertEqual(classify_rule_candidate(sentence), "reject")

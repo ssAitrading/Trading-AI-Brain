@@ -4,6 +4,11 @@ import uuid
 import streamlit as st
 
 from lesson_processor import process_lesson
+from lesson_database import (
+    approve_review_candidate,
+    get_pending_rule_candidates,
+    reject_review_candidate,
+)
 
 
 st.set_page_config(
@@ -59,3 +64,55 @@ if uploaded_file is not None:
                     st.error(message)
             except Exception as error:
                 st.error(f"Could not process uploaded lesson: {error}")
+
+st.divider()
+st.header("🧾 Rule Review Queue")
+st.caption(
+    "Review candidates are not learned as verified rules until you approve them."
+)
+
+pending_candidates = get_pending_rule_candidates()
+
+if not pending_candidates:
+    st.info("No rule candidates are waiting for review.")
+else:
+    for candidate in pending_candidates:
+        st.subheader(f"Candidate #{candidate['id']}")
+        st.write(f"**Source lesson:** {candidate['lesson_name']}")
+        st.write(candidate["rule_text"])
+
+        evidence = candidate.get("evidence", {})
+        occurrences = evidence.get("occurrences") or [evidence]
+
+        for occurrence_index, occurrence in enumerate(occurrences, start=1):
+            start = occurrence.get("start")
+            end = occurrence.get("end")
+            st.caption(
+                f"Occurrence {occurrence_index}: "
+                f"{start if start is not None else '?'}s – "
+                f"{end if end is not None else '?'}s"
+            )
+            for frame in occurrence.get("related_frames", []):
+                frame_path = frame.get("path")
+                if frame_path and os.path.isfile(frame_path):
+                    st.image(
+                        frame_path,
+                        caption=f"Chart frame at {frame.get('timestamp', '?')}s"
+                    )
+                elif frame_path:
+                    st.caption(f"Chart frame file unavailable: {frame_path}")
+
+        approve_col, reject_col = st.columns(2)
+        with approve_col:
+            if st.button("Approve rule", key=f"approve_rule_{candidate['id']}"):
+                if approve_review_candidate(candidate["id"]):
+                    st.success("Rule approved and saved.")
+                else:
+                    st.warning("Rule was not approved; it may already exist.")
+                st.rerun()
+        with reject_col:
+            if st.button("Reject rule", key=f"reject_rule_{candidate['id']}"):
+                if reject_review_candidate(candidate["id"]):
+                    st.info("Candidate rejected; it was not added to trading rules.")
+                st.rerun()
+        st.divider()

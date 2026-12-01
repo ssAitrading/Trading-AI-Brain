@@ -118,7 +118,7 @@ def extract_rule_candidates(transcript):
 
     for segment_index, segment in enumerate(transcript):
         text = segment.get("text", "").strip()
-        sentences = re.split(r'(?<=[.!?۔])\s+', text)
+        sentences = re.split(r'(?<=[.!?۔؟])\s+|\n+', text)
 
         for sentence_index, sentence in enumerate(sentences):
             sentence = sentence.strip()

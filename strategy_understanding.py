@@ -143,6 +143,23 @@ def detect_strategy_concepts(rule_text):
     return concepts
 
 
+def _timeframe_role(text, start, end):
+    role_patterns = {
+        "analysis": r"(?<!\\w)(?:analysis|analyze|analysing|analyzing)(?!\\w)|تجزیہ",
+        "entry": r"(?<!\\w)(?:entry|enter)(?!\\w)|انٹری",
+        "confirmation": r"(?<!\\w)(?:confirmation|confirm)(?!\\w)|تصدیق",
+    }
+    candidates = []
+    for role, pattern in role_patterns.items():
+        for match in re.finditer(pattern, text, re.IGNORECASE):
+            distance = max(0, match.start() - end, start - match.end())
+            if distance <= 32:
+                candidates.append((distance, role))
+    if not candidates:
+        return "unspecified"
+    return min(candidates, key=lambda item: item[0])[1]
+
+
 def detect_explicit_timeframes(rule_text):
     """Extract only explicitly stated minute timeframes; do not infer defaults."""
     text = _text(rule_text)
@@ -157,17 +174,7 @@ def detect_explicit_timeframes(rule_text):
             if value <= 0 or value in seen:
                 continue
             seen.add(value)
-            context = text[
-                max(0, match.start() - 24):
-                min(len(text), match.end() + 28)
-            ].casefold()
-            role = "unspecified"
-            if any(term in context for term in ("analysis", "analyz", "تجزیہ")):
-                role = "analysis"
-            elif any(term in context for term in ("entry", "enter", "انٹری")):
-                role = "entry"
-            elif any(term in context for term in ("confirmation", "confirm", "تصدیق")):
-                role = "confirmation"
+            role = _timeframe_role(text, match.start(), match.end())
             found.append({
                 "value": value,
                 "unit": "minute",

@@ -115,9 +115,12 @@ def main():
             linked_frames = [
                 frame
                 for segment in transcript if isinstance(segment, dict)
-                for frame in segment.get("related_frames", [])
-                if isinstance(segment.get("related_frames"), list)
-                and isinstance(frame, dict)
+                for frame in (
+                    segment.get("related_frames")
+                    if isinstance(segment.get("related_frames"), list)
+                    else []
+                )
+                if isinstance(frame, dict)
             ]
             valid_transcript = all(
                 isinstance(segment, dict)

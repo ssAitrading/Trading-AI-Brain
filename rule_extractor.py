@@ -93,11 +93,17 @@ def classify_rule_candidate(sentence):
     has_action = contains_keyword(sentence, ACTION_KEYWORDS)
     has_condition = contains_keyword(sentence, CONDITION_KEYWORDS)
 
-    if not has_action:
-        return "reject"
+    if has_condition and has_action:
+        return "strong"
 
     if has_condition:
-        return "strong"
+        # Conditional chart observations may be useful rules even when the
+        # teacher describes market behavior rather than giving an entry action.
+        # Keep these in manual Review; do not auto-save them as Strong.
+        return "review"
+
+    if not has_action:
+        return "reject"
 
     return "review"
 

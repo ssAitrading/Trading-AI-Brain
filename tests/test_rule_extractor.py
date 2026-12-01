@@ -41,6 +41,11 @@ class RuleExtractorTests(unittest.TestCase):
             with self.subTest(sentence=sentence):
                 self.assertEqual(classify_rule_candidate(sentence), "review")
 
+
+    def test_generic_take_a_look_is_not_a_strong_trading_instruction(self):
+        sentence = "If price reaches support, take a look at the chart."
+        self.assertEqual(classify_rule_candidate(sentence), "review")
+
     def test_general_lesson_conversation_is_rejected(self):
         sentence = "اب میں آپ کو ایک نئی بات سمجھاتا ہوں۔"
         self.assertEqual(classify_rule_candidate(sentence), "reject")

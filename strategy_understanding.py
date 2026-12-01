@@ -223,7 +223,7 @@ CONFIRMATION_PATTERNS = (
 
 
 def _clean_rule_fragment(value):
-    return value.strip().strip(" ,،;:۔!?؟")
+    return value.strip().strip(" .,،;:۔!?؟")
 
 
 def extract_explicit_rule_structure(rule_text):

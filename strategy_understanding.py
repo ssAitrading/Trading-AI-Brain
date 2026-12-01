@@ -133,6 +133,97 @@ def detect_explicit_timeframes(rule_text):
     return sorted(found, key=lambda item: text.casefold().find(item["source_text"].casefold()))
 
 
+
+
+ENGLISH_CONDITIONAL_PATTERNS = (
+    re.compile(
+        r"^\\s*(?:if|when|whenever|once|as soon as)\\s+"
+        r"(?P<condition>.+?)\\s*(?:,|;|\\bthen\\b)\\s*"
+        r"(?P<action>.+?)\\s*$",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"^\\s*(?:after|before|until|unless)\\s+"
+        r"(?P<condition>.+?)\\s*(?:,|;|\\bthen\\b)\\s*"
+        r"(?P<action>.+?)\\s*$",
+        re.IGNORECASE,
+    ),
+)
+URDU_CONDITIONAL_PATTERN = re.compile(
+    r"^\\s*(?:اگر|جب|جب بھی|جیسے ہی|جب تک)\\s+"
+    r"(?P<condition>.+?)\\s*(?:،|,)?\\s*تو\\s*"
+    r"(?P<action>.+?)\\s*$"
+)
+CONFIRMATION_PATTERNS = (
+    r"(?<!\\w)confirmation(?!\\w)",
+    r"(?<!\\w)confirm(?!\\w)",
+    r"(?<!\\w)retest(?!\\w)",
+    r"(?<!\\w)candle\\s+close(?!\\w)",
+    r"تصدیق",
+    r"کنفرم",
+    r"ری\\s*ٹیسٹ",
+    r"کینڈل\\s*کلوز",
+)
+
+
+def _clean_rule_fragment(value):
+    return value.strip().strip(" ,،;:۔!?؟")
+
+
+def extract_explicit_rule_structure(rule_text):
+    """Split only clearly marked English/Urdu condition-action sentences."""
+    text = _text(rule_text)
+    if not text.strip():
+        return {
+            "condition": None,
+            "action": None,
+            "confirmation": None,
+            "invalidation": None,
+            "parse_status": "unparsed",
+        }
+
+    match = None
+    for pattern in ENGLISH_CONDITIONAL_PATTERNS:
+        match = pattern.match(text)
+        if match:
+            break
+    if match is None:
+        match = URDU_CONDITIONAL_PATTERN.match(text)
+
+    if match is None:
+        return {
+            "condition": None,
+            "action": None,
+            "confirmation": None,
+            "invalidation": None,
+            "parse_status": "unparsed",
+        }
+
+    condition = _clean_rule_fragment(match.group("condition"))
+    action = _clean_rule_fragment(match.group("action"))
+    if not condition or not action:
+        return {
+            "condition": None,
+            "action": None,
+            "confirmation": None,
+            "invalidation": None,
+            "parse_status": "unparsed",
+        }
+
+    confirmation = (
+        action
+        if _matches_any(action.casefold(), CONFIRMATION_PATTERNS)
+        else None
+    )
+    return {
+        "condition": condition,
+        "action": action,
+        "confirmation": confirmation,
+        "invalidation": None,
+        "parse_status": "explicit_conditional",
+    }
+
+
 def build_strategy_record(candidate, market_type=None, human_verified=False):
     """Build a conservative structured record while retaining source evidence.
 
@@ -171,6 +262,8 @@ def build_strategy_record(candidate, market_type=None, human_verified=False):
         if key in candidate
     }
 
+    rule_structure = extract_explicit_rule_structure(rule_text)
+
     return {
         "schema_version": 1,
         "source_rule_text": rule_text.strip(),
@@ -184,10 +277,11 @@ def build_strategy_record(candidate, market_type=None, human_verified=False):
             else True if normalized_market == "forex"
             else None
         ),
-        "condition": None,
-        "action": None,
-        "confirmation": None,
-        "invalidation": None,
+        "condition": rule_structure["condition"],
+        "action": rule_structure["action"],
+        "confirmation": rule_structure["confirmation"],
+        "invalidation": rule_structure["invalidation"],
+        "parse_status": rule_structure["parse_status"],
         "relationships": [],
         "source_evidence": evidence,
         "human_verified": human_verified,

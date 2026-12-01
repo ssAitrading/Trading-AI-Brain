@@ -1000,7 +1000,7 @@ def approve_strategy_record(record_id):
         with connection:
             cursor = connection.cursor()
             cursor.execute("""
-                SELECT structured_json
+                SELECT source_rule_id, structured_json
                 FROM strategy_records
                 WHERE id = ? AND status = 'pending'
             """, (record_id,))
@@ -1009,7 +1009,7 @@ def approve_strategy_record(record_id):
                 return False
 
             try:
-                structured = json.loads(row[0])
+                structured = json.loads(row[1])
             except (TypeError, json.JSONDecodeError):
                 return False
             if not isinstance(structured, dict):
@@ -1027,7 +1027,15 @@ def approve_strategy_record(record_id):
                 json.dumps(structured, ensure_ascii=False, allow_nan=False),
                 record_id,
             ))
-            return cursor.rowcount == 1
+            if cursor.rowcount != 1:
+                return False
+            source_rule_id = row[0]
+            if source_rule_id is not None:
+                cursor.execute(
+                    "UPDATE trading_rules SET verified = 1 WHERE id = ?",
+                    (source_rule_id,)
+                )
+            return True
     finally:
         connection.close()
 

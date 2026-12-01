@@ -412,11 +412,18 @@ else:
         relationship_text = st.text_area(
             "Teacher's explicit explanation (transcript excerpt)"
         )
+        relationship_evidence_confirmed = st.checkbox(
+            "I verified this excerpt and its timestamps against the source video."
+        )
         submit_relationship = st.form_submit_button("Save relationship for review")
 
     if submit_relationship:
         if source_strategy_id == target_strategy_id:
             st.error("Choose two different strategy records.")
+        elif not relationship_evidence_confirmed:
+            st.error("Confirm that the relationship excerpt and timestamps were checked.")
+        elif relationship_end <= relationship_start:
+            st.error("The explanation end time must be after its start time.")
         else:
             source_strategy = strategy_by_id[source_strategy_id]["strategy"]
             target_strategy = strategy_by_id[target_strategy_id]["strategy"]

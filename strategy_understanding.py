@@ -150,7 +150,9 @@ def build_strategy_record(candidate, market_type=None, human_verified=False):
     if not isinstance(human_verified, bool):
         raise TypeError("human_verified must be a boolean")
 
-    normalized_market = market_type.casefold().strip() if isinstance(market_type, str) else None
+    if market_type is not None and not isinstance(market_type, str):
+        raise TypeError("market_type must be a string or None")
+    normalized_market = market_type.casefold().strip() if market_type is not None else None
     if normalized_market not in (None, "forex", "otc"):
         raise ValueError("market_type must be 'forex', 'otc', or None")
 

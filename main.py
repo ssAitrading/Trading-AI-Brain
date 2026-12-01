@@ -404,20 +404,23 @@ else:
                 "source_strategy_evidence": source_evidence,
                 "target_strategy_evidence": target_evidence
             }
-            try:
-                relationship = build_relationship_candidate(
+            if not source_evidence or not target_evidence:
+                st.error("Both strategy records must have saved source evidence before linking.")
+            else:
+                try:
+                    relationship = build_relationship_candidate(
                     source_strategy_id,
                     target_strategy_id,
                     relation_type,
                     relationship_text,
                     source_strategy.get("source_lesson_id"),
-                    evidence
-                )
-                relationship_id = save_strategy_relationship(relationship)
-                st.success(f"Relationship #{relationship_id} saved for review.")
-                st.rerun()
-            except (TypeError, ValueError) as error:
-                st.error(f"Relationship was not saved: {error}")
+                        evidence
+                    )
+                    relationship_id = save_strategy_relationship(relationship)
+                    st.success(f"Relationship #{relationship_id} saved for review.")
+                    st.rerun()
+                except (TypeError, ValueError) as error:
+                    st.error(f"Relationship was not saved: {error}")
 
 pending_relationships = get_pending_strategy_relationships()
 st.subheader("Pending Relationship Review")

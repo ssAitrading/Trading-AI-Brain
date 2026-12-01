@@ -62,8 +62,10 @@ def transcribe_audio(
         except (TypeError, ValueError):
             raise ValueError("TRADING_AI_WHISPER_BEAM_SIZE must be an integer")
 
+    if isinstance(beam_size, bool) or not isinstance(beam_size, int):
+        raise ValueError("beam_size must be a positive integer")
     if beam_size < 1:
-        raise ValueError("beam_size must be at least 1")
+        raise ValueError("beam_size must be a positive integer")
 
     if not model_size:
         raise ValueError("model_size must not be empty")

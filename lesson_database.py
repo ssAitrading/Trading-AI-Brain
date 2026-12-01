@@ -345,13 +345,6 @@ def get_pending_rule_candidates():
             if "occurrences" in evidence:
                 evidence["occurrences"] = occurrences
             for occurrence in occurrences:
-                occurrence_frames = occurrence.get("related_frames")
-                if not isinstance(occurrence_frames, list):
-                    occurrence_frames = []
-                occurrence["related_frames"] = [
-                    frame for frame in occurrence_frames
-                    if isinstance(frame, dict)
-                ]
                 segment_index = occurrence.get("source_segment_index")
                 if (
                     isinstance(segment_index, int)
@@ -636,6 +629,13 @@ def get_trading_rules_with_evidence():
             if "occurrences" in evidence:
                 evidence["occurrences"] = occurrences
             for occurrence in occurrences:
+                occurrence_frames = occurrence.get("related_frames")
+                if not isinstance(occurrence_frames, list):
+                    occurrence_frames = []
+                occurrence["related_frames"] = [
+                    frame for frame in occurrence_frames
+                    if isinstance(frame, dict)
+                ]
                 segment_index = occurrence.get("source_segment_index")
                 if (
                     isinstance(segment_index, int)

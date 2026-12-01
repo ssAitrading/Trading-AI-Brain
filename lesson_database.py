@@ -1075,10 +1075,8 @@ def save_strategy_relationship(relationship):
             parent_rows = cursor.fetchall()
             if len(parent_rows) != 2:
                 raise ValueError("both related strategy records must exist")
-            if any(row[1] in ("rejected", "excluded") for row in parent_rows):
-                raise ValueError("rejected or excluded strategy records cannot be linked")
-            if human_verified and any(row[1] != "approved" for row in parent_rows):
-                raise ValueError("both strategy records must be approved first")
+            if any(row[1] != "approved" for row in parent_rows):
+                raise ValueError("both strategy records must be approved before linking")
 
             cursor.execute("""
                 INSERT OR IGNORE INTO strategy_relationships

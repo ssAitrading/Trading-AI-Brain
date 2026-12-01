@@ -322,6 +322,11 @@ def approve_review_candidate(candidate_id):
             if normalized in existing:
                 rule_id = existing[normalized]
                 status = 'duplicate'
+                # Explicit teacher-rule approval also verifies the canonical duplicate.
+                cursor.execute(
+                    "UPDATE trading_rules SET verified = 1 WHERE id = ?",
+                    (rule_id,)
+                )
             else:
                 cursor.execute("""
                     INSERT INTO trading_rules

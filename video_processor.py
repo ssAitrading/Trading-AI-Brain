@@ -1,3 +1,5 @@
+import math
+
 import cv2
 from moviepy import VideoFileClip
 
@@ -32,13 +34,23 @@ def get_video_info(video_path):
         return None
 
     try:
-        info = {
-            "fps": video.get(cv2.CAP_PROP_FPS),
-            "frames": video.get(cv2.CAP_PROP_FRAME_COUNT),
+        fps = video.get(cv2.CAP_PROP_FPS)
+        frame_count = video.get(cv2.CAP_PROP_FRAME_COUNT)
+        if (
+            not math.isfinite(fps)
+            or fps <= 0
+            or not math.isfinite(frame_count)
+            or frame_count <= 0
+        ):
+            print("Video has invalid frame rate or frame count.")
+            return None
+
+        return {
+            "fps": fps,
+            "frames": frame_count,
             "width": video.get(cv2.CAP_PROP_FRAME_WIDTH),
             "height": video.get(cv2.CAP_PROP_FRAME_HEIGHT),
         }
-        return info
     finally:
         video.release()
 

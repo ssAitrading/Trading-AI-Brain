@@ -63,7 +63,7 @@ CONDITION_KEYWORDS = [
 # Negated instructions must never be auto-saved as Strong rules.
 NEGATION_KEYWORDS = [
     "not", "don't", "dont", "do not", "never", "no longer",
-    "نہیں", "نہ", "مت", "ہرگز نہیں",
+    "نہیں", "مت", "ہرگز نہیں",
     "नहीं", "मत", "कभी नहीं"
 ]
 

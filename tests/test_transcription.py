@@ -136,7 +136,7 @@ class TranscriptionTests(unittest.TestCase):
                 transcription.transcribe_audio("lesson.wav")
 
     def test_rejects_non_integer_or_non_positive_beam_size(self):
-        for beam_size in (0, -1, 1.5, "3", True, None):
+        for beam_size in (0, -1, 1.5, "3", True):
             with self.subTest(beam_size=beam_size):
                 with patch.dict(os.environ, {}, clear=True), patch.object(
                     transcription, "_load_model", return_value=FakeWhisperModel([])

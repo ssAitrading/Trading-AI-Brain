@@ -72,6 +72,14 @@ class VisualAnalyzerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             visual_analyzer.extract_frames("lesson.mp4", interval=0)
 
+    def test_non_finite_and_malformed_intervals_are_rejected_before_opening_video(self):
+        for interval in (float("nan"), float("inf"), float("-inf"), "invalid", None, True):
+            with self.subTest(interval=interval):
+                with patch.object(visual_analyzer.cv2, "VideoCapture") as capture:
+                    with self.assertRaises(ValueError):
+                        visual_analyzer.extract_frames("lesson.mp4", interval=interval)
+                capture.assert_not_called()
+
     def test_invalid_fps_returns_empty_and_releases_capture(self):
         capture = FakeCapture(fps=0, frames=["f0"])
         with tempfile.TemporaryDirectory() as folder:

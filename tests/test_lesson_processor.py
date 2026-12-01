@@ -88,6 +88,27 @@ class LessonProcessorTests(unittest.TestCase):
         self.assertEqual(len(lesson_files), 2)
         self.assertNotEqual(os.path.dirname(lesson_files[0]), os.path.dirname(lesson_files[1]))
 
+    def test_rule_candidates_receive_linked_chart_frame_evidence(self):
+        patches = self._patch_pipeline()
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6]:
+            success, message = lesson_processor.process_lesson(
+                self.video_path, "Frame Evidence Lesson"
+            )
+
+        self.assertTrue(success, message)
+        candidate_input = patches[4].call_args.args[0]
+        self.assertEqual(len(candidate_input), 2)
+        self.assertEqual(
+            candidate_input[0]["related_frames"][0]["timestamp"], 0.0
+        )
+        self.assertEqual(
+            candidate_input[1]["related_frames"][0]["timestamp"], 10.0
+        )
+        self.assertEqual(
+            candidate_input[1]["related_frames"][0]["match_type"],
+            "within_segment"
+        )
+
     def test_transcript_segments_are_linked_to_video_frames(self):
         linked = lesson_processor._link_transcript_to_frames(
             [{"start": 1.0, "end": 2.0, "text": "A rule"}],

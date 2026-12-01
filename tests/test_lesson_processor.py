@@ -107,6 +107,14 @@ class LessonProcessorTests(unittest.TestCase):
             }]
         )
 
+    def test_distant_frame_is_not_attached_as_evidence(self):
+        linked = lesson_processor._link_transcript_to_frames(
+            [{"start": 1.0, "end": 2.0, "text": "A rule"}],
+            [{"path": "distant_frame.jpg", "timestamp": 30.0}]
+        )
+
+        self.assertEqual(linked[0]["related_frames"], [])
+
     def test_transcript_diagnostics_survive_frame_linking(self):
         transcript = [{
             "start": 1.0,

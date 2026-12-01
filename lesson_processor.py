@@ -136,8 +136,15 @@ def process_lesson(video_path, lesson_name="Trading Lesson"):
             }
         }
 
-        with open(output_path, "w", encoding="utf-8") as file:
-            json.dump(result, file, ensure_ascii=False, indent=4)
+        try:
+            with open(output_path, "w", encoding="utf-8") as file:
+                json.dump(result, file, ensure_ascii=False, indent=4)
+        except OSError as error:
+            message = (
+                f"Lesson saved to database (ID: {lesson_id}), but JSON export failed: {error}"
+            )
+            print(message)
+            return True, message
 
         print("Lesson processed and saved to database!")
         print("Lesson ID:", lesson_id)

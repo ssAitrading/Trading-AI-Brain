@@ -34,12 +34,14 @@ def _run_comparison(audio_path):
         "TRADING_AI_WHISPER_LANGUAGE",
         "TRADING_AI_WHISPER_MODEL",
         "TRADING_AI_WHISPER_BEAM_SIZE",
+        "TRADING_AI_WHISPER_USE_PROMPT",
     )
     previous = {key: os.environ.get(key) for key in keys}
     try:
         os.environ["TRADING_AI_WHISPER_LANGUAGE"] = "auto"
         os.environ["TRADING_AI_WHISPER_MODEL"] = "medium"
         os.environ["TRADING_AI_WHISPER_BEAM_SIZE"] = "5"
+        os.environ["TRADING_AI_WHISPER_USE_PROMPT"] = "0"
         experimental = transcribe_audio(str(audio_path))
         _print_transcript("EXPERIMENTAL (auto + medium)", experimental)
         print(

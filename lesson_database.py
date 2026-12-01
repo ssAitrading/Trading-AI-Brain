@@ -427,11 +427,20 @@ def approve_review_candidate(candidate_id):
                 return False
 
             lesson_id, rule_text, normalized, evidence_json = candidate
+            # Older or manually edited database rows may contain malformed
+            # text. Leave the candidate pending for inspection instead of
+            # crashing or approving a non-text rule.
+            if not isinstance(rule_text, str) or not rule_text.strip():
+                return False
+            if not isinstance(normalized, str) or not normalized.strip():
+                normalized = " ".join(rule_text.casefold().split())
+
             cursor.execute("SELECT id, rule_description FROM trading_rules")
-            existing = {
-                " ".join(row[1].casefold().split()): row[0]
-                for row in cursor.fetchall()
-            }
+            existing = {}
+            for row in cursor.fetchall():
+                description = row[1]
+                if isinstance(description, str) and description.strip():
+                    existing[" ".join(description.casefold().split())] = row[0]
 
             if normalized in existing:
                 rule_id = existing[normalized]

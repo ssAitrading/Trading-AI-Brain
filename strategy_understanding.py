@@ -85,6 +85,14 @@ CONCEPT_PATTERNS = {
         r"کینڈل\s*کلوز",
         r"کندل\s*کلوز",
     ),
+    "strong_candle": (
+        r"(?<!\w)strong\s+candle(?!\w)",
+        r"سٹرونگ\s*(?:کینڈل|کندل)",
+        r"سٹرانگ\s*(?:کینڈل|کندل)",
+        r"اسٹرونگ\s*(?:کینڈل|کندل)",
+        r"شٹرون\s*(?:کینڈل|کندل)",
+        r"स्ट्रांग\s+कैंडल",
+    ),
 }
 BREAKOUT_PATTERNS = (
     r"(?<!\w)breaks?\s*out(?!\w)",
@@ -205,6 +213,10 @@ URDU_CONDITIONAL_PATTERN = re.compile(
     r"(?P<condition>.+?)\s*(?:،|,)?\s*تو(?=\s)\s*"
     r"(?P<action>.+?)\s*$"
 )
+URDU_UNTIL_THEN_PATTERN = re.compile(
+    r"^\s*جب تک\s+(?P<condition>.+?)\s+تب تک\s+"
+    r"(?P<action>.+?)\s*$"
+)
 URDU_COMMA_CONDITIONAL_PATTERN = re.compile(
     r"^\s*(?:جب بھی|جیسے ہی|جب تک|اگر|جب)\s+"
     r"(?P<condition>.+?)\s*(?:،|,)\s*"
@@ -243,6 +255,11 @@ def extract_explicit_rule_structure(rule_text):
         match = pattern.match(text)
         if match:
             break
+    parse_status = "explicit_conditional"
+    if match is None:
+        match = URDU_UNTIL_THEN_PATTERN.match(text)
+        if match:
+            parse_status = "explicit_until_then"
     if match is None:
         match = URDU_CONDITIONAL_PATTERN.match(text)
     if match is None:
@@ -275,10 +292,7 @@ def extract_explicit_rule_structure(rule_text):
     )
     invalidation = (
         condition
-        if (
-            re.match(r"^\s*unless\b", text, re.IGNORECASE)
-            or text.lstrip().startswith("جب تک")
-        )
+        if re.match(r"^\s*unless\b", text, re.IGNORECASE)
         else None
     )
     return {
@@ -286,7 +300,7 @@ def extract_explicit_rule_structure(rule_text):
         "action": action,
         "confirmation": confirmation,
         "invalidation": invalidation,
-        "parse_status": "explicit_conditional",
+        "parse_status": parse_status,
     }
 
 

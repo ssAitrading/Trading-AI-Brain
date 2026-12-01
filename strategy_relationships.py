@@ -59,8 +59,8 @@ def build_relationship_candidate(
             value = evidence[key]
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise ValueError(f"evidence {key} must be a finite number")
-            if not math.isfinite(value):
-                raise ValueError(f"evidence {key} must be a finite number")
+            if not math.isfinite(value) or value < 0:
+                raise ValueError(f"evidence {key} must be a finite non-negative number")
     if evidence["start"] >= evidence["end"]:
         raise ValueError("evidence start cannot be after end")
 

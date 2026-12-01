@@ -128,6 +128,13 @@ class StrategyUnderstandingTests(unittest.TestCase):
             build_strategy_record({"rule_text": " "})
         with self.assertRaises(ValueError):
             build_strategy_record({"rule_text": "Wait for support."}, market_type="crypto")
+        for invalid_market in (1, True, [], {}):
+            with self.subTest(invalid_market=invalid_market):
+                with self.assertRaises(TypeError):
+                    build_strategy_record(
+                        {"rule_text": "Wait for support."},
+                        market_type=invalid_market,
+                    )
         with self.assertRaises(TypeError):
             build_strategy_record({"rule_text": "Wait for support."}, human_verified="yes")
 

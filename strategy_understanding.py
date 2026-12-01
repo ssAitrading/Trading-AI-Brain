@@ -7,10 +7,6 @@ import re
 
 
 CONCEPT_PATTERNS = {
-    "error_candle": (
-        r"(?<!\w)error\s+candle(?!\w)",
-        r"ایرر\s+کینڈل",
-    ),
     "breakout": (
         r"(?<!\w)breaks?\s*out(?!\w)",
         r"(?<!\w)breakout(?!\w)",

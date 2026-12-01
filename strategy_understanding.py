@@ -84,13 +84,14 @@ def detect_strategy_concepts(rule_text):
     if not text:
         return []
 
-    concepts = [
+    concepts = []
+    if _matches_any(text, BREAKOUT_PATTERNS) and _matches_any(text, RETEST_PATTERNS):
+        concepts.append("breakout_retest")
+    concepts.extend(
         concept
         for concept, patterns in CONCEPT_PATTERNS.items()
         if _matches_any(text, patterns)
-    ]
-    if _matches_any(text, BREAKOUT_PATTERNS) and _matches_any(text, RETEST_PATTERNS):
-        concepts.append("breakout_retest")
+    )
     return concepts
 
 

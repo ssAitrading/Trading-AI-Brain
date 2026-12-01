@@ -993,7 +993,7 @@ class LessonDatabaseTests(unittest.TestCase):
                 INSERT INTO trading_rules
                 (rule_name, rule_description, source_lesson_id, verified)
                 VALUES (?, ?, ?, ?)
-            """, ("Legacy rule", None, lesson_id, 0))
+            """, ("Legacy rule", "", lesson_id, 0))
 
         self.assertFalse(
             lesson_database.approve_review_candidate(candidate_id)

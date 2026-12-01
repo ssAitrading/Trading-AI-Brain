@@ -265,8 +265,11 @@ def save_trading_rules(rules, lesson_id):
     print(f"Strong Trading Rules Saved: {saved_count}")
     print(f"Duplicate Rules Skipped: {duplicate_count}")
 
-def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
-    """Atomically save a lesson, Strong rules, and pending Review candidates."""
+def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, market_type=None):
+    """Atomically save a lesson, rule candidates, and structured strategy records.
+
+    market_type is explicit lesson metadata: forex, otc, or None when unknown.
+    """
     connection = connect_db()
     saved_count = 0
     duplicate_count = 0
@@ -343,6 +346,47 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
                 json.dumps(evidence, ensure_ascii=False)
             ))
             review_saved += cursor.rowcount
+
+        # Create a structured record for every extracted candidate. Unknown
+        # market context remains pending; OTC records are archived as excluded.
+        from strategy_understanding import build_strategy_record
+
+        for rule in rules if isinstance(rules, list) else []:
+            if not isinstance(rule, dict):
+                continue
+            rule_text = rule.get("rule_text")
+            if not isinstance(rule_text, str) or not rule_text.strip():
+                continue
+
+            strategy_input = dict(rule)
+            strategy_input["source_lesson_id"] = lesson_id
+            strategy_record = build_strategy_record(
+                strategy_input,
+                market_type=market_type,
+            )
+            eligible = strategy_record["eligible_for_strategy_learning"]
+            human_verified = strategy_record["human_verified"]
+            strategy_status = (
+                "excluded" if eligible is False
+                else "approved" if eligible is True and human_verified
+                else "pending"
+            )
+            normalized_strategy_text = " ".join(
+                strategy_record["source_rule_text"].casefold().split()
+            )
+            cursor.execute("""
+                INSERT OR IGNORE INTO strategy_records
+                (source_rule_id, source_lesson_id, source_rule_text,
+                 normalized_text, structured_json, status)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                strategy_record.get("source_rule_id"),
+                lesson_id,
+                strategy_record["source_rule_text"],
+                normalized_strategy_text,
+                json.dumps(strategy_record, ensure_ascii=False, allow_nan=False),
+                strategy_status,
+            ))
 
         connection.commit()
     except Exception:

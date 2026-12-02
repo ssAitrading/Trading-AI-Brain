@@ -674,6 +674,7 @@ else:
                     "start": relationship_start,
                     "end": relationship_end,
                     "transcript_excerpt": relationship_text,
+                    "evidence_checked": True,
                     "source_strategy_evidence": source_evidence,
                     "target_strategy_evidence": target_evidence,
                 }

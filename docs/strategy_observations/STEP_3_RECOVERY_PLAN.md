@@ -1,6 +1,7 @@
 # Step 3 Recovery Plan — Separate Strategy Understanding from ASR Quality
 
-**Status:** design decision; not an implementation or a claim that Step 3 is complete.  
+**Status:** partially implemented; Step 3 is not complete.  
+**Latest implementation check (2026-12-02):** machine-generated lesson transcripts are now tagged `needs_audio_review`, and the app has a timestamped transcript review panel. CI passed for commit `f9745a2733fdf966189a65def079821ad56aa86a`. This is a review safeguard, not proof of ASR accuracy or a completed strategy-learning system.  
 **Branch:** `step-3-strategy-understanding`
 
 ## Problem confirmed in the current pipeline

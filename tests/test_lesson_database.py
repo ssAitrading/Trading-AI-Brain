@@ -1416,7 +1416,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(rejected[0]["strategy"]["source_evidence"]["start"], 3.0)
 
     def test_pending_strategy_relationship_can_be_rejected(self):
-        lesson_id = lesson_database.save_lesson("Rejected relationship", [], {}, [])
+        lesson_id = lesson_database.save_lesson("Rejected relationship", [], {"market_type": "forex"}, [])
         base_record = {
             "source_lesson_id": lesson_id,
             "market_type": "forex",
@@ -1432,7 +1432,7 @@ class LessonDatabaseTests(unittest.TestCase):
         ))
         relationship = build_relationship_candidate(
             first_id, second_id, "alternative", "Teacher explicitly compares the two.",
-            lesson_id, {"start": 4.0, "end": 6.0}
+            lesson_id, {"start": 4.0, "end": 6.0, "transcript_excerpt": "Teacher explicitly compares the two.", "evidence_checked": True}
         )
         relationship_id = lesson_database.save_strategy_relationship(relationship)
 

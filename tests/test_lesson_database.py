@@ -1241,7 +1241,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "confirmation",
             "The teacher explicitly links the close to the support reaction.",
             lesson_id,
-            {"start": 10.0, "end": 13.0, "source_segment_index": 2}
+            {"start": 10.0, "end": 13.0, "source_segment_index": 2, "transcript_excerpt": "Teacher explicitly links the rules.", "evidence_checked": True}
         )
         with self.assertRaises(ValueError):
             lesson_database.save_strategy_relationship(relationship)
@@ -1273,7 +1273,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertTrue(lesson_database.approve_strategy_record(second_id))
         relationship = build_relationship_candidate(
             first_id, second_id, "confirmation", "Explicit teacher explanation.",
-            lesson_id, {"start": 1.0, "end": 2.0}
+            lesson_id, {"start": 1.0, "end": 2.0, "transcript_excerpt": "Teacher explains this relationship.", "evidence_checked": True}
         )
         relationship_id = lesson_database.save_strategy_relationship(relationship)
         connection = lesson_database.connect_db()
@@ -1311,7 +1311,7 @@ class LessonDatabaseTests(unittest.TestCase):
         })
         relationship = build_relationship_candidate(
             eligible_id, otc_id, "alternative", "Explicit relation text.",
-            lesson_id, {"start": 2.0, "end": 3.0}
+            lesson_id, {"start": 2.0, "end": 3.0, "transcript_excerpt": "Teacher explicitly relates these rules.", "evidence_checked": True}
         )
 
         with self.assertRaises(ValueError):
@@ -1366,7 +1366,7 @@ class LessonDatabaseTests(unittest.TestCase):
             lesson_database.save_strategy_relationship(relationship)
 
     def test_strategy_relationship_preserves_evidence_and_prevents_duplicates(self):
-        lesson_id = lesson_database.save_lesson("Duplicate relationship", [], {}, [])
+        lesson_id = lesson_database.save_lesson("Duplicate relationship", [], {"market_type": "forex"}, [])
         base_record = {
             "source_lesson_id": lesson_id,
             "market_type": "forex",
@@ -1382,7 +1382,7 @@ class LessonDatabaseTests(unittest.TestCase):
         ))
         relationship = build_relationship_candidate(
             first_id, second_id, "continuation", "Teacher explicitly describes continuation.",
-            lesson_id, {"start": 5.0, "end": 7.0, "related_frames": ["frame.jpg"]},
+            lesson_id, {"start": 5.0, "end": 7.0, "related_frames": ["frame.jpg"], "transcript_excerpt": "Teacher explicitly describes continuation.", "evidence_checked": True},
             human_verified=True
         )
 

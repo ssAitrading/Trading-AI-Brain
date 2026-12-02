@@ -262,6 +262,21 @@ class StrategyUnderstandingTests(unittest.TestCase):
         self.assertIn("strong_candle", concepts)
         self.assertIn("no_trade_without_strong_candle", concepts)
 
+    def test_detects_explicit_multiple_confirmation_requirement(self):
+        for text in (
+            "Take the trade only after two to three confirmations.",
+            "Take the trade after 2-3 confirmations.",
+            "آپ کو دو سے تین کنفرمیشن لینی پڑتی ہیں۔",
+            "آپ کو 2 سے 3 کنفرمیشن لینی پڑتی ہیں۔",
+        ):
+            with self.subTest(text=text):
+                self.assertIn("multiple_confirmations", detect_strategy_concepts(text))
+
+        self.assertNotIn(
+            "multiple_confirmations",
+            detect_strategy_concepts("Wait for confirmation.")
+        )
+
     def test_detects_strong_candle_in_common_urdu_and_hindi_spellings(self):
         for text in (
             "Wait for a strong candle.",

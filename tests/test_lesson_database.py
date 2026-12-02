@@ -1515,6 +1515,65 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(result["market_type"], "unknown")
         self.assertEqual(result["status"], "pending")
 
+    def test_manual_observation_links_chart_frames_from_checked_time_range(self):
+        lesson_id = lesson_database.save_lesson(
+            "Manual observation frame evidence",
+            [],
+            {"market_type": "forex"},
+            [
+                {"path": "frame_10.jpg", "timestamp": 10.0},
+                {"path": "frame_12.jpg", "timestamp": 12.0},
+                {"path": "frame_bad.jpg", "timestamp": "invalid"},
+                {"path": "", "timestamp": 11.0},
+                {"path": "frame_far.jpg", "timestamp": 30.0},
+            ],
+        )
+
+        result = lesson_database.save_manual_strategy_observation(
+            lesson_id,
+            "Wait for a confirmed support retest.",
+            "Teacher explains the support retest after the level breaks.",
+            start=9,
+            end=13,
+            evidence_checked=True,
+        )
+
+        self.assertTrue(result["saved"])
+        record = lesson_database.get_strategy_records("approved")[0]["strategy"]
+        related = record["source_evidence"]["related_frames"]
+        self.assertEqual(
+            [(frame["path"], frame["match_type"]) for frame in related],
+            [
+                ("frame_10.jpg", "within_observation"),
+                ("frame_12.jpg", "within_observation"),
+            ],
+        )
+
+    def test_manual_observation_uses_nearest_chart_frame_only_within_five_seconds(self):
+        lesson_id = lesson_database.save_lesson(
+            "Manual observation nearest frame",
+            [],
+            {"market_type": "forex"},
+            [{"path": "frame_near.jpg", "timestamp": 15.0},
+             {"path": "frame_far.jpg", "timestamp": 30.0}],
+        )
+
+        result = lesson_database.save_manual_strategy_observation(
+            lesson_id,
+            "Wait for a confirmed support retest.",
+            "Teacher explains the support retest.",
+            start=10,
+            end=12,
+            evidence_checked=True,
+        )
+
+        self.assertTrue(result["saved"])
+        record = lesson_database.get_strategy_records("approved")[0]["strategy"]
+        related = record["source_evidence"]["related_frames"]
+        self.assertEqual(len(related), 1)
+        self.assertEqual(related[0]["path"], "frame_near.jpg")
+        self.assertEqual(related[0]["match_type"], "nearest_fallback")
+
     def test_relationship_requires_checked_excerpt_and_forex_source_lesson(self):
         forex_lesson = lesson_database.save_lesson(
             "Forex relationship parent source", [], {"market_type": "forex"}, []

@@ -98,6 +98,23 @@ class StrategyUnderstandingTests(unittest.TestCase):
             with self.subTest(concept=concept):
                 self.assertIn(concept, concepts)
 
+    def test_detects_advanced_hindi_lesson_terms(self):
+        text = (
+            "रिट्रेसमेंट कैंडल आई। बड़ी वीक को लेवल मानो। "
+            "कैंडल के अंदर कैंडल क्लोज हुई। मारुबोजू कैंडल के बाद "
+            "बायर्स का फ्लो दिखा।"
+        )
+        concepts = detect_strategy_concepts(text)
+        for concept in (
+            "retracement_context",
+            "large_wick_level",
+            "inside_candle",
+            "marubozu_candle",
+            "market_flow",
+        ):
+            with self.subTest(concept=concept):
+                self.assertIn(concept, concepts)
+
     def test_unknown_or_empty_text_has_no_concepts(self):
         self.assertEqual(detect_strategy_concepts(""), [])
         self.assertEqual(detect_strategy_concepts(None), [])

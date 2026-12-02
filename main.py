@@ -224,6 +224,16 @@ else:
         st.subheader(f"Candidate #{candidate['id']}")
         st.write(f"**Source lesson:** {candidate['lesson_name']}")
         st.write(candidate["rule_text"])
+        transcript_reviewed = (
+            candidate.get("transcription_review_status")
+            == "reviewed_against_audio"
+        )
+        if not transcript_reviewed:
+            st.warning(
+                "Approval locked: this machine-transcribed lesson has not been "
+                "explicitly checked against the original audio. Record a checked "
+                "manual observation in Strategy Understanding instead."
+            )
 
         evidence = candidate.get("evidence", {})
         occurrences = evidence.get("occurrences") or [evidence]
@@ -280,7 +290,11 @@ else:
 
         approve_col, reject_col = st.columns(2)
         with approve_col:
-            if st.button("Approve rule", key=f"approve_rule_{candidate['id']}"):
+            if st.button(
+                "Approve rule",
+                key=f"approve_rule_{candidate['id']}",
+                disabled=not transcript_reviewed
+            ):
                 if approve_review_candidate(candidate["id"]):
                     st.success("Rule approved and saved.")
                 else:

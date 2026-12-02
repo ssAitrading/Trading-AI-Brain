@@ -25,7 +25,7 @@ def _load_model(model_size, device, compute_type):
 
 def transcribe_audio(
     audio_path,
-    language="hi",
+    language="ur",
     model_size=None,
     device="cpu",
     compute_type="int8",
@@ -34,9 +34,9 @@ def transcribe_audio(
     """
     Transcribe lesson audio into timestamped segments.
 
-    Defaults use Hindi/small/beam-5 for the current Hindi-speaking teacher. For controlled
+    Defaults use Urdu/small/beam-5 for the teacher lesson transcription. For controlled
     real-audio comparisons, environment variables can override the defaults:
-      TRADING_AI_WHISPER_LANGUAGE=auto|hi|ur|en
+      TRADING_AI_WHISPER_LANGUAGE=auto|ur|hi|en
       TRADING_AI_WHISPER_MODEL=small|medium|large-v3
       TRADING_AI_WHISPER_BEAM_SIZE=5
 

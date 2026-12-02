@@ -80,6 +80,24 @@ class StrategyUnderstandingTests(unittest.TestCase):
         self.assertIn("candle_close", concepts)
         self.assertIn("wick_body_behavior", concepts)
 
+    def test_detects_hindi_caption_terms_from_teacher_lesson(self):
+        text = "डाउनट्रेंड में सेलर्स आए। गैप अप के बाद ब्रेकआउट और रिटेस्ट हुआ। बड़ी वीक सपोर्ट पर थी और कैंडल क्लोज हुई। गैप फिलिंग भी हुई।"
+        concepts = detect_strategy_concepts(text)
+        for concept in (
+            "trend_context",
+            "buyer_seller_pressure",
+            "gap_up_down",
+            "breakout_retest",
+            "breakout",
+            "retest",
+            "wick_body_behavior",
+            "support_resistance",
+            "candle_close",
+            "gap_filling",
+        ):
+            with self.subTest(concept=concept):
+                self.assertIn(concept, concepts)
+
     def test_unknown_or_empty_text_has_no_concepts(self):
         self.assertEqual(detect_strategy_concepts(""), [])
         self.assertEqual(detect_strategy_concepts(None), [])

@@ -267,6 +267,7 @@ class StrategyUnderstandingTests(unittest.TestCase):
             "Take the trade only after two to three confirmations.",
             "Take the trade after 2-3 confirmations.",
             "آپ کو دو سے تین کنفرمیشن لینی پڑتی ہیں۔",
+            "آپ کو دو سے تین کنفرمیسن لینی پڑتیو۔",
             "آپ کو 2 سے 3 کنفرمیشن لینی پڑتی ہیں۔",
         ):
             with self.subTest(text=text):

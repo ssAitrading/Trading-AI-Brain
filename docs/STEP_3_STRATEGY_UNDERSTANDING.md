@@ -1,0 +1,66 @@
+# Step 3 — AI Strategy Understanding
+
+## Goal
+
+Turn lesson-derived trading-rule candidates into a structured, evidence-backed strategy model that can represent how the teacher's concepts relate and when a rule may apply. This step prepares knowledge for later backtesting; it does not generate live trade signals or execute trades.
+
+## Non-negotiable constraints
+
+- Use normal Forex market lessons only; OTC examples are excluded from the strategy knowledge base.
+- Preserve each rule's source lesson, transcript timestamps, and linked chart-frame evidence.
+- Never turn an uncertain observation, missing condition, or unverified candidate into an approved rule by inference.
+- Keep human review for ambiguous, conflicting, or incomplete rules.
+- Do not claim profitability or accuracy from lesson examples. No live execution.
+- Keep all work on this isolated branch; do not merge into the primary branch without explicit approval.
+
+## Planned implementation
+
+1. **Inspect and formalize the rule schema**
+   - Represent a rule with its concept, market context, timeframe, condition, observation, action, confirmation, invalidation, and evidence.
+   - Fields that the lesson does not establish remain unknown; they are not guessed.
+   - Preserve the existing candidate/approval workflow and legacy database compatibility.
+
+2. **Normalize strategy concepts**
+   - Provide controlled concept labels for topics already present in teacher material, such as support/resistance, breakout/retest, gap filling, error candle, wick/body behavior, momentum, and higher-timeframe context.
+   - Treat labels as classification metadata, not proof that the teacher's rule has been correctly understood.
+
+3. **Represent relationships and context**
+   - Link prerequisite, confirmation, continuation, invalidation, alternative, and contradiction relationships only when supported by explicit lesson evidence.
+   - Preserve timeframe context (for example, 15-minute analysis and 1-minute entry) without assuming it applies universally.
+
+4. **Add conservative validation**
+   - Detect incomplete or contradictory structured rules and route them to Review.
+   - Keep source evidence attached through normalization and relationship creation.
+   - Avoid automatic approval based only on keyword matches.
+
+5. **Verify**
+   - Add focused unit tests for schema validation, concept normalization, relationships, missing/contradictory conditions, evidence preservation, and database compatibility.
+   - Run the complete automated test suite in GitHub Actions.
+   - Run a real lesson pipeline check locally when the user is ready.
+
+## Step 3 exit criteria
+
+- Structured strategy records can be created from approved lesson evidence.
+- Conditions, actions, timeframe, confirmation, and invalidation are represented without inventing missing information.
+- Relationships between rules retain traceable source evidence.
+- Ambiguous or conflicting interpretations remain pending human review.
+- Existing lesson ingestion and database behavior remain compatible.
+- Automated tests pass.
+
+## Explicitly out of scope
+
+Historical backtesting, performance claims, live alerts, broker integration, and trade execution belong to later steps. Step 4 is Historical Backtesting.
+
+
+## Current implementation notes
+
+- The first strategy record layer tags explicit concepts such as error candle, gap direction/filling, breakout, retest, support/resistance, wick/body behavior, rejection, momentum, trend, reversal, continuation, buyer/seller pressure, retracement, inside-candle behavior, Marubozu candles, large-wick levels, and market flow. Hindi auto-caption spellings from the supplied teacher lesson are covered by regression tests.
+- Explicit minute timeframes are retained with nearby analysis, entry, or confirmation roles when the wording supports them.
+- Condition/action parsing is intentionally limited to clearly marked English and Urdu clauses. Unclear sentences remain unparsed rather than being split by guesswork.
+- Strategy records are stored with lesson and chart-frame evidence. Forex records remain pending until human approval; OTC records are excluded from both trading-rule review queues and strategy learning.
+- Relationships can be recorded only after both parent strategy records are approved; new links remain pending until reviewed. Rejected or OTC records cannot be linked.
+- Relationship review displays the teacher-explanation transcript/chart evidence and the two parent records' source evidence. Approval is blocked if the relationship timestamps are missing or invalid.
+- The Streamlit review flow supports strategy approval/rejection and explicit relationship mapping.
+- GitHub Actions passes module compilation and all 161 unit tests on commit `daed0ca` (2026-12-02), including regression coverage for Hindi-caption terms and both ASR approval paths. The latest safeguard locks transcript-derived Rule and Strategy approvals unless the source lesson is explicitly marked `reviewed_against_audio`; manually checked observations retain their separate evidence path.
+- The earlier real teacher-video smoke test passed all 9 pipeline-integrity checks with explicit `--market-type forex`; it produced 24 transcript segments, 1 strategy candidate, 0 strong rules, and 1 review candidate. The transcript itself was poor/garbled, so these checks do not validate what the teacher actually said. The latest integrated code still needs the smoke test rerun after the user pulls the branch.
+- Step 3 is **not complete**: no teacher lesson has yet been human-checked end-to-end against its original audio/chart, and the ASR benchmark has no human reference transcript. The next essential human action is to listen to the source lesson and enter checked observations with timestamps/source excerpts in the Manual Strategy Observation form.

@@ -84,7 +84,7 @@ def _link_transcript_to_frames(transcript, frames, max_fallback_offset_seconds=5
     return linked_transcript
 
 
-def process_lesson(video_path, lesson_name="Trading Lesson"):
+def process_lesson(video_path, lesson_name="Trading Lesson", market_type=None):
     """
     Process one lesson into its own artifact directory.
 
@@ -94,6 +94,13 @@ def process_lesson(video_path, lesson_name="Trading Lesson"):
     try:
         if not video_path or not os.path.isfile(video_path):
             return False, "Video file does not exist."
+
+        if market_type is not None:
+            if not isinstance(market_type, str):
+                return False, "Market type must be forex, otc, or unspecified."
+            market_type = market_type.casefold().strip()
+            if market_type not in ("forex", "otc"):
+                return False, "Market type must be forex, otc, or unspecified."
 
         initialize_database()
 
@@ -142,6 +149,10 @@ def process_lesson(video_path, lesson_name="Trading Lesson"):
         print("Trading rule candidates found:", len(rules))
 
         video_metadata = dict(info)
+        video_metadata["market_type"] = market_type or "unknown"
+        # A successful ASR/persistence pipeline does not prove that the teacher's
+        # words were understood correctly. Require source review for every ASR transcript.
+        video_metadata["transcription_review_status"] = "needs_audio_review"
         video_metadata["lesson_artifacts"] = {
             "artifact_directory": output_folder,
             "audio_path": audio_path,
@@ -153,7 +164,8 @@ def process_lesson(video_path, lesson_name="Trading Lesson"):
             linked_transcript,
             video_metadata,
             frames,
-            rules
+            rules,
+            market_type
         )
 
         result = {

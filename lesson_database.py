@@ -1,6 +1,7 @@
 
 import sqlite3
 import json
+import math
 
 
 DB_NAME = "trading_ai_memory.db"
@@ -72,6 +73,56 @@ def initialize_database():
         )
     """)
 
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS strategy_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            source_rule_id INTEGER,
+            source_lesson_id INTEGER NOT NULL,
+            source_rule_text TEXT NOT NULL,
+            normalized_text TEXT NOT NULL,
+            structured_json TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK(status IN ('pending', 'approved', 'rejected', 'excluded')),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(source_rule_id) REFERENCES trading_rules(id),
+            FOREIGN KEY(source_lesson_id) REFERENCES lessons(id),
+            UNIQUE(source_lesson_id, normalized_text)
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS strategy_relationships (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            source_strategy_id INTEGER NOT NULL,
+            target_strategy_id INTEGER NOT NULL,
+            relation_type TEXT NOT NULL CHECK(
+                relation_type IN (
+                    'prerequisite', 'confirmation', 'continuation',
+                    'invalidation', 'alternative', 'contradicts'
+                )
+            ),
+            relationship_text TEXT NOT NULL,
+            source_lesson_id INTEGER NOT NULL,
+            evidence_json TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK(status IN ('pending', 'approved', 'rejected')),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(source_strategy_id) REFERENCES strategy_records(id),
+            FOREIGN KEY(target_strategy_id) REFERENCES strategy_records(id),
+            FOREIGN KEY(source_lesson_id) REFERENCES lessons(id),
+            CHECK(source_strategy_id != target_strategy_id),
+            UNIQUE(
+                source_strategy_id, target_strategy_id,
+                relation_type, source_lesson_id
+            )
+        )
+    """)
+
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_strategy_relationship_source
+        ON strategy_relationships(source_strategy_id)
+    """)
+
     # Preserve source links for rules created before detailed evidence tracking.
     # This does not pretend that old transcript or chart evidence was captured.
     legacy_evidence = {
@@ -124,6 +175,81 @@ def save_lesson(lesson_name, transcript, video_info, frames):
     connection.close()
 
     return lesson_id
+
+
+def get_lesson_evidence(lesson_id):
+    """Return the saved transcript, frames, and metadata for evidence review."""
+    if isinstance(lesson_id, bool) or not isinstance(lesson_id, int) or lesson_id <= 0:
+        return None
+
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            SELECT transcript, frames, video_info
+            FROM lessons
+            WHERE id = ?
+        """, (lesson_id,))
+        row = cursor.fetchone()
+        if row is None:
+            return None
+
+        parsed = []
+        for value, expected_type in zip(row, (list, list, dict)):
+            try:
+                item = json.loads(value) if value else expected_type()
+            except (TypeError, json.JSONDecodeError):
+                item = expected_type()
+            if not isinstance(item, expected_type):
+                item = expected_type()
+            parsed.append(item)
+
+        return {
+            "transcript": parsed[0],
+            "frames": parsed[1],
+            "video_info": parsed[2],
+        }
+    finally:
+        connection.close()
+
+
+
+def set_transcription_review_status(lesson_id, reviewed_against_audio):
+    """Persist an explicit human decision after listening to the source audio."""
+    if isinstance(lesson_id, bool) or not isinstance(lesson_id, int) or lesson_id <= 0:
+        raise ValueError("lesson_id must be a positive integer")
+    if not isinstance(reviewed_against_audio, bool):
+        raise TypeError("reviewed_against_audio must be a boolean")
+
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("SELECT video_info FROM lessons WHERE id = ?", (lesson_id,))
+        row = cursor.fetchone()
+        if row is None:
+            return False
+        try:
+            video_info = json.loads(row[0]) if row[0] else {}
+        except (TypeError, json.JSONDecodeError):
+            video_info = {}
+        if not isinstance(video_info, dict):
+            video_info = {}
+        video_info["transcription_review_status"] = (
+            "reviewed_against_audio"
+            if reviewed_against_audio
+            else "needs_audio_review"
+        )
+        cursor.execute(
+            "UPDATE lessons SET video_info = ? WHERE id = ?",
+            (json.dumps(video_info, ensure_ascii=False, allow_nan=False), lesson_id),
+        )
+        connection.commit()
+        return cursor.rowcount == 1
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
 
 
 def get_all_lessons():
@@ -215,8 +341,18 @@ def save_trading_rules(rules, lesson_id):
     print(f"Strong Trading Rules Saved: {saved_count}")
     print(f"Duplicate Rules Skipped: {duplicate_count}")
 
-def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
-    """Atomically save a lesson, Strong rules, and pending Review candidates."""
+def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, market_type=None):
+    """Atomically save a lesson, rule candidates, and structured strategy records.
+
+    market_type is explicit lesson metadata: forex, otc, or None when unknown.
+    """
+    if market_type is not None:
+        if not isinstance(market_type, str):
+            raise ValueError("market_type must be forex, otc, or None")
+        market_type = market_type.casefold().strip()
+        if market_type not in ("forex", "otc"):
+            raise ValueError("market_type must be forex, otc, or None")
+
     connection = connect_db()
     saved_count = 0
     duplicate_count = 0
@@ -241,7 +377,7 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
             for row in cursor.fetchall()
         }
 
-        for rule in rules if isinstance(rules, list) else []:
+        for rule in rules if isinstance(rules, list) and market_type != "otc" else []:
             if not isinstance(rule, dict) or rule.get("confidence_level") != "strong":
                 continue
 
@@ -266,7 +402,7 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
             _save_rule_evidence(cursor, rule_id, lesson_id, rule)
 
         review_saved = 0
-        for rule in rules if isinstance(rules, list) else []:
+        for rule in rules if isinstance(rules, list) and market_type != "otc" else []:
             if not isinstance(rule, dict) or rule.get("confidence_level") != "review":
                 continue
 
@@ -294,6 +430,52 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules):
             ))
             review_saved += cursor.rowcount
 
+        # Create a structured record for every extracted candidate. Unknown
+        # market context remains pending; OTC records are archived as excluded.
+        from strategy_understanding import build_strategy_record
+
+        for rule in rules if isinstance(rules, list) else []:
+            if not isinstance(rule, dict):
+                continue
+            rule_text = rule.get("rule_text")
+            if not isinstance(rule_text, str) or not rule_text.strip():
+                continue
+
+            strategy_input = dict(rule)
+            strategy_input["source_lesson_id"] = lesson_id
+            if rule.get("confidence_level") == "strong" and market_type != "otc":
+                normalized_rule_text = " ".join(rule_text.casefold().split())
+                strategy_input["source_rule_id"] = existing_rules.get(normalized_rule_text)
+            else:
+                strategy_input["source_rule_id"] = None
+            strategy_record = build_strategy_record(
+                strategy_input,
+                market_type=market_type,
+            )
+            eligible = strategy_record["eligible_for_strategy_learning"]
+            human_verified = strategy_record["human_verified"]
+            strategy_status = (
+                "excluded" if eligible is False
+                else "approved" if eligible is True and human_verified
+                else "pending"
+            )
+            normalized_strategy_text = " ".join(
+                strategy_record["source_rule_text"].casefold().split()
+            )
+            cursor.execute("""
+                INSERT OR IGNORE INTO strategy_records
+                (source_rule_id, source_lesson_id, source_rule_text,
+                 normalized_text, structured_json, status)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                strategy_record.get("source_rule_id"),
+                lesson_id,
+                strategy_record["source_rule_text"],
+                normalized_strategy_text,
+                json.dumps(strategy_record, ensure_ascii=False, allow_nan=False),
+                strategy_status,
+            ))
+
         connection.commit()
     except Exception:
         connection.rollback()
@@ -316,7 +498,7 @@ def get_pending_rule_candidates():
             SELECT candidates.id, candidates.source_lesson_id,
                    lessons.lesson_name, candidates.rule_text,
                    candidates.evidence_json, candidates.created_at,
-                   lessons.transcript
+                   lessons.transcript, lessons.video_info
             FROM rule_candidates AS candidates
             JOIN lessons ON lessons.id = candidates.source_lesson_id
             WHERE candidates.status = 'pending'
@@ -338,6 +520,16 @@ def get_pending_rule_candidates():
                 transcript = []
             if not isinstance(transcript, list):
                 transcript = []
+
+            try:
+                video_info = json.loads(row[7]) if row[7] else {}
+            except (TypeError, json.JSONDecodeError):
+                video_info = {}
+            if not isinstance(video_info, dict):
+                video_info = {}
+            transcription_review_status = video_info.get(
+                "transcription_review_status", "review_status_unknown"
+            )
 
             # Normalize supplied frame metadata before the UI iterates it.
             if "related_frames" in evidence:
@@ -404,6 +596,7 @@ def get_pending_rule_candidates():
                 "lesson_name": row[2],
                 "rule_text": row[3],
                 "evidence": evidence,
+                "transcription_review_status": transcription_review_status,
                 "created_at": row[5]
             })
         return results
@@ -418,15 +611,33 @@ def approve_review_candidate(candidate_id):
         with connection:
             cursor = connection.cursor()
             cursor.execute("""
-                SELECT source_lesson_id, rule_text, normalized_text, evidence_json
-                FROM rule_candidates
-                WHERE id = ? AND status = 'pending'
+                SELECT candidates.source_lesson_id, candidates.rule_text,
+                       candidates.normalized_text, candidates.evidence_json,
+                       lessons.video_info
+                FROM rule_candidates AS candidates
+                JOIN lessons ON lessons.id = candidates.source_lesson_id
+                WHERE candidates.id = ? AND candidates.status = 'pending'
             """, (candidate_id,))
             candidate = cursor.fetchone()
             if candidate is None:
                 return False
 
-            lesson_id, rule_text, normalized, evidence_json = candidate
+            lesson_id, rule_text, normalized, evidence_json, video_info_json = candidate
+            # A transcript-derived candidate must not become a verified rule
+            # until a human has explicitly checked the transcript against the
+            # original audio. Missing/legacy status is deliberately fail-closed.
+            try:
+                video_info = json.loads(video_info_json) if video_info_json else {}
+            except (TypeError, json.JSONDecodeError):
+                video_info = {}
+            if (
+                not isinstance(video_info, dict)
+                or video_info.get("market_type") != "forex"
+                or video_info.get("transcription_review_status")
+                != "reviewed_against_audio"
+            ):
+                return False
+
             # Older or manually edited database rows may contain malformed
             # text. Leave the candidate pending for inspection instead of
             # crashing or approving a non-text rule.
@@ -494,42 +705,53 @@ def reject_review_candidate(candidate_id):
 
 
 def approve_review_rule(rule, lesson_id):
-    if rule.get("confidence_level") != "review":
+    """Legacy approval entry point with the same fail-closed gate as the review queue."""
+    if not isinstance(rule, dict) or rule.get("confidence_level") != "review":
         print("Only Review Rules can be approved here.")
         return False
+    if isinstance(lesson_id, bool) or not isinstance(lesson_id, int) or lesson_id <= 0:
+        return False
+
+    rule_text = rule.get("rule_text")
+    if not isinstance(rule_text, str) or not rule_text.strip():
+        return False
+    normalized = " ".join(rule_text.casefold().split())
 
     connection = connect_db()
     try:
         with connection:
             cursor = connection.cursor()
-
-            cursor.execute("SELECT 1 FROM lessons WHERE id = ?", (lesson_id,))
-            if cursor.fetchone() is None:
+            cursor.execute("SELECT video_info FROM lessons WHERE id = ?", (lesson_id,))
+            lesson = cursor.fetchone()
+            if lesson is None:
                 print("Source lesson does not exist; review rule was not saved.")
                 return False
-
-            rule_text = rule["rule_text"]
-            normalized = " ".join(rule_text.casefold().split())
+            try:
+                video_info = json.loads(lesson[0]) if lesson[0] else {}
+            except (TypeError, json.JSONDecodeError):
+                video_info = {}
+            if (
+                not isinstance(video_info, dict)
+                or video_info.get("market_type") != "forex"
+                or video_info.get("transcription_review_status") != "reviewed_against_audio"
+            ):
+                print("Review rule blocked: source must be reviewed Forex audio.")
+                return False
 
             cursor.execute("SELECT id, rule_description FROM trading_rules")
             existing_rules = {
                 " ".join(row[1].casefold().split()): row[0]
                 for row in cursor.fetchall()
+                if isinstance(row[1], str) and row[1].strip()
             }
 
             if normalized in existing_rules:
                 rule_id = existing_rules[normalized]
-                cursor.execute(
-                    "UPDATE trading_rules SET verified = 1 WHERE id = ?",
-                    (rule_id,)
-                )
-                evidence_added = _save_rule_evidence(
-                    cursor, rule_id, lesson_id, rule
-                )
+                cursor.execute("UPDATE trading_rules SET verified = 1 WHERE id = ?", (rule_id,))
+                evidence_added = _save_rule_evidence(cursor, rule_id, lesson_id, rule)
                 message = (
                     "Duplicate Review Rule Linked and Verified!"
-                    if evidence_added
-                    else "Review Rule Evidence Already Linked."
+                    if evidence_added else "Review Rule Evidence Already Linked."
                 )
             else:
                 cursor.execute("""
@@ -538,9 +760,7 @@ def approve_review_rule(rule, lesson_id):
                     VALUES (?, ?, ?, ?)
                 """, (rule_text[:100], rule_text, lesson_id, 1))
                 rule_id = cursor.lastrowid
-                evidence_added = _save_rule_evidence(
-                    cursor, rule_id, lesson_id, rule
-                )
+                evidence_added = _save_rule_evidence(cursor, rule_id, lesson_id, rule)
                 message = "Review Rule Approved and Saved!"
 
         print(message)
@@ -757,5 +977,621 @@ def get_trading_rules_with_evidence():
             results.append(rule)
 
         return results
+    finally:
+        connection.close()
+
+
+
+def save_strategy_record(record):
+    """Persist one structured strategy record without overwriting reviewed data."""
+    if not isinstance(record, dict):
+        raise TypeError("record must be a dictionary")
+
+    source_lesson_id = record.get("source_lesson_id")
+    if (
+        isinstance(source_lesson_id, bool)
+        or not isinstance(source_lesson_id, int)
+        or source_lesson_id <= 0
+    ):
+        raise ValueError("source_lesson_id must be a positive integer")
+
+    rule_text = record.get("source_rule_text")
+    if not isinstance(rule_text, str) or not rule_text.strip():
+        raise ValueError("source_rule_text must be non-empty")
+
+    source_rule_id = record.get("source_rule_id")
+    if source_rule_id is not None and (
+        isinstance(source_rule_id, bool)
+        or not isinstance(source_rule_id, int)
+        or source_rule_id <= 0
+    ):
+        raise ValueError("source_rule_id must be a positive integer or None")
+
+    market_type = record.get("market_type")
+    if market_type not in ("forex", "otc", "unknown"):
+        raise ValueError("market_type must be forex, otc, or unknown")
+
+    eligible = record.get("eligible_for_strategy_learning")
+    expected_eligibility = {
+        "forex": True,
+        "otc": False,
+        "unknown": None,
+    }[market_type]
+    if eligible is not expected_eligibility:
+        raise ValueError("market_type and strategy eligibility do not match")
+
+    source_evidence = record.get("source_evidence")
+    if not isinstance(source_evidence, dict):
+        raise ValueError("source_evidence must be a dictionary")
+
+    human_verified = record.get("human_verified", False)
+    if not isinstance(human_verified, bool):
+        raise ValueError("human_verified must be a boolean")
+
+    status = "excluded" if eligible is False else (
+        "approved" if eligible is True and human_verified else "pending"
+    )
+    normalized = " ".join(rule_text.casefold().split())
+    structured_json = json.dumps(record, ensure_ascii=False, allow_nan=False)
+
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                INSERT OR IGNORE INTO strategy_records
+                (source_rule_id, source_lesson_id, source_rule_text,
+                 normalized_text, structured_json, status)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                source_rule_id,
+                source_lesson_id,
+                rule_text.strip(),
+                normalized,
+                structured_json,
+                status,
+            ))
+            cursor.execute("""
+                SELECT id FROM strategy_records
+                WHERE source_lesson_id = ? AND normalized_text = ?
+            """, (source_lesson_id, normalized))
+            row = cursor.fetchone()
+            if row is None:
+                raise RuntimeError("strategy record could not be persisted")
+            return row[0]
+    finally:
+        connection.close()
+
+
+
+def save_manual_strategy_observation(
+    lesson_id,
+    observation_text,
+    source_excerpt,
+    start=None,
+    end=None,
+    evidence_checked=False,
+):
+    """Save a manually reviewed lesson observation without depending on ASR candidates.
+
+    This is a human-reviewed interpretation, not a verified/profitable trading rule.
+    """
+    if isinstance(lesson_id, bool) or not isinstance(lesson_id, int) or lesson_id <= 0:
+        raise ValueError("lesson_id must be a positive integer")
+    if not isinstance(observation_text, str) or len(observation_text.strip()) < 10:
+        raise ValueError("observation_text must contain at least 10 characters")
+    if not isinstance(source_excerpt, str) or len(source_excerpt.strip()) < 5:
+        raise ValueError("source_excerpt must contain the checked source wording/context")
+    if not isinstance(evidence_checked, bool):
+        raise TypeError("evidence_checked must be a boolean")
+
+    def valid_time(value, label):
+        if value is None or value == "":
+            return None
+        if isinstance(value, bool):
+            raise ValueError(f"{label} must be a non-negative number")
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f"{label} must be a non-negative number")
+        if not math.isfinite(number) or number < 0:
+            raise ValueError(f"{label} must be a non-negative number")
+        return number
+
+    start_value = valid_time(start, "start")
+    end_value = valid_time(end, "end")
+    if (start_value is None) != (end_value is None):
+        raise ValueError("Provide both start and end timestamps, or neither")
+    if start_value is not None and end_value <= start_value:
+        raise ValueError("end timestamp must be greater than start timestamp")
+
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            "SELECT video_info, frames FROM lessons WHERE id = ?",
+            (lesson_id,),
+        )
+        row = cursor.fetchone()
+        if row is None:
+            raise ValueError("Source lesson does not exist")
+        try:
+            video_info = json.loads(row[0]) if row[0] else {}
+        except (TypeError, json.JSONDecodeError):
+            video_info = {}
+        if not isinstance(video_info, dict):
+            video_info = {}
+        try:
+            lesson_frames = json.loads(row[1]) if row[1] else []
+        except (TypeError, json.JSONDecodeError):
+            lesson_frames = []
+        if not isinstance(lesson_frames, list):
+            lesson_frames = []
+        market_type = video_info.get("market_type", "unknown")
+        if market_type not in ("forex", "otc", "unknown"):
+            market_type = "unknown"
+
+        related_frames = []
+        if start_value is not None:
+            valid_frames = []
+            for frame in lesson_frames:
+                if not isinstance(frame, dict):
+                    continue
+                frame_path = frame.get("path")
+                if not isinstance(frame_path, str) or not frame_path.strip():
+                    continue
+                try:
+                    frame_time = float(frame.get("timestamp"))
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if not math.isfinite(frame_time) or frame_time < 0:
+                    continue
+                valid_frames.append({
+                    "path": frame_path,
+                    "timestamp": frame_time,
+                })
+
+            related_frames = [
+                {
+                    **frame,
+                    "match_type": "within_observation",
+                }
+                for frame in valid_frames
+                if start_value <= frame["timestamp"] <= end_value
+            ]
+            if not related_frames and valid_frames:
+                midpoint = (start_value + end_value) / 2
+                nearest = min(
+                    valid_frames,
+                    key=lambda frame: abs(frame["timestamp"] - midpoint),
+                )
+                if abs(nearest["timestamp"] - midpoint) <= 5.0:
+                    related_frames = [{
+                        **nearest,
+                        "match_type": "nearest_fallback",
+                        "offset_from_observation_midpoint_seconds": round(
+                            nearest["timestamp"] - midpoint, 3
+                        ),
+                    }]
+
+        evidence = {
+            "evidence_type": "manually_reviewed_lesson_observation",
+            "source_excerpt": source_excerpt.strip(),
+            "evidence_checked": evidence_checked,
+            "start": start_value,
+            "end": end_value,
+            "related_frames": related_frames,
+            "occurrences": [],
+        }
+        candidate = {
+            "rule_text": observation_text.strip(),
+            "confidence_level": "manual_observation",
+            "source_lesson_id": lesson_id,
+            "evidence": evidence,
+        }
+        from strategy_understanding import build_strategy_record
+        strategy = build_strategy_record(
+            candidate,
+            market_type=market_type if market_type in ("forex", "otc") else None,
+            human_verified=evidence_checked,
+        )
+        strategy["source_evidence"].update(evidence)
+        status = (
+            "excluded" if strategy["eligible_for_strategy_learning"] is False
+            else "approved" if evidence_checked and strategy["eligible_for_strategy_learning"] is True
+            else "pending"
+        )
+        normalized = " ".join(observation_text.casefold().split())
+        cursor.execute("""
+            INSERT OR IGNORE INTO strategy_records
+            (source_rule_id, source_lesson_id, source_rule_text,
+             normalized_text, structured_json, status)
+            VALUES (NULL, ?, ?, ?, ?, ?)
+        """, (
+            lesson_id,
+            observation_text.strip(),
+            normalized,
+            json.dumps(strategy, ensure_ascii=False, allow_nan=False),
+            status,
+        ))
+        inserted = cursor.rowcount == 1
+        connection.commit()
+        return {"saved": inserted, "status": status, "market_type": market_type}
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+def get_strategy_records(status=None):
+    """Return stored strategy records, optionally filtered by review status."""
+    allowed_statuses = {"pending", "approved", "rejected", "excluded"}
+    if status is not None and (
+        not isinstance(status, str) or status not in allowed_statuses
+    ):
+        raise ValueError("unsupported strategy record status")
+
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        if status is None:
+            cursor.execute("""
+                SELECT strategy_records.id, strategy_records.structured_json,
+                       strategy_records.status, strategy_records.created_at,
+                       lessons.video_info
+                FROM strategy_records
+                JOIN lessons ON lessons.id = strategy_records.source_lesson_id
+                ORDER BY strategy_records.id
+            """)
+        else:
+            cursor.execute("""
+                SELECT strategy_records.id, strategy_records.structured_json,
+                       strategy_records.status, strategy_records.created_at,
+                       lessons.video_info
+                FROM strategy_records
+                JOIN lessons ON lessons.id = strategy_records.source_lesson_id
+                WHERE strategy_records.status = ? ORDER BY strategy_records.id
+            """, (status,))
+
+        results = []
+        for row in cursor.fetchall():
+            try:
+                structured = json.loads(row[1])
+            except (TypeError, json.JSONDecodeError):
+                structured = {}
+            if not isinstance(structured, dict):
+                structured = {}
+            try:
+                video_info = json.loads(row[4]) if row[4] else {}
+            except (TypeError, json.JSONDecodeError):
+                video_info = {}
+            if not isinstance(video_info, dict):
+                video_info = {}
+            results.append({
+                "id": row[0],
+                "strategy": structured,
+                "status": row[2],
+                "transcription_review_status": video_info.get(
+                    "transcription_review_status", "review_status_unknown"
+                ),
+                "created_at": row[3],
+            })
+        return results
+    finally:
+        connection.close()
+
+
+def approve_strategy_record(record_id):
+    """Approve an eligible pending strategy record after explicit human review."""
+    if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id <= 0:
+        return False
+
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                SELECT strategy_records.source_rule_id,
+                       strategy_records.structured_json, lessons.video_info
+                FROM strategy_records
+                JOIN lessons ON lessons.id = strategy_records.source_lesson_id
+                WHERE strategy_records.id = ? AND strategy_records.status = 'pending'
+            """, (record_id,))
+            row = cursor.fetchone()
+            if row is None:
+                return False
+
+            try:
+                structured = json.loads(row[1])
+            except (TypeError, json.JSONDecodeError):
+                return False
+            if not isinstance(structured, dict):
+                return False
+            if (
+                structured.get("market_type") != "forex"
+                or structured.get("eligible_for_strategy_learning") is not True
+            ):
+                return False
+
+            try:
+                video_info = json.loads(row[2]) if row[2] else {}
+            except (TypeError, json.JSONDecodeError):
+                video_info = {}
+            if not isinstance(video_info, dict):
+                video_info = {}
+            source_evidence = structured.get("source_evidence", {})
+            manual_evidence_checked = (
+                isinstance(source_evidence, dict)
+                and source_evidence.get("evidence_type")
+                == "manually_reviewed_lesson_observation"
+                and source_evidence.get("evidence_checked") is True
+            )
+            transcript_checked = (
+                video_info.get("transcription_review_status")
+                == "reviewed_against_audio"
+            )
+            if not (manual_evidence_checked or transcript_checked):
+                return False
+
+            structured["human_verified"] = True
+            structured["needs_human_review"] = False
+            cursor.execute("""
+                UPDATE strategy_records
+                SET structured_json = ?, status = 'approved'
+                WHERE id = ? AND status = 'pending'
+            """, (
+                json.dumps(structured, ensure_ascii=False, allow_nan=False),
+                record_id,
+            ))
+            if cursor.rowcount != 1:
+                return False
+            source_rule_id = row[0]
+            if source_rule_id is not None:
+                cursor.execute(
+                    "UPDATE trading_rules SET verified = 1 WHERE id = ?",
+                    (source_rule_id,)
+                )
+            return True
+    finally:
+        connection.close()
+
+
+def save_strategy_relationship(relationship):
+    """Persist an evidence-backed relationship as pending unless human-verified."""
+    if not isinstance(relationship, dict):
+        raise TypeError("relationship must be a dictionary")
+
+    source_id = relationship.get("source_strategy_id")
+    target_id = relationship.get("target_strategy_id")
+    lesson_id = relationship.get("source_lesson_id")
+    relation_type = relationship.get("relation_type")
+    relationship_text = relationship.get("relationship_text")
+    evidence = relationship.get("evidence")
+    human_verified = relationship.get("human_verified", False)
+
+    for value, field in (
+        (source_id, "source_strategy_id"),
+        (target_id, "target_strategy_id"),
+        (lesson_id, "source_lesson_id"),
+    ):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{field} must be a positive integer")
+    if source_id == target_id:
+        raise ValueError("a strategy cannot have a relationship with itself")
+    if not isinstance(relation_type, str) or relation_type not in {
+        "prerequisite", "confirmation", "continuation",
+        "invalidation", "alternative", "contradicts"
+    }:
+        raise ValueError("unsupported relationship type")
+    if not isinstance(relationship_text, str) or not relationship_text.strip():
+        raise ValueError("relationship_text must be non-empty")
+    if not isinstance(evidence, dict) or not evidence:
+        raise ValueError("evidence must be a non-empty dictionary")
+    for key in ("start", "end"):
+        value = evidence.get(key)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value < 0
+        ):
+            raise ValueError(f"evidence {key} must be a finite non-negative number")
+    if evidence["start"] >= evidence["end"]:
+        raise ValueError("evidence end must be after start")
+    if not isinstance(human_verified, bool):
+        raise ValueError("human_verified must be a boolean")
+
+    status = "approved" if human_verified else "pending"
+    evidence_json = json.dumps(evidence, ensure_ascii=False, allow_nan=False)
+
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.cursor()
+            if evidence.get("evidence_checked") is not True:
+                raise ValueError("relationship source evidence must be explicitly checked")
+            if not isinstance(evidence.get("transcript_excerpt"), str) or not evidence["transcript_excerpt"].strip():
+                raise ValueError("relationship evidence must include the checked source excerpt")
+
+            cursor.execute(
+                "SELECT video_info FROM lessons WHERE id = ?",
+                (lesson_id,)
+            )
+            lesson_row = cursor.fetchone()
+            if lesson_row is None:
+                raise ValueError("relationship source lesson does not exist")
+            try:
+                lesson_info = json.loads(lesson_row[0]) if lesson_row[0] else {}
+            except (TypeError, json.JSONDecodeError):
+                lesson_info = {}
+            if not isinstance(lesson_info, dict) or lesson_info.get("market_type") != "forex":
+                raise ValueError("strategy relationships require a Forex source lesson")
+
+            cursor.execute("""
+                SELECT id, status FROM strategy_records
+                WHERE id IN (?, ?)
+            """, (source_id, target_id))
+            parent_rows = cursor.fetchall()
+            if len(parent_rows) != 2:
+                raise ValueError("both related strategy records must exist")
+            if any(row[1] != "approved" for row in parent_rows):
+                raise ValueError("both strategy records must be approved before linking")
+
+            cursor.execute("""
+                INSERT OR IGNORE INTO strategy_relationships
+                (source_strategy_id, target_strategy_id, relation_type,
+                 relationship_text, source_lesson_id, evidence_json, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (
+                source_id,
+                target_id,
+                relation_type,
+                relationship_text.strip(),
+                lesson_id,
+                evidence_json,
+                status,
+            ))
+            cursor.execute("""
+                SELECT id FROM strategy_relationships
+                WHERE source_strategy_id = ? AND target_strategy_id = ?
+                  AND relation_type = ? AND source_lesson_id = ?
+            """, (source_id, target_id, relation_type, lesson_id))
+            row = cursor.fetchone()
+            if row is None:
+                raise RuntimeError("strategy relationship could not be persisted")
+            return row[0]
+    finally:
+        connection.close()
+
+
+def get_pending_strategy_relationships():
+    """Return pending relationships with their source evidence."""
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            SELECT id, source_strategy_id, target_strategy_id, relation_type,
+                   relationship_text, source_lesson_id, evidence_json, created_at
+            FROM strategy_relationships
+            WHERE status = 'pending'
+            ORDER BY id
+        """)
+        results = []
+        for row in cursor.fetchall():
+            try:
+                evidence = json.loads(row[6])
+            except (TypeError, json.JSONDecodeError):
+                evidence = {}
+            if not isinstance(evidence, dict):
+                evidence = {}
+            results.append({
+                "id": row[0],
+                "source_strategy_id": row[1],
+                "target_strategy_id": row[2],
+                "relation_type": row[3],
+                "relationship_text": row[4],
+                "source_lesson_id": row[5],
+                "evidence": evidence,
+                "created_at": row[7],
+            })
+        return results
+    finally:
+        connection.close()
+
+
+def approve_strategy_relationship(relationship_id):
+    """Approve a pending relationship only after both parent records are approved."""
+    if (
+        isinstance(relationship_id, bool)
+        or not isinstance(relationship_id, int)
+        or relationship_id <= 0
+    ):
+        return False
+
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                SELECT source_strategy_id, target_strategy_id, evidence_json
+                FROM strategy_relationships
+                WHERE id = ? AND status = 'pending'
+            """, (relationship_id,))
+            row = cursor.fetchone()
+            if row is None:
+                return False
+
+            try:
+                evidence = json.loads(row[2])
+            except (TypeError, json.JSONDecodeError):
+                return False
+            if not isinstance(evidence, dict):
+                return False
+            start = evidence.get("start")
+            end = evidence.get("end")
+            if any(
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or value < 0
+                for value in (start, end)
+            ) or start >= end:
+                return False
+
+            cursor.execute("""
+                SELECT COUNT(*) FROM strategy_records
+                WHERE id IN (?, ?) AND status = 'approved'
+            """, (row[0], row[1]))
+            if cursor.fetchone()[0] != 2:
+                return False
+
+            cursor.execute("""
+                UPDATE strategy_relationships
+                SET status = 'approved'
+                WHERE id = ? AND status = 'pending'
+            """, (relationship_id,))
+            return cursor.rowcount == 1
+    finally:
+        connection.close()
+
+
+def reject_strategy_record(record_id):
+    """Reject one pending strategy interpretation without deleting its evidence."""
+    if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id <= 0:
+        return False
+
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                UPDATE strategy_records
+                SET status = 'rejected'
+                WHERE id = ? AND status = 'pending'
+            """, (record_id,))
+            return cursor.rowcount == 1
+    finally:
+        connection.close()
+
+
+def reject_strategy_relationship(relationship_id):
+    """Reject one pending strategy relationship without deleting its evidence."""
+    if (
+        isinstance(relationship_id, bool)
+        or not isinstance(relationship_id, int)
+        or relationship_id <= 0
+    ):
+        return False
+
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute("""
+                UPDATE strategy_relationships
+                SET status = 'rejected'
+                WHERE id = ? AND status = 'pending'
+            """, (relationship_id,))
+            return cursor.rowcount == 1
     finally:
         connection.close()

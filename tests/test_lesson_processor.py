@@ -261,6 +261,45 @@ class LessonProcessorTests(unittest.TestCase):
         self.assertIn("No video frames", message)
         save_lesson.assert_not_called()
 
+    def test_explicit_market_type_is_passed_to_lesson_persistence(self):
+        patches = self._patch_pipeline()
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], \
+                patches[6] as save_lesson:
+            success, message = lesson_processor.process_lesson(
+                self.video_path, "Forex Lesson", "forex"
+            )
+
+        self.assertTrue(success, message)
+        self.assertEqual(save_lesson.call_args.args[-1], "forex")
+        self.assertEqual(
+            save_lesson.call_args.args[2]["transcription_review_status"],
+            "needs_audio_review"
+        )
+        import json
+        result_path = next(
+            os.path.join(root, name)
+            for root, _, files in os.walk("lesson_output")
+            for name in files
+            if name == "lesson_data.json"
+        )
+        with open(result_path, encoding="utf-8") as result_file:
+            result = json.load(result_file)
+        self.assertEqual(result["video_info"]["market_type"], "forex")
+        self.assertEqual(
+            result["video_info"]["transcription_review_status"],
+            "needs_audio_review"
+        )
+
+    def test_invalid_market_type_stops_before_database_initialization(self):
+        with patch.object(lesson_processor, "initialize_database") as initialize:
+            success, message = lesson_processor.process_lesson(
+                self.video_path, market_type="crypto"
+            )
+
+        self.assertFalse(success)
+        self.assertIn("Market type must be forex", message)
+        initialize.assert_not_called()
+
     def test_invalid_video_returns_failure_without_processing(self):
         with patch.object(lesson_processor, "initialize_database") as initialize:
             success, message = lesson_processor.process_lesson("missing.mp4")

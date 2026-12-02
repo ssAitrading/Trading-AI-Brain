@@ -22,7 +22,7 @@ class FakeWhisperModel:
 
     def transcribe(self, audio_path, **kwargs):
         self.call_args = (audio_path, kwargs)
-        return iter(self.segments), SimpleNamespace(language="ur")
+        return iter(self.segments), SimpleNamespace(language="hi")
 
 
 class TranscriptionTests(unittest.TestCase):
@@ -40,11 +40,11 @@ class TranscriptionTests(unittest.TestCase):
         self.assertEqual(result, [
             {
                 "start": 1.25, "end": 2.5, "text": "Price support پر ہے",
-                "detected_language": "ur"
+                "detected_language": "hi"
             },
             {
                 "start": 3.0, "end": 4.0, "text": "Wait for confirmation.",
-                "detected_language": "ur"
+                "detected_language": "hi"
             }
         ])
 
@@ -60,6 +60,7 @@ class TranscriptionTests(unittest.TestCase):
         self.assertEqual(options["language"], "ur")
         self.assertNotIn("initial_prompt", options)
         self.assertEqual(options["beam_size"], 5)
+        self.assertIsNone(options["no_speech_threshold"])
 
     def test_allows_language_auto_detection_when_requested(self):
         model = FakeWhisperModel([])
@@ -101,7 +102,7 @@ class TranscriptionTests(unittest.TestCase):
         ):
             result = transcription.transcribe_audio("lesson.wav")
 
-        self.assertEqual(result[0]["detected_language"], "ur")
+        self.assertEqual(result[0]["detected_language"], "hi")
         self.assertEqual(result[0]["avg_logprob"], -0.25)
         self.assertEqual(result[0]["no_speech_prob"], 0.02)
         self.assertEqual(result[0]["compression_ratio"], 1.1)
@@ -167,7 +168,7 @@ class TranscriptionTests(unittest.TestCase):
             )
         ])
         model_info = SimpleNamespace(
-            language="ur",
+            language="hi",
             language_probability=float("nan")
         )
         model.transcribe = lambda audio_path, **kwargs: (iter(model.segments), model_info)
@@ -184,7 +185,7 @@ class TranscriptionTests(unittest.TestCase):
                 "start": 0.0,
                 "end": 0.0,
                 "text": "",
-                "detected_language": "ur",
+                "detected_language": "hi",
                 "compression_ratio": 1.2
             }
         )
@@ -194,7 +195,7 @@ class TranscriptionTests(unittest.TestCase):
                 "start": 4.0,
                 "end": 4.0,
                 "text": "Wait for confirmation.",
-                "detected_language": "ur"
+                "detected_language": "hi"
             }
         )
 

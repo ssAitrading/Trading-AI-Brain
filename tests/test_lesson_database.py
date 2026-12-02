@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import lesson_database
+from strategy_relationships import build_relationship_candidate
 
 
 class LessonDatabaseTests(unittest.TestCase):
@@ -20,6 +21,19 @@ class LessonDatabaseTests(unittest.TestCase):
     def tearDown(self):
         self.database_setting.stop()
         self.temp_dir.cleanup()
+
+    def mark_transcript_reviewed(self, lesson_id):
+        with sqlite3.connect(self.database_path) as connection:
+            row = connection.execute(
+                "SELECT video_info FROM lessons WHERE id = ?", (lesson_id,)
+            ).fetchone()
+            import json
+            info = json.loads(row[0]) if row and row[0] else {}
+            info["transcription_review_status"] = "reviewed_against_audio"
+            connection.execute(
+                "UPDATE lessons SET video_info = ? WHERE id = ?",
+                (json.dumps(info), lesson_id),
+            )
 
     def test_lesson_and_strong_rules_are_saved_without_auto_approving_review(self):
         lesson_id = lesson_database.save_lesson(
@@ -218,7 +232,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(count, 0)
 
     def test_review_rule_approval_saves_verified_rule_for_existing_lesson(self):
-        lesson_id = lesson_database.save_lesson("Approval source", [], {}, [])
+        lesson_id = lesson_database.save_lesson("Approval source", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
         rule = {
             "rule_text": "Wait for confirmation after a breakout.",
             "confidence_level": "review"
@@ -256,7 +270,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
 
     def test_review_rule_cannot_be_approved_twice(self):
-        lesson_id = lesson_database.save_lesson("Duplicate approval", [], {}, [])
+        lesson_id = lesson_database.save_lesson("Duplicate approval", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
         rule = {
             "rule_text": "Wait for confirmation after a breakout.",
             "confidence_level": "review"
@@ -442,7 +456,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
     def test_approving_pending_candidate_saves_verified_rule(self):
         lesson_id = lesson_database.save_lesson_with_rules(
-            "Approve queue lesson", [], {}, [],
+            "Approve queue lesson", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [],
             [{
                 "rule_text": "Wait for confirmation after a breakout.",
                 "confidence_level": "review",
@@ -473,7 +487,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
     def test_approved_review_candidate_evidence_can_be_retrieved(self):
         lesson_id = lesson_database.save_lesson_with_rules(
-            "Evidence retrieval lesson", [], {}, [],
+            "Evidence retrieval lesson", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [],
             [{
                 "rule_text": "Wait for a candle close after the breakout.",
                 "confidence_level": "review",
@@ -507,7 +521,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{"rule_text": rule_text, "confidence_level": "strong"}]
         )
         second_lesson = lesson_database.save_lesson_with_rules(
-            "Supporting review lesson", [], {}, [],
+            "Supporting review lesson", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [],
             [{
                 "rule_text": rule_text,
                 "confidence_level": "review",
@@ -666,7 +680,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_pending_rule_candidates(), [])
 
     def test_direct_review_approval_stores_lesson_evidence(self):
-        lesson_id = lesson_database.save_lesson("Direct approval lesson", [], {}, [])
+        lesson_id = lesson_database.save_lesson("Direct approval lesson", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
         rule = {
             "rule_text": "Wait for the candle to close beyond resistance.",
             "confidence_level": "review",
@@ -696,7 +710,10 @@ class LessonDatabaseTests(unittest.TestCase):
             [{"rule_text": rule_text, "confidence_level": "strong"}]
         )
         second_lesson = lesson_database.save_lesson(
-            "Direct duplicate lesson", [], {}, []
+            "Direct duplicate lesson", [], {
+                "market_type": "forex",
+                "transcription_review_status": "reviewed_against_audio"
+            }, []
         )
         rule = {
             "rule_text": rule_text,
@@ -869,7 +886,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
     def test_review_candidate_approval_survives_malformed_evidence_json(self):
         lesson_id = lesson_database.save_lesson(
-            "Malformed approval evidence", [], {}, []
+            "Malformed approval evidence", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, []
         )
         rule_text = "Wait for confirmation after a breakout."
         with sqlite3.connect(self.database_path) as connection:
@@ -1003,5 +1020,599 @@ class LessonDatabaseTests(unittest.TestCase):
 
 
 
+    def test_get_lesson_evidence_returns_saved_transcript_and_frames(self):
+        transcript = [{"start": 2.0, "end": 4.0, "text": "Teacher explanation."}]
+        frames = [{"path": "frames/chart.jpg", "timestamp": 3.0}]
+        video_info = {"market_type": "forex"}
+        lesson_id = lesson_database.save_lesson(
+            "Evidence lookup", transcript, video_info, frames
+        )
+
+        result = lesson_database.get_lesson_evidence(lesson_id)
+
+        self.assertEqual(result["transcript"], transcript)
+        self.assertEqual(result["frames"], frames)
+        self.assertEqual(result["video_info"], video_info)
+        self.assertIsNone(lesson_database.get_lesson_evidence(999999))
+        self.assertIsNone(lesson_database.get_lesson_evidence(True))
+
+    def test_lesson_ingestion_builds_strategy_record_from_explicit_forex_context(self):
+        lesson_id = lesson_database.save_lesson_with_rules(
+            "Forex strategy lesson",
+            [{"start": 10.0, "end": 15.0, "text": "Breakout and retest on 15m at support."}],
+            {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"},
+            [],
+            [{
+                "rule_text": "On 15m trend, wait for breakout and retest at support.",
+                "confidence_level": "review",
+                "start": 10.0,
+                "end": 15.0,
+                "source_segment_index": 0,
+                "related_frames": [{"path": "frames/setup.jpg", "timestamp": 12.0}]
+            }],
+            market_type="forex"
+        )
+
+        pending = lesson_database.get_strategy_records("pending")
+        self.assertEqual(len(pending), 1)
+        strategy = pending[0]["strategy"]
+        self.assertEqual(strategy["source_lesson_id"], lesson_id)
+        self.assertEqual(strategy["market_type"], "forex")
+        self.assertTrue(strategy["eligible_for_strategy_learning"])
+        self.assertIn("breakout_retest", strategy["concepts"])
+        self.assertIn("support_resistance", strategy["concepts"])
+        self.assertEqual([item["value"] for item in strategy["timeframes"]], [15])
+        self.assertEqual(
+            strategy["source_evidence"]["related_frames"][0]["path"],
+            "frames/setup.jpg"
+        )
+        self.assertTrue(lesson_database.approve_strategy_record(pending[0]["id"]))
+
+    def test_strong_strategy_record_links_to_its_saved_trading_rule(self):
+        lesson_database.save_lesson_with_rules(
+            "Linked strong strategy",
+            [],
+            {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"},
+            [],
+            [{
+                "rule_text": "If price reaches support, wait for confirmation.",
+                "confidence_level": "strong",
+                "start": 3.0,
+                "end": 6.0
+            }],
+            market_type="forex"
+        )
+
+        with sqlite3.connect(self.database_path) as connection:
+            rule_id = connection.execute(
+                "SELECT id FROM trading_rules"
+            ).fetchone()[0]
+        pending_strategy = lesson_database.get_strategy_records("pending")[0]
+        self.assertEqual(pending_strategy["strategy"]["source_rule_id"], rule_id)
+        self.assertTrue(lesson_database.approve_strategy_record(pending_strategy["id"]))
+        with sqlite3.connect(self.database_path) as connection:
+            verified = connection.execute(
+                "SELECT verified FROM trading_rules WHERE id = ?",
+                (rule_id,)
+            ).fetchone()[0]
+        self.assertEqual(verified, 1)
+
+    def test_lesson_ingestion_archives_otc_strategy_as_excluded(self):
+        lesson_database.save_lesson_with_rules(
+            "OTC strategy lesson",
+            [],
+            {},
+            [],
+            [{"rule_text": "Gap filling after an error candle.", "confidence_level": "review"}],
+            market_type="otc"
+        )
+
+        self.assertEqual(lesson_database.get_strategy_records("pending"), [])
+        excluded = lesson_database.get_strategy_records("excluded")
+        self.assertEqual(len(excluded), 1)
+        self.assertFalse(excluded[0]["strategy"]["eligible_for_strategy_learning"])
+        with sqlite3.connect(self.database_path) as connection:
+            trading_rule_count = connection.execute(
+                "SELECT COUNT(*) FROM trading_rules"
+            ).fetchone()[0]
+            review_candidate_count = connection.execute(
+                "SELECT COUNT(*) FROM rule_candidates"
+            ).fetchone()[0]
+        self.assertEqual(trading_rule_count, 0)
+        self.assertEqual(review_candidate_count, 0)
+
+    def test_lesson_ingestion_rejects_unsupported_market_type_before_saving(self):
+        with self.assertRaises(ValueError):
+            lesson_database.save_lesson_with_rules(
+                "Unsupported market lesson", [], {}, [],
+                [{"rule_text": "Wait for support.", "confidence_level": "review"}],
+                market_type="crypto"
+            )
+
+        with sqlite3.connect(self.database_path) as connection:
+            count = connection.execute("SELECT COUNT(*) FROM lessons").fetchone()[0]
+        self.assertEqual(count, 0)
+
+    def test_lesson_ingestion_keeps_unspecified_market_context_pending(self):
+        lesson_database.save_lesson_with_rules(
+            "Unspecified market lesson",
+            [],
+            {},
+            [],
+            [{"rule_text": "Wait for a support retest.", "confidence_level": "review"}]
+        )
+
+        pending = lesson_database.get_strategy_records("pending")
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["strategy"]["market_type"], "unknown")
+        self.assertIsNone(pending[0]["strategy"]["eligible_for_strategy_learning"])
+
+    def test_strategy_records_are_persisted_once_with_pending_review(self):
+        lesson_id = lesson_database.save_lesson("Strategy source", [], {}, [])
+        record = {
+            "schema_version": 1,
+            "source_rule_text": "If price reaches support, wait for confirmation.",
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "needs_human_review": True,
+            "source_evidence": {"start": 4.0, "end": 8.0}
+        }
+
+        first_id = lesson_database.save_strategy_record(record)
+        second_id = lesson_database.save_strategy_record(record)
+        pending = lesson_database.get_strategy_records("pending")
+
+        self.assertEqual(first_id, second_id)
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["id"], first_id)
+        self.assertEqual(pending[0]["strategy"]["source_evidence"]["start"], 4.0)
+
+    def test_otc_strategy_record_is_excluded_and_cannot_be_approved(self):
+        lesson_id = lesson_database.save_lesson("OTC source", [], {}, [])
+        record = {
+            "source_rule_text": "Gap filling after breakout.",
+            "source_lesson_id": lesson_id,
+            "market_type": "otc",
+            "eligible_for_strategy_learning": False,
+            "human_verified": False,
+            "source_evidence": {}
+        }
+
+        record_id = lesson_database.save_strategy_record(record)
+
+        self.assertFalse(lesson_database.approve_strategy_record(record_id))
+        self.assertEqual(len(lesson_database.get_strategy_records("excluded")), 1)
+
+    def test_strategy_record_requires_existing_lesson_and_valid_metadata(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            lesson_database.save_strategy_record({
+                "source_rule_text": "Wait for support.",
+                "source_lesson_id": 999999,
+                "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+                "source_evidence": {}
+            })
+
+        lesson_id = lesson_database.save_lesson("Invalid metadata", [], {}, [])
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_record({
+                "source_rule_text": "Wait for support.",
+                "source_lesson_id": lesson_id,
+                "market_type": "forex",
+                "eligible_for_strategy_learning": 0,
+                "source_evidence": {}
+            })
+
+    def test_unknown_market_record_stays_pending_even_after_human_review(self):
+        lesson_id = lesson_database.save_lesson("Unknown market source", [], {}, [])
+        record_id = lesson_database.save_strategy_record({
+            "source_rule_text": "Wait for support.",
+            "source_lesson_id": lesson_id,
+            "market_type": "unknown",
+            "eligible_for_strategy_learning": None,
+            "human_verified": True,
+            "source_evidence": {}
+        })
+
+        self.assertFalse(lesson_database.approve_strategy_record(record_id))
+        self.assertEqual(len(lesson_database.get_strategy_records("pending")), 1)
+
+    def test_strategy_relationship_waits_for_both_parent_records_to_be_approved(self):
+        lesson_id = lesson_database.save_lesson("Relationship source", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
+        base_record = {
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {}
+        }
+        first_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="Support holds before reversal."
+        ))
+        second_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="Wait for a candle close confirmation."
+        ))
+
+        relationship = build_relationship_candidate(
+            first_id,
+            second_id,
+            "confirmation",
+            "The teacher explicitly links the close to the support reaction.",
+            lesson_id,
+            {"start": 10.0, "end": 13.0, "source_segment_index": 2, "transcript_excerpt": "Teacher explicitly links the rules.", "evidence_checked": True}
+        )
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_relationship(relationship)
+
+        self.assertTrue(lesson_database.approve_strategy_record(first_id))
+        self.assertTrue(lesson_database.approve_strategy_record(second_id))
+        relationship_id = lesson_database.save_strategy_relationship(relationship)
+
+        self.assertEqual(len(lesson_database.get_pending_strategy_relationships()), 1)
+        self.assertTrue(lesson_database.approve_strategy_relationship(relationship_id))
+        self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
+
+    def test_strategy_relationship_approval_rejects_invalid_saved_timestamps(self):
+        lesson_id = lesson_database.save_lesson("Invalid relationship timestamps", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
+        base_record = {
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {}
+        }
+        first_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="First verified strategy."
+        ))
+        second_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="Second verified strategy."
+        ))
+        self.assertTrue(lesson_database.approve_strategy_record(first_id))
+        self.assertTrue(lesson_database.approve_strategy_record(second_id))
+        relationship = build_relationship_candidate(
+            first_id, second_id, "confirmation", "Explicit teacher explanation.",
+            lesson_id, {"start": 1.0, "end": 2.0, "transcript_excerpt": "Teacher explains this relationship.", "evidence_checked": True}
+        )
+        relationship_id = lesson_database.save_strategy_relationship(relationship)
+        connection = lesson_database.connect_db()
+        try:
+            connection.execute(
+                "UPDATE strategy_relationships SET evidence_json = ? WHERE id = ?",
+                ('{"start": 2.0, "end": 2.0}', relationship_id)
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        self.assertFalse(
+            lesson_database.approve_strategy_relationship(relationship_id)
+        )
+        self.assertEqual(len(lesson_database.get_pending_strategy_relationships()), 1)
+
+    def test_rejected_or_otc_strategy_records_cannot_be_linked(self):
+        lesson_id = lesson_database.save_lesson("Excluded relationship parent", [], {}, [])
+        eligible_id = lesson_database.save_strategy_record({
+            "source_rule_text": "Eligible Forex strategy.",
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {}
+        })
+        otc_id = lesson_database.save_strategy_record({
+            "source_rule_text": "OTC-only strategy.",
+            "source_lesson_id": lesson_id,
+            "market_type": "otc",
+            "eligible_for_strategy_learning": False,
+            "human_verified": False,
+            "source_evidence": {}
+        })
+        relationship = build_relationship_candidate(
+            eligible_id, otc_id, "alternative", "Explicit relation text.",
+            lesson_id, {"start": 2.0, "end": 3.0, "transcript_excerpt": "Teacher explicitly relates these rules.", "evidence_checked": True}
+        )
+
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_relationship(relationship)
+
+    def test_pending_relationship_cannot_be_saved_before_parent_approval(self):
+        lesson_id = lesson_database.save_lesson("Pending relationship", [], {}, [])
+        base_record = {
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {}
+        }
+        first_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="First pending strategy."
+        ))
+        second_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="Second pending strategy."
+        ))
+        relationship = build_relationship_candidate(
+            first_id, second_id, "confirmation", "Explicit teacher explanation.",
+            lesson_id, {"start": 1.0, "end": 2.0}
+        )
+
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_relationship(relationship)
+
+        self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
+
+    def test_verified_relationship_cannot_be_saved_before_parent_approval(self):
+        lesson_id = lesson_database.save_lesson("Unapproved relationship", [], {}, [])
+        base_record = {
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {}
+        }
+        first_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="First strategy rule."
+        ))
+        second_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="Second strategy rule."
+        ))
+        relationship = build_relationship_candidate(
+            first_id, second_id, "prerequisite", "Explicit prerequisite.",
+            lesson_id, {"start": 1.0, "end": 2.0}, human_verified=True
+        )
+
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_relationship(relationship)
+
+    def test_strategy_relationship_preserves_evidence_and_prevents_duplicates(self):
+        lesson_id = lesson_database.save_lesson("Duplicate relationship", [], {"market_type": "forex"}, [])
+        base_record = {
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": True,
+            "source_evidence": {}
+        }
+        first_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="First approved strategy."
+        ))
+        second_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="Second approved strategy."
+        ))
+        relationship = build_relationship_candidate(
+            first_id, second_id, "continuation", "Teacher explicitly describes continuation.",
+            lesson_id, {"start": 5.0, "end": 7.0, "related_frames": ["frame.jpg"], "transcript_excerpt": "Teacher explicitly describes continuation.", "evidence_checked": True},
+            human_verified=True
+        )
+
+        first_saved = lesson_database.save_strategy_relationship(relationship)
+        second_saved = lesson_database.save_strategy_relationship(relationship)
+
+        self.assertEqual(first_saved, second_saved)
+        with sqlite3.connect(self.database_path) as connection:
+            row = connection.execute(
+                "SELECT status, evidence_json FROM strategy_relationships WHERE id = ?",
+                (first_saved,)
+            ).fetchone()
+        self.assertEqual(row[0], "approved")
+        self.assertIn("frame.jpg", row[1])
+
+    def test_strategy_record_can_be_rejected_without_deleting_evidence(self):
+        lesson_id = lesson_database.save_lesson("Rejected strategy", [], {}, [])
+        record_id = lesson_database.save_strategy_record({
+            "source_rule_text": "Wait for a weak candle to close.",
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {"start": 3.0, "end": 5.0}
+        })
+
+        self.assertTrue(lesson_database.reject_strategy_record(record_id))
+        self.assertFalse(lesson_database.reject_strategy_record(record_id))
+        rejected = lesson_database.get_strategy_records("rejected")
+        self.assertEqual(len(rejected), 1)
+        self.assertEqual(rejected[0]["strategy"]["source_evidence"]["start"], 3.0)
+
+    def test_pending_strategy_relationship_can_be_rejected(self):
+        lesson_id = lesson_database.save_lesson("Rejected relationship", [], {"market_type": "forex"}, [])
+        base_record = {
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": True,
+            "source_evidence": {}
+        }
+        first_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="First strategy."
+        ))
+        second_id = lesson_database.save_strategy_record(dict(
+            base_record, source_rule_text="Second strategy."
+        ))
+        relationship = build_relationship_candidate(
+            first_id, second_id, "alternative", "Teacher explicitly compares the two.",
+            lesson_id, {"start": 4.0, "end": 6.0, "transcript_excerpt": "Teacher explicitly compares the two.", "evidence_checked": True}
+        )
+        relationship_id = lesson_database.save_strategy_relationship(relationship)
+
+        self.assertTrue(lesson_database.reject_strategy_relationship(relationship_id))
+        self.assertFalse(lesson_database.reject_strategy_relationship(relationship_id))
+        self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
+
+    def test_strategy_record_approval_is_idempotent(self):
+        lesson_id = lesson_database.save_lesson("Strategy approval", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
+        record_id = lesson_database.save_strategy_record({
+            "source_rule_text": "Wait for a confirmed retest.",
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {}
+        })
+
+        self.assertTrue(lesson_database.approve_strategy_record(record_id))
+        self.assertFalse(lesson_database.approve_strategy_record(record_id))
+        approved = lesson_database.get_strategy_records("approved")
+        self.assertEqual(len(approved), 1)
+        self.assertTrue(approved[0]["strategy"]["human_verified"])
+        self.assertFalse(approved[0]["strategy"]["needs_human_review"])
+
+
+
+    def test_legacy_review_approval_is_blocked_for_unreviewed_or_non_forex_lessons(self):
+        rule = {"rule_text": "Wait for a confirmed retest.", "confidence_level": "review"}
+        unreviewed = lesson_database.save_lesson(
+            "Unreviewed Forex", [], {"market_type": "forex"}, []
+        )
+        otc = lesson_database.save_lesson(
+            "OTC lesson", [], {
+                "market_type": "otc",
+                "transcription_review_status": "reviewed_against_audio"
+            }, []
+        )
+        unknown = lesson_database.save_lesson("Unknown lesson", [], {}, [])
+
+        for lesson_id in (unreviewed, otc, unknown):
+            with self.subTest(lesson_id=lesson_id):
+                self.assertFalse(lesson_database.approve_review_rule(rule, lesson_id))
+
+        with sqlite3.connect(self.database_path) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM trading_rules").fetchone()[0],
+                0
+            )
+
+    def test_legacy_review_approval_rejects_malformed_inputs(self):
+        lesson_id = lesson_database.save_lesson("Malformed input", [], {}, [])
+        self.assertFalse(lesson_database.approve_review_rule(None, lesson_id))
+        self.assertFalse(lesson_database.approve_review_rule(
+            {"confidence_level": "review", "rule_text": " "}, lesson_id
+        ))
+        self.assertFalse(lesson_database.approve_review_rule(
+            {"confidence_level": "review", "rule_text": "Valid text"}, True
+        ))
+
+
+    def test_manual_observation_handles_non_object_lesson_metadata_safely(self):
+        lesson_id = lesson_database.save_lesson(
+            "Malformed metadata lesson", [], {"market_type": "forex"}, []
+        )
+        with sqlite3.connect(self.database_path) as connection:
+            connection.execute(
+                "UPDATE lessons SET video_info = ? WHERE id = ?",
+                ("[]", lesson_id)
+            )
+
+        result = lesson_database.save_manual_strategy_observation(
+            lesson_id,
+            "Wait for a confirmed support retest.",
+            "Teacher explains a support retest.",
+            evidence_checked=True,
+        )
+
+        self.assertTrue(result["saved"])
+        self.assertEqual(result["market_type"], "unknown")
+        self.assertEqual(result["status"], "pending")
+
+    def test_manual_observation_links_chart_frames_from_checked_time_range(self):
+        lesson_id = lesson_database.save_lesson(
+            "Manual observation frame evidence",
+            [],
+            {"market_type": "forex"},
+            [
+                {"path": "frame_10.jpg", "timestamp": 10.0},
+                {"path": "frame_12.jpg", "timestamp": 12.0},
+                {"path": "frame_bad.jpg", "timestamp": "invalid"},
+                {"path": "", "timestamp": 11.0},
+                {"path": "frame_far.jpg", "timestamp": 30.0},
+            ],
+        )
+
+        result = lesson_database.save_manual_strategy_observation(
+            lesson_id,
+            "Wait for a confirmed support retest.",
+            "Teacher explains the support retest after the level breaks.",
+            start=9,
+            end=13,
+            evidence_checked=True,
+        )
+
+        self.assertTrue(result["saved"])
+        record = lesson_database.get_strategy_records("approved")[0]["strategy"]
+        related = record["source_evidence"]["related_frames"]
+        self.assertEqual(
+            [(frame["path"], frame["match_type"]) for frame in related],
+            [
+                ("frame_10.jpg", "within_observation"),
+                ("frame_12.jpg", "within_observation"),
+            ],
+        )
+
+    def test_manual_observation_uses_nearest_chart_frame_only_within_five_seconds(self):
+        lesson_id = lesson_database.save_lesson(
+            "Manual observation nearest frame",
+            [],
+            {"market_type": "forex"},
+            [{"path": "frame_near.jpg", "timestamp": 15.0},
+             {"path": "frame_far.jpg", "timestamp": 30.0}],
+        )
+
+        result = lesson_database.save_manual_strategy_observation(
+            lesson_id,
+            "Wait for a confirmed support retest.",
+            "Teacher explains the support retest.",
+            start=10,
+            end=12,
+            evidence_checked=True,
+        )
+
+        self.assertTrue(result["saved"])
+        record = lesson_database.get_strategy_records("approved")[0]["strategy"]
+        related = record["source_evidence"]["related_frames"]
+        self.assertEqual(len(related), 1)
+        self.assertEqual(related[0]["path"], "frame_near.jpg")
+        self.assertEqual(related[0]["match_type"], "nearest_fallback")
+
+    def test_relationship_requires_checked_excerpt_and_forex_source_lesson(self):
+        forex_lesson = lesson_database.save_lesson(
+            "Forex relationship parent source", [], {"market_type": "forex"}, []
+        )
+        otc_lesson = lesson_database.save_lesson(
+            "OTC relationship source", [], {"market_type": "otc"}, []
+        )
+        base = {
+            "source_lesson_id": forex_lesson,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": True,
+            "source_evidence": {"evidence_type": "manual", "evidence_checked": True}
+        }
+        first_id = lesson_database.save_strategy_record(dict(
+            base, source_rule_text="Forex support reaction."
+        ))
+        second_id = lesson_database.save_strategy_record(dict(
+            base, source_rule_text="Forex retest confirmation."
+        ))
+
+        unchecked = build_relationship_candidate(
+            first_id, second_id, "confirmation", "Teacher links support to retest.",
+            forex_lesson,
+            {"start": 1.0, "end": 3.0,
+             "transcript_excerpt": "Teacher links support to retest.",
+             "evidence_checked": False}
+        )
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_relationship(unchecked)
+
+        otc_source = build_relationship_candidate(
+            first_id, second_id, "confirmation", "Teacher links support to retest.",
+            otc_lesson,
+            {"start": 1.0, "end": 3.0,
+             "transcript_excerpt": "Teacher links support to retest.",
+             "evidence_checked": True}
+        )
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_relationship(otc_source)
 if __name__ == "__main__":
     unittest.main()

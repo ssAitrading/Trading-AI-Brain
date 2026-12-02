@@ -62,3 +62,24 @@ Unknown details must remain marked as unknown. Do not invent thresholds, confirm
 - Do not promote a topic to a Strong/approved rule merely because its keywords appear.
 - Build labeled examples from reviewed lesson excerpts before changing the rule classifier.
 - Validate future signal logic with historical backtesting and demo/paper trading, including payout-adjusted results and drawdown. No accuracy or profitability is guaranteed.
+
+
+## Visual cross-check: short chart lesson sample (approximately 304 seconds)
+
+**Source and limits:** A separate short lesson sample was reviewed using the extracted audio in 25-second portions and eight enlarged chart frames at approximately 0, 50, 100, 140, 160, 180, 200, and 290 seconds. The audio was machine-transcribed in Urdu by Whisper and is imperfect. The frames show the same chart at selected moments, not continuous candle-by-candle footage. The notes below are therefore corroborated observations, not approved trading rules.
+
+### What the chart and audio jointly support
+
+- **Marked structure:** The teacher has drawn upper and lower horizontal reference levels and a narrow rectangular zone around the middle candle area. The exact price values are not visible in the supplied frames.
+- **Candle-point comparison (around 150–190s):** The audio discusses comparing the red candle's wick with the green candle's opening point, and then the reverse case where the green candle's wick is larger. The 160s/180s frames visibly show the teacher marking points around the green/red candle pair. This supports the existing concept of comparing wick extremes and candle opens when constructing a level/zone; it does not establish a universal formula or numerical threshold.
+- **Downward break (around 140s):** The frame at approximately 140s shows a large red candle moving down through the marked middle zone. The audio also says a full red candle broke the marked level. This is a clear example of a bearish zone break in this chart.
+- **After the break:** The following chart frames show price continuing down toward the lower horizontal level, then a strong green candle and subsequent upward movement. This illustrates that a break is followed by further price development; it does not by itself prove the precise entry or retest trigger.
+- **Retracement / later level discussion (around 200–304s):** The audio mentions a retracement candle, a low, an exit/level, and later a possible reversal point because there is no nearby next level. The exact words and timing are too noisy to define an executable entry, exit, or reversal rule. The 290s frame shows price near the lower level after a low, but does not prove the teacher's full decision process.
+
+### Items deliberately not promoted to rules
+
+- No exact wick-size comparison threshold, zone-width formula, or candle-strength definition was established.
+- No confirmed entry timing, expiry, stop-loss, profit target, or exit rule was recovered from this sample.
+- The teacher's spoken certainty claim near the end (including “100%”) is not evidence of guaranteed outcomes and must not be encoded as such.
+- Whisper output and small subtitle text are not sufficiently reliable to settle unclear phrases. Keep those candidates pending human review against the original audio/video.
+

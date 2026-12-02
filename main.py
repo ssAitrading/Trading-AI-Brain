@@ -98,6 +98,58 @@ if uploaded_file is not None:
                 st.error(f"Could not process uploaded lesson: {error}")
 
 st.divider()
+st.header("🎧 Transcript Quality Review")
+st.caption(
+    "A successful video-processing run confirms pipeline integrity, not transcript accuracy. "
+    "Machine-generated transcripts must be checked against the original audio before their "
+    "wording is used as strategy evidence."
+)
+
+transcript_lessons = get_all_lessons()
+if not transcript_lessons:
+    st.info("No saved lesson transcripts are available yet.")
+else:
+    transcript_lesson_labels = {
+        lesson[0]: f"Lesson #{lesson[0]} — {lesson[1]}"
+        for lesson in transcript_lessons
+    }
+    selected_transcript_lesson = st.selectbox(
+        "Select lesson transcript to review",
+        list(transcript_lesson_labels),
+        format_func=lambda lesson_id: transcript_lesson_labels[lesson_id],
+        key="transcript_quality_lesson_id"
+    )
+    transcript_evidence = get_lesson_evidence(selected_transcript_lesson)
+    if transcript_evidence:
+        transcript_metadata = transcript_evidence.get("video_info", {})
+        review_status = (
+            transcript_metadata.get("transcription_review_status", "review_status_unknown")
+            if isinstance(transcript_metadata, dict)
+            else "review_status_unknown"
+        )
+        if review_status == "needs_audio_review":
+            st.warning(
+                "Needs audio review: this transcript has not been confirmed against "
+                "the teacher's original recording. Do not treat it as a verified rule."
+            )
+        else:
+            st.warning(
+                "Review status is unknown for this saved lesson. Check the original "
+                "recording before relying on its transcript."
+            )
+        transcript_segments = transcript_evidence.get("transcript", [])
+        st.caption(f"Saved transcript segments: {len(transcript_segments)}")
+        with st.expander("View timestamped machine transcript"):
+            for segment in transcript_segments:
+                if not isinstance(segment, dict):
+                    continue
+                start = segment.get("start", 0)
+                end = segment.get("end", start)
+                st.write(
+                    f"[{start}s–{end}s] {segment.get('text', '')}"
+                )
+
+st.divider()
 st.header("📝 Manual Strategy Observation")
 st.caption(
     "This path does not depend on Whisper. Enter an observation only after checking "

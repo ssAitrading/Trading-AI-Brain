@@ -1119,6 +1119,8 @@ def save_manual_strategy_observation(
             video_info = json.loads(row[0]) if row[0] else {}
         except (TypeError, json.JSONDecodeError):
             video_info = {}
+        if not isinstance(video_info, dict):
+            video_info = {}
         market_type = video_info.get("market_type", "unknown")
         if market_type not in ("forex", "otc", "unknown"):
             market_type = "unknown"

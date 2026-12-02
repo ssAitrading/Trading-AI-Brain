@@ -65,7 +65,7 @@ Beam 1 output was readable in places and included plausible teacher instructions
 
 A code review found that both the legacy Rule Review action and the newer Strategy Review action could promote transcript-derived content even while the source lesson was marked `needs_audio_review`. This has now been closed fail-safe:
 
-- Rule candidates cannot be approved into verified trading rules unless their source lesson explicitly has `transcription_review_status: reviewed_against_audio`.
+- Rule candidates cannot be approved into verified trading rules unless their source lesson is explicitly Forex and has `transcription_review_status: reviewed_against_audio`; OTC and unknown-market candidates are rejected at the database boundary even if audio was checked.
 - Strategy records require either that same explicit transcript-review state or a checked manual-observation evidence record.
 - The Transcript Quality Review panel now plays the saved original extracted audio beside the timestamped transcript and provides an explicit confirmation control. It can set `reviewed_against_audio` only after the user confirms listening and checking the transcript.
 - The UI disables the corresponding approval actions when the evidence gate is not met.

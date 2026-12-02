@@ -459,7 +459,7 @@ def get_pending_rule_candidates():
             SELECT candidates.id, candidates.source_lesson_id,
                    lessons.lesson_name, candidates.rule_text,
                    candidates.evidence_json, candidates.created_at,
-                   lessons.transcript
+                   lessons.transcript, lessons.video_info
             FROM rule_candidates AS candidates
             JOIN lessons ON lessons.id = candidates.source_lesson_id
             WHERE candidates.status = 'pending'
@@ -481,6 +481,16 @@ def get_pending_rule_candidates():
                 transcript = []
             if not isinstance(transcript, list):
                 transcript = []
+
+            try:
+                video_info = json.loads(row[7]) if row[7] else {}
+            except (TypeError, json.JSONDecodeError):
+                video_info = {}
+            if not isinstance(video_info, dict):
+                video_info = {}
+            transcription_review_status = video_info.get(
+                "transcription_review_status", "review_status_unknown"
+            )
 
             # Normalize supplied frame metadata before the UI iterates it.
             if "related_frames" in evidence:
@@ -547,6 +557,7 @@ def get_pending_rule_candidates():
                 "lesson_name": row[2],
                 "rule_text": row[3],
                 "evidence": evidence,
+                "transcription_review_status": transcription_review_status,
                 "created_at": row[5]
             })
         return results
@@ -561,15 +572,32 @@ def approve_review_candidate(candidate_id):
         with connection:
             cursor = connection.cursor()
             cursor.execute("""
-                SELECT source_lesson_id, rule_text, normalized_text, evidence_json
-                FROM rule_candidates
-                WHERE id = ? AND status = 'pending'
+                SELECT candidates.source_lesson_id, candidates.rule_text,
+                       candidates.normalized_text, candidates.evidence_json,
+                       lessons.video_info
+                FROM rule_candidates AS candidates
+                JOIN lessons ON lessons.id = candidates.source_lesson_id
+                WHERE candidates.id = ? AND candidates.status = 'pending'
             """, (candidate_id,))
             candidate = cursor.fetchone()
             if candidate is None:
                 return False
 
-            lesson_id, rule_text, normalized, evidence_json = candidate
+            lesson_id, rule_text, normalized, evidence_json, video_info_json = candidate
+            # A transcript-derived candidate must not become a verified rule
+            # until a human has explicitly checked the transcript against the
+            # original audio. Missing/legacy status is deliberately fail-closed.
+            try:
+                video_info = json.loads(video_info_json) if video_info_json else {}
+            except (TypeError, json.JSONDecodeError):
+                video_info = {}
+            if (
+                not isinstance(video_info, dict)
+                or video_info.get("transcription_review_status")
+                != "reviewed_against_audio"
+            ):
+                return False
+
             # Older or manually edited database rows may contain malformed
             # text. Leave the candidate pending for inspection instead of
             # crashing or approving a non-text rule.

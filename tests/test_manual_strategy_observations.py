@@ -1,0 +1,102 @@
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import lesson_database
+
+
+class ManualStrategyObservationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.database_path = os.path.join(self.temp_dir.name, "test.db")
+        self.db_patch = patch.object(lesson_database, "DB_NAME", self.database_path)
+        self.db_patch.start()
+        lesson_database.initialize_database()
+
+    def tearDown(self):
+        self.db_patch.stop()
+        self.temp_dir.cleanup()
+
+    def make_lesson(self, market_type="forex"):
+        return lesson_database.save_lesson(
+            "Teacher lesson",
+            [],
+            {"market_type": market_type},
+            [],
+        )
+
+    def save(self, lesson_id, checked=True, **overrides):
+        values = {
+            "lesson_id": lesson_id,
+            "observation_text": "A prominent wick may act as a reaction level.",
+            "source_excerpt": "The teacher points to the long wick as a level.",
+            "start": 12.0,
+            "end": 18.0,
+            "evidence_checked": checked,
+        }
+        values.update(overrides)
+        return lesson_database.save_manual_strategy_observation(**values)
+
+    def test_checked_forex_observation_is_saved_as_reviewed_not_verified_rule(self):
+        lesson_id = self.make_lesson("forex")
+        result = self.save(lesson_id)
+
+        self.assertTrue(result["saved"])
+        self.assertEqual(result["status"], "approved")
+        records = lesson_database.get_strategy_records("approved")
+        self.assertEqual(len(records), 1)
+        strategy = records[0]["strategy"]
+        self.assertTrue(strategy["human_verified"])
+        self.assertTrue(strategy["needs_human_review"] is False)
+        self.assertEqual(
+            strategy["source_evidence"]["evidence_type"],
+            "manually_reviewed_lesson_observation",
+        )
+        self.assertEqual(strategy["source_evidence"]["start"], 12.0)
+
+    def test_unchecked_observation_stays_pending(self):
+        lesson_id = self.make_lesson("forex")
+        result = self.save(lesson_id, checked=False)
+
+        self.assertTrue(result["saved"])
+        self.assertEqual(result["status"], "pending")
+        self.assertEqual(len(lesson_database.get_strategy_records("pending")), 1)
+
+    def test_otc_observation_is_excluded_from_forex_learning(self):
+        lesson_id = self.make_lesson("otc")
+        result = self.save(lesson_id)
+
+        self.assertTrue(result["saved"])
+        self.assertEqual(result["status"], "excluded")
+        self.assertEqual(len(lesson_database.get_strategy_records("excluded")), 1)
+
+    def test_duplicate_observation_is_not_inserted_twice(self):
+        lesson_id = self.make_lesson("forex")
+        self.assertTrue(self.save(lesson_id)["saved"])
+        duplicate = self.save(
+            lesson_id,
+            observation_text="  A prominent wick may act as a reaction level.  ",
+        )
+        self.assertFalse(duplicate["saved"])
+        self.assertEqual(len(lesson_database.get_strategy_records("approved")), 1)
+
+    def test_requires_source_excerpt_and_valid_timestamp_pair(self):
+        lesson_id = self.make_lesson("forex")
+        with self.assertRaisesRegex(ValueError, "source_excerpt"):
+            self.save(lesson_id, source_excerpt=" ")
+        with self.assertRaisesRegex(ValueError, "both start and end"):
+            self.save(lesson_id, end=None)
+        with self.assertRaisesRegex(ValueError, "greater than"):
+            self.save(lesson_id, start=20, end=10)
+
+    def test_rejects_unknown_lesson_and_invalid_verification_flag(self):
+        with self.assertRaisesRegex(ValueError, "does not exist"):
+            self.save(9999)
+        lesson_id = self.make_lesson("forex")
+        with self.assertRaisesRegex(TypeError, "evidence_checked"):
+            self.save(lesson_id, evidence_checked="yes")
+
+
+if __name__ == "__main__":
+    unittest.main()

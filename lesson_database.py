@@ -632,6 +632,7 @@ def approve_review_candidate(candidate_id):
                 video_info = {}
             if (
                 not isinstance(video_info, dict)
+                or video_info.get("market_type") != "forex"
                 or video_info.get("transcription_review_status")
                 != "reviewed_against_audio"
             ):

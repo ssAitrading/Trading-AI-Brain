@@ -117,8 +117,8 @@ class StrategyUnderstandingTests(unittest.TestCase):
 
     def test_detects_teacher_lesson_level_wick_and_opening_point_terms(self):
         text = (
-            "ریڈ کنڈل کی وک بڑی ہے۔ گرین کنڈل کا اوپننگ پونٹ لیا۔ "
-            "دونوں کو کمپریزن کرو کہ کس کا وک بڑا ہے۔"
+            "یہ لیول میں نے بنایا۔ ریڈ کنڈل کی وک بڑی ہے۔ "
+            "گرین کنڈل کا اوپننگ پونٹ لیا۔ دونوں کو کمپریزن کرو۔"
         )
         concepts = detect_strategy_concepts(text)
         for concept in (

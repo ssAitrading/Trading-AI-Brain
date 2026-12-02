@@ -96,6 +96,30 @@ class ManualStrategyObservationTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_transcript_review_status_requires_explicit_boolean_and_persists(self):
+        lesson_id = self.make_lesson("forex")
+        self.assertTrue(
+            lesson_database.set_transcription_review_status(lesson_id, True)
+        )
+        evidence = lesson_database.get_lesson_evidence(lesson_id)
+        self.assertEqual(
+            evidence["video_info"]["transcription_review_status"],
+            "reviewed_against_audio",
+        )
+        self.assertTrue(
+            lesson_database.set_transcription_review_status(lesson_id, False)
+        )
+        evidence = lesson_database.get_lesson_evidence(lesson_id)
+        self.assertEqual(
+            evidence["video_info"]["transcription_review_status"],
+            "needs_audio_review",
+        )
+        with self.assertRaises(TypeError):
+            lesson_database.set_transcription_review_status(lesson_id, "yes")
+        self.assertFalse(
+            lesson_database.set_transcription_review_status(9999, True)
+        )
+
     def test_checked_forex_observation_is_saved_as_reviewed_not_verified_rule(self):
         lesson_id = self.make_lesson("forex")
         result = self.save(lesson_id)

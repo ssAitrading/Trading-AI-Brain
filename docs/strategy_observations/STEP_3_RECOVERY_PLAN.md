@@ -114,3 +114,7 @@ Step 3 can be considered functionally complete only when all of the following ho
 5. Run one end-to-end check per track; do not rerun expensive full-video experiments for every code change.
 
 **Not in scope:** trade execution, live alerts, backtesting, or promoting these lesson hypotheses to verified trading rules.
+
+## Manual observation evidence workflow — 2026-12-02
+
+The manual observation form now selects the source lesson before opening the form and plays that exact lesson's saved extracted audio beside the entry fields. When the reviewer marks evidence as checked, both start and end timestamps are required by the UI. This reduces the risk of recording an observation against a different lesson or approving an untimestamped recollection. The database still retains its validation and Forex/OTC safeguards; a human-reviewed observation is not a profitability claim.

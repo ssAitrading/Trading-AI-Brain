@@ -202,12 +202,38 @@ else:
         lesson[0]: f"Lesson #{lesson[0]} — {lesson[1]}"
         for lesson in manual_lessons
     }
-    with st.form("manual_strategy_observation_form"):
-        manual_lesson_id = st.selectbox(
-            "Source lesson",
-            list(manual_lesson_labels),
-            format_func=lambda lesson_id: manual_lesson_labels[lesson_id],
+    manual_lesson_id = st.selectbox(
+        "Source lesson",
+        list(manual_lesson_labels),
+        format_func=lambda lesson_id: manual_lesson_labels[lesson_id],
+        key="manual_observation_lesson_id",
+    )
+    manual_source_evidence = get_lesson_evidence(manual_lesson_id)
+    manual_source_metadata = (
+        manual_source_evidence.get("video_info", {})
+        if isinstance(manual_source_evidence, dict)
+        else {}
+    )
+    manual_artifacts = (
+        manual_source_metadata.get("lesson_artifacts", {})
+        if isinstance(manual_source_metadata, dict)
+        else {}
+    )
+    manual_audio_path = (
+        manual_artifacts.get("audio_path")
+        if isinstance(manual_artifacts, dict)
+        else None
+    )
+    if isinstance(manual_audio_path, str) and os.path.isfile(manual_audio_path):
+        st.caption("Listen to this exact lesson before recording the observation.")
+        st.audio(manual_audio_path)
+    else:
+        st.warning(
+            "Saved extracted audio is unavailable. Check the original source video "
+            "and enter the exact timestamps before confirming evidence."
         )
+
+    with st.form("manual_strategy_observation_form"):
         manual_observation = st.text_area(
             "Your structured observation of what the teacher explains",
             placeholder="Example: In an established downtrend, the teacher compares the current candle's low and high with the previous candle...",
@@ -216,23 +242,31 @@ else:
             "Source wording / short context checked against the original video",
             placeholder="Enter the teacher's actual words or a concise checked excerpt.",
         )
-        manual_start = st.text_input("Source start time in seconds (optional)")
-        manual_end = st.text_input("Source end time in seconds (optional)")
+        manual_start = st.text_input("Source start time in seconds")
+        manual_end = st.text_input("Source end time in seconds")
         manual_evidence_checked = st.checkbox(
-            "I checked this observation and source excerpt against the original video.",
+            "I checked this observation, excerpt, and timestamps against the original video.",
         )
         manual_submit = st.form_submit_button("Save observation for Strategy Understanding")
 
     if manual_submit:
         try:
-            saved = save_manual_strategy_observation(
-                manual_lesson_id,
-                manual_observation,
-                manual_excerpt,
-                start=manual_start.strip() or None,
-                end=manual_end.strip() or None,
-                evidence_checked=manual_evidence_checked,
-            )
+            if manual_evidence_checked and (
+                not manual_start.strip() or not manual_end.strip()
+            ):
+                st.error(
+                    "Checked evidence requires both start and end timestamps. "
+                    "Use the timestamps from the selected lesson audio."
+                )
+            else:
+                saved = save_manual_strategy_observation(
+                    manual_lesson_id,
+                    manual_observation,
+                    manual_excerpt,
+                    start=manual_start.strip() or None,
+                    end=manual_end.strip() or None,
+                    evidence_checked=manual_evidence_checked,
+                )
             if not saved["saved"]:
                 st.warning("This observation already exists for the selected lesson.")
             elif saved["status"] == "approved":

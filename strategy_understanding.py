@@ -189,7 +189,7 @@ CONCEPT_PATTERNS = {
     ),
     "low_high_structure": (
         r"(?<!\w)(?:higher|lower)\s+(?:high|low)(?!\w)",
-        r"(?<!\w)(?:new\s+)?(?:high|low)(?!\w)",
+        r"(?<!\w)new\s+(?:high|low)(?!\w)",
         r"(?<!\w)(?:نیا\s*)?لو\s*(?:بنایا|بنائے|بنا)(?!\w)",
         r"(?<!\w)ہائی\s*(?:بنایا|بنائے|بنا)(?!\w)",
         r"(?<!\w)new\s+low(?!\w)",

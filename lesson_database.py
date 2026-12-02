@@ -1359,6 +1359,25 @@ def save_strategy_relationship(relationship):
     try:
         with connection:
             cursor = connection.cursor()
+            if evidence.get("evidence_checked") is not True:
+                raise ValueError("relationship source evidence must be explicitly checked")
+            if not isinstance(evidence.get("transcript_excerpt"), str) or not evidence["transcript_excerpt"].strip():
+                raise ValueError("relationship evidence must include the checked source excerpt")
+
+            cursor.execute(
+                "SELECT video_info FROM lessons WHERE id = ?",
+                (lesson_id,)
+            )
+            lesson_row = cursor.fetchone()
+            if lesson_row is None:
+                raise ValueError("relationship source lesson does not exist")
+            try:
+                lesson_info = json.loads(lesson_row[0]) if lesson_row[0] else {}
+            except (TypeError, json.JSONDecodeError):
+                lesson_info = {}
+            if not isinstance(lesson_info, dict) or lesson_info.get("market_type") != "forex":
+                raise ValueError("strategy relationships require a Forex source lesson")
+
             cursor.execute("""
                 SELECT id, status FROM strategy_records
                 WHERE id IN (?, ?)

@@ -271,6 +271,10 @@ class LessonProcessorTests(unittest.TestCase):
 
         self.assertTrue(success, message)
         self.assertEqual(save_lesson.call_args.args[-1], "forex")
+        self.assertEqual(
+            save_lesson.call_args.args[2]["transcription_review_status"],
+            "needs_audio_review"
+        )
         import json
         result_path = next(
             os.path.join(root, name)
@@ -281,6 +285,10 @@ class LessonProcessorTests(unittest.TestCase):
         with open(result_path, encoding="utf-8") as result_file:
             result = json.load(result_file)
         self.assertEqual(result["video_info"]["market_type"], "forex")
+        self.assertEqual(
+            result["video_info"]["transcription_review_status"],
+            "needs_audio_review"
+        )
 
     def test_invalid_market_type_stops_before_database_initialization(self):
         with patch.object(lesson_processor, "initialize_database") as initialize:

@@ -1,7 +1,7 @@
 # Step 3 Recovery Plan — Separate Strategy Understanding from ASR Quality
 
-**Status:** partially implemented; Step 3 is not complete.  
-**Latest implementation check (2026-12-02):** machine-generated lesson transcripts are now tagged `needs_audio_review`, and the app has a timestamped transcript review panel. CI passed for commit `f9745a2733fdf966189a65def079821ad56aa86a`. This is a review safeguard, not proof of ASR accuracy or a completed strategy-learning system.  
+**Status:** implementation safeguards and review workflow are in place; final real-lesson evidence validation remains outstanding.  
+**Latest implementation check (2026-12-02):** CI passed on the Step 3 pull-request merge after approval-gate and relationship-evidence hardening (164 unit tests). Manual observations, transcript review, Forex/OTC isolation, strategy records, and relationship mapping are implemented. This is not proof of ASR accuracy or a completed strategy-learning system; one teacher lesson still needs human source review.  
 **Branch:** `step-3-strategy-understanding`
 
 ## Problem confirmed in the current pipeline
@@ -74,6 +74,15 @@ A code review found that both the legacy Rule Review action and the newer Strate
 
 This prevents unreviewed ASR text from becoming verified knowledge. It does not solve transcript accuracy, and a human must still check the original recording before providing usable strategy observations.
 
+## Additional relationship evidence gate — 2026-12-02
+
+Strategy relationship persistence now requires all of the following at the database boundary:
+- the source lesson exists and is explicitly classified as Forex;
+- the relationship evidence contains a non-empty checked source excerpt;
+- the evidence includes the explicit `evidence_checked: true` attestation;
+- both parent strategy records already have approved status.
+
+The relationship form records the checked-evidence attestation. OTC/unknown lessons and unchecked excerpts cannot create a relationship, even if the caller bypasses the UI. Regression tests cover these rejection paths.
 ## Safety gates
 
 1. Poor or uncertain ASR text is marked `needs_audio_review`; it must not silently become a strategy rule.

@@ -474,12 +474,33 @@ else:
                         caption=f"Linked chart frame at {frame.get('timestamp', '?')}s"
                     )
 
+        source_evidence = strategy.get("source_evidence", {})
+        manual_evidence_checked = (
+            isinstance(source_evidence, dict)
+            and source_evidence.get("evidence_type")
+            == "manually_reviewed_lesson_observation"
+            and source_evidence.get("evidence_checked") is True
+        )
+        transcript_checked = (
+            item.get("transcription_review_status")
+            == "reviewed_against_audio"
+        )
+        approval_evidence_ready = manual_evidence_checked or transcript_checked
+        if not approval_evidence_ready:
+            st.warning(
+                "Approval locked: check the original audio and save a checked "
+                "manual observation before approving this interpretation."
+            )
+
         approve_col, reject_col = st.columns(2)
         with approve_col:
             if st.button(
                 "Approve strategy",
                 key=f"approve_strategy_{item['id']}",
-                disabled=strategy.get("eligible_for_strategy_learning") is not True
+                disabled=(
+                    strategy.get("eligible_for_strategy_learning") is not True
+                    or not approval_evidence_ready
+                )
             ):
                 if approve_strategy_record(item["id"]):
                     st.success("Strategy interpretation approved.")

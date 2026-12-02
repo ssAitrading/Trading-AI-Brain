@@ -25,7 +25,7 @@ def _load_model(model_size, device, compute_type):
 
 def transcribe_audio(
     audio_path,
-    language="ur",
+    language="hi",
     model_size=None,
     device="cpu",
     compute_type="int8",
@@ -34,9 +34,9 @@ def transcribe_audio(
     """
     Transcribe lesson audio into timestamped segments.
 
-    Defaults preserve the existing Urdu/small/beam-5 behavior. For controlled
+    Defaults use Hindi/small/beam-5 for the current Hindi-speaking teacher. For controlled
     real-audio comparisons, environment variables can override the defaults:
-      TRADING_AI_WHISPER_LANGUAGE=auto|ur|en
+      TRADING_AI_WHISPER_LANGUAGE=auto|hi|ur|en
       TRADING_AI_WHISPER_MODEL=small|medium|large-v3
       TRADING_AI_WHISPER_BEAM_SIZE=5
 
@@ -81,7 +81,7 @@ def transcribe_audio(
     model = _load_model(model_size, device, compute_type)
 
     # Real-audio comparisons showed that forcing a trading vocabulary prompt
-    # can reduce Urdu transcription accuracy. Keep it opt-in until a labeled
+    # can reduce transcription accuracy. Keep it opt-in until a labeled
     # teacher-audio benchmark demonstrates a consistent improvement.
     transcribe_options = {
         "language": language,
@@ -89,7 +89,7 @@ def transcribe_audio(
         "condition_on_previous_text": False,
         # Keep clear teacher speech even when Whisper assigns a high no-speech
         # probability; a prior real-audio diagnostic found this avoids dropped
-        # 30-second regions in Urdu lesson recordings.
+        # 30-second regions in teacher lesson recordings.
         "no_speech_threshold": None
     }
     if use_prompt in {"1", "true", "yes"}:

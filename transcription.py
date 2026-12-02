@@ -86,7 +86,11 @@ def transcribe_audio(
     transcribe_options = {
         "language": language,
         "beam_size": beam_size,
-        "condition_on_previous_text": False
+        "condition_on_previous_text": False,
+        # Keep clear teacher speech even when Whisper assigns a high no-speech
+        # probability; a prior real-audio diagnostic found this avoids dropped
+        # 30-second regions in Urdu lesson recordings.
+        "no_speech_threshold": None
     }
     if use_prompt in {"1", "true", "yes"}:
         transcribe_options["initial_prompt"] = TRADING_TERMS_PROMPT

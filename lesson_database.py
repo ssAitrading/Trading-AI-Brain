@@ -1136,13 +1136,21 @@ def get_strategy_records(status=None):
         cursor = connection.cursor()
         if status is None:
             cursor.execute("""
-                SELECT id, structured_json, status, created_at
-                FROM strategy_records ORDER BY id
+                SELECT strategy_records.id, strategy_records.structured_json,
+                       strategy_records.status, strategy_records.created_at,
+                       lessons.video_info
+                FROM strategy_records
+                JOIN lessons ON lessons.id = strategy_records.source_lesson_id
+                ORDER BY strategy_records.id
             """)
         else:
             cursor.execute("""
-                SELECT id, structured_json, status, created_at
-                FROM strategy_records WHERE status = ? ORDER BY id
+                SELECT strategy_records.id, strategy_records.structured_json,
+                       strategy_records.status, strategy_records.created_at,
+                       lessons.video_info
+                FROM strategy_records
+                JOIN lessons ON lessons.id = strategy_records.source_lesson_id
+                WHERE strategy_records.status = ? ORDER BY strategy_records.id
             """, (status,))
 
         results = []
@@ -1153,10 +1161,19 @@ def get_strategy_records(status=None):
                 structured = {}
             if not isinstance(structured, dict):
                 structured = {}
+            try:
+                video_info = json.loads(row[4]) if row[4] else {}
+            except (TypeError, json.JSONDecodeError):
+                video_info = {}
+            if not isinstance(video_info, dict):
+                video_info = {}
             results.append({
                 "id": row[0],
                 "strategy": structured,
                 "status": row[2],
+                "transcription_review_status": video_info.get(
+                    "transcription_review_status", "review_status_unknown"
+                ),
                 "created_at": row[3],
             })
         return results
@@ -1174,9 +1191,11 @@ def approve_strategy_record(record_id):
         with connection:
             cursor = connection.cursor()
             cursor.execute("""
-                SELECT source_rule_id, structured_json
+                SELECT strategy_records.source_rule_id,
+                       strategy_records.structured_json, lessons.video_info
                 FROM strategy_records
-                WHERE id = ? AND status = 'pending'
+                JOIN lessons ON lessons.id = strategy_records.source_lesson_id
+                WHERE strategy_records.id = ? AND strategy_records.status = 'pending'
             """, (record_id,))
             row = cursor.fetchone()
             if row is None:
@@ -1192,6 +1211,26 @@ def approve_strategy_record(record_id):
                 structured.get("market_type") != "forex"
                 or structured.get("eligible_for_strategy_learning") is not True
             ):
+                return False
+
+            try:
+                video_info = json.loads(row[2]) if row[2] else {}
+            except (TypeError, json.JSONDecodeError):
+                video_info = {}
+            if not isinstance(video_info, dict):
+                video_info = {}
+            source_evidence = structured.get("source_evidence", {})
+            manual_evidence_checked = (
+                isinstance(source_evidence, dict)
+                and source_evidence.get("evidence_type")
+                == "manually_reviewed_lesson_observation"
+                and source_evidence.get("evidence_checked") is True
+            )
+            transcript_checked = (
+                video_info.get("transcription_review_status")
+                == "reviewed_against_audio"
+            )
+            if not (manual_evidence_checked or transcript_checked):
                 return False
 
             structured["human_verified"] = True

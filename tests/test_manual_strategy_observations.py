@@ -43,6 +43,49 @@ class ManualStrategyObservationTests(unittest.TestCase):
         values.update(overrides)
         return lesson_database.save_manual_strategy_observation(**values)
 
+    def test_unreviewed_asr_candidate_cannot_be_approved_as_verified_rule(self):
+        lesson_database.save_lesson_with_rules(
+            "Unreviewed ASR lesson",
+            [{"start": 1.0, "end": 2.0, "text": "Wait for a strong candle."}],
+            {
+                "market_type": "forex",
+                "transcription_review_status": "needs_audio_review",
+            },
+            [],
+            [{
+                "rule_text": "Wait for a strong candle before entering a trade.",
+                "confidence_level": "review",
+                "start": 1.0,
+                "end": 2.0,
+                "source_segment_index": 0,
+                "sentence_index": 0,
+                "related_frames": [],
+                "occurrences": [],
+            }],
+            "forex",
+        )
+        candidates = lesson_database.get_pending_rule_candidates()
+        self.assertEqual(len(candidates), 1)
+        self.assertEqual(
+            candidates[0]["transcription_review_status"], "needs_audio_review"
+        )
+        self.assertFalse(
+            lesson_database.approve_review_candidate(candidates[0]["id"])
+        )
+
+        connection = lesson_database.connect_db()
+        try:
+            cursor = connection.cursor()
+            cursor.execute("SELECT COUNT(*) FROM trading_rules WHERE verified = 1")
+            self.assertEqual(cursor.fetchone()[0], 0)
+            cursor.execute(
+                "SELECT status FROM rule_candidates WHERE id = ?",
+                (candidates[0]["id"],),
+            )
+            self.assertEqual(cursor.fetchone()[0], "pending")
+        finally:
+            connection.close()
+
     def test_checked_forex_observation_is_saved_as_reviewed_not_verified_rule(self):
         lesson_id = self.make_lesson("forex")
         result = self.save(lesson_id)

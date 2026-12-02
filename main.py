@@ -267,17 +267,17 @@ else:
                     end=manual_end.strip() or None,
                     evidence_checked=manual_evidence_checked,
                 )
-            if not saved["saved"]:
-                st.warning("This observation already exists for the selected lesson.")
-            elif saved["status"] == "approved":
-                st.success(
-                    "Human-reviewed observation saved to Strategy Understanding. "
-                    "This does not mark it as a verified/profitable trading rule."
-                )
-            elif saved["status"] == "excluded":
-                st.warning("Saved as excluded because the source lesson is marked OTC.")
-            else:
-                st.info("Saved as pending human review; Forex eligibility or source verification is incomplete.")
+                if not saved["saved"]:
+                    st.warning("This observation already exists for the selected lesson.")
+                elif saved["status"] == "approved":
+                    st.success(
+                        "Human-reviewed observation saved to Strategy Understanding. "
+                        "This does not mark it as a verified/profitable trading rule."
+                    )
+                elif saved["status"] == "excluded":
+                    st.warning("Saved as excluded because the source lesson is marked OTC.")
+                else:
+                    st.info("Saved as pending human review; Forex eligibility or source verification is incomplete.")
         except (TypeError, ValueError) as error:
             st.error(str(error))
 

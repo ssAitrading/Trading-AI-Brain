@@ -48,7 +48,7 @@ class TranscriptionTests(unittest.TestCase):
             }
         ])
 
-    def test_passes_hindi_default_and_trading_prompt_to_model(self):
+    def test_passes_urdu_default_and_trading_prompt_to_model(self):
         model = FakeWhisperModel([])
         with patch.dict(os.environ, {}, clear=True), patch.object(
             transcription, "_load_model", return_value=model
@@ -57,7 +57,7 @@ class TranscriptionTests(unittest.TestCase):
 
         audio_path, options = model.call_args
         self.assertEqual(audio_path, "lesson.wav")
-        self.assertEqual(options["language"], "hi")
+        self.assertEqual(options["language"], "ur")
         self.assertNotIn("initial_prompt", options)
         self.assertEqual(options["beam_size"], 5)
         self.assertIsNone(options["no_speech_threshold"])

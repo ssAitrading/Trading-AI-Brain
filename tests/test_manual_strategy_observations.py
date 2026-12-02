@@ -73,6 +73,16 @@ class ManualStrategyObservationTests(unittest.TestCase):
             lesson_database.approve_review_candidate(candidates[0]["id"])
         )
 
+        pending_strategies = lesson_database.get_strategy_records("pending")
+        self.assertEqual(len(pending_strategies), 1)
+        self.assertEqual(
+            pending_strategies[0]["transcription_review_status"],
+            "needs_audio_review",
+        )
+        self.assertFalse(
+            lesson_database.approve_strategy_record(pending_strategies[0]["id"])
+        )
+
         connection = lesson_database.connect_db()
         try:
             cursor = connection.cursor()

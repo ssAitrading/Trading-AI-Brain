@@ -22,6 +22,7 @@ from lesson_database import (
     reject_strategy_relationship,
     save_strategy_relationship,
     save_manual_strategy_observation,
+    set_transcription_review_status,
 )
 
 
@@ -127,16 +128,34 @@ else:
             if isinstance(transcript_metadata, dict)
             else "review_status_unknown"
         )
-        if review_status == "needs_audio_review":
-            st.warning(
-                "Needs audio review: this transcript has not been confirmed against "
-                "the teacher's original recording. Do not treat it as a verified rule."
-            )
+        if review_status == "reviewed_against_audio":
+            st.success("Transcript explicitly checked against the original audio.")
         else:
             st.warning(
-                "Review status is unknown for this saved lesson. Check the original "
-                "recording before relying on its transcript."
+                "Transcript not yet confirmed against the original audio. "
+                "Do not treat it as verified strategy evidence."
             )
+
+        artifact_info = (
+            transcript_metadata.get("lesson_artifacts", {})
+            if isinstance(transcript_metadata, dict)
+            else {}
+        )
+        audio_path = (
+            artifact_info.get("audio_path")
+            if isinstance(artifact_info, dict)
+            else None
+        )
+        audio_available = (
+            isinstance(audio_path, str) and bool(audio_path)
+            and os.path.isfile(audio_path)
+        )
+        if audio_available:
+            st.caption("Listen to the original extracted lesson audio before confirming.")
+            st.audio(audio_path)
+        else:
+            st.warning("Original extracted audio is not available at its saved path.")
+
         transcript_segments = transcript_evidence.get("transcript", [])
         st.caption(f"Saved transcript segments: {len(transcript_segments)}")
         with st.expander("View timestamped machine transcript"):
@@ -148,6 +167,25 @@ else:
                 st.write(
                     f"[{start}s–{end}s] {segment.get('text', '')}"
                 )
+
+        if review_status != "reviewed_against_audio":
+            audio_checked = st.checkbox(
+                "I listened to the original audio and confirmed this transcript is accurate.",
+                key=f"audio_checked_{selected_transcript_lesson}",
+                disabled=not audio_available,
+            )
+            if st.button(
+                "Confirm transcript after audio review",
+                key=f"confirm_transcript_{selected_transcript_lesson}",
+                disabled=not audio_checked or not audio_available,
+            ):
+                if set_transcription_review_status(
+                    selected_transcript_lesson, True
+                ):
+                    st.success("Transcript review status updated.")
+                    st.rerun()
+                else:
+                    st.error("Could not update transcript review status.")
 
 st.divider()
 st.header("📝 Manual Strategy Observation")

@@ -429,6 +429,38 @@ else:
 
 
 st.divider()
+st.header("📘 Approved Strategy Knowledge")
+st.caption(
+    "These are human-reviewed interpretations, not proof of profitability or verified trade signals."
+)
+
+approved_knowledge = get_strategy_records("approved")
+if not approved_knowledge:
+    st.info("No strategy interpretations have been approved yet.")
+else:
+    for approved_item in approved_knowledge:
+        approved_strategy = approved_item["strategy"]
+        st.subheader(f"Strategy #{approved_item['id']}")
+        st.write(approved_strategy.get("source_rule_text", ""))
+        st.caption(
+            f"Market: {approved_strategy.get('market_type', 'unknown')} · "
+            f"Concepts: {', '.join(approved_strategy.get('concepts', [])) or 'None'}"
+        )
+        st.write(f"Condition: {approved_strategy.get('condition') or 'Not extracted'}")
+        st.write(f"Action: {approved_strategy.get('action') or 'Not extracted'}")
+        approved_evidence = approved_strategy.get("source_evidence", {})
+        if isinstance(approved_evidence, dict):
+            excerpt = approved_evidence.get("source_excerpt")
+            if isinstance(excerpt, str) and excerpt.strip():
+                st.caption("Checked source wording / context:")
+                st.write(excerpt)
+            start = approved_evidence.get("start")
+            end = approved_evidence.get("end")
+            if start is not None and end is not None:
+                st.caption(f"Source timestamp: {start}s – {end}s")
+        st.divider()
+
+st.divider()
 st.header("🔗 Strategy Relationship Mapping")
 st.caption(
     "Create a relationship only when the teacher explicitly connects the two rules. "

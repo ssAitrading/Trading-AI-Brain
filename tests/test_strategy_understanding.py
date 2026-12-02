@@ -115,6 +115,42 @@ class StrategyUnderstandingTests(unittest.TestCase):
             with self.subTest(concept=concept):
                 self.assertIn(concept, concepts)
 
+    def test_detects_teacher_lesson_level_wick_and_opening_point_terms(self):
+        text = (
+            "ریڈ کنڈل کی وک بڑی ہے۔ گرین کنڈل کا اوپننگ پونٹ لیا۔ "
+            "دونوں کو کمپریزن کرو کہ کس کا وک بڑا ہے۔"
+        )
+        concepts = detect_strategy_concepts(text)
+        for concept in (
+            "level_zone",
+            "candle_opening_point",
+            "wick_comparison",
+            "wick_body_behavior",
+        ):
+            with self.subTest(concept=concept):
+                self.assertIn(concept, concepts)
+
+    def test_detects_teacher_lesson_low_and_retracement_terms(self):
+        concepts = detect_strategy_concepts(
+            "ریٹرسمن کندل نے لو بنایا تھا، پھر مارکیٹ ریورسل پوائنٹ ڈھونڈے گی۔"
+        )
+        self.assertIn("retracement_context", concepts)
+        self.assertIn("low_high_structure", concepts)
+        self.assertIn("reversal_context", concepts)
+
+    def test_does_not_infer_entry_or_exit_from_visual_concepts(self):
+        concepts = detect_strategy_concepts(
+            "ریڈ کنڈل کی وک بڑی ہے اور گرین کنڈل کا اوپننگ پونٹ لیا۔"
+        )
+        structure = extract_explicit_rule_structure(
+            "ریڈ کنڈل کی وک بڑی ہے اور گرین کنڈل کا اوپننگ پونٹ لیا۔"
+        )
+        self.assertIn("wick_comparison", concepts)
+        self.assertIn("candle_opening_point", concepts)
+        self.assertIsNone(structure["condition"])
+        self.assertIsNone(structure["action"])
+        self.assertEqual(structure["parse_status"], "unparsed")
+
     def test_unknown_or_empty_text_has_no_concepts(self):
         self.assertEqual(detect_strategy_concepts(""), [])
         self.assertEqual(detect_strategy_concepts(None), [])

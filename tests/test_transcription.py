@@ -60,6 +60,7 @@ class TranscriptionTests(unittest.TestCase):
         self.assertEqual(options["language"], "ur")
         self.assertNotIn("initial_prompt", options)
         self.assertEqual(options["beam_size"], 5)
+        self.assertIsNone(options["no_speech_threshold"])
 
     def test_allows_language_auto_detection_when_requested(self):
         model = FakeWhisperModel([])

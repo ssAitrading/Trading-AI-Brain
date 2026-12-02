@@ -54,11 +54,11 @@ Historical backtesting, performance claims, live alerts, broker integration, and
 
 ## Current implementation notes
 
-- The first strategy record layer now tags explicit concepts such as error candle, gap direction/filling, breakout, retest, support/resistance, wick/body behavior, rejection, momentum, trend, reversal, continuation, and buyer/seller pressure.
+- The first strategy record layer tags explicit concepts such as error candle, gap direction/filling, breakout, retest, support/resistance, wick/body behavior, rejection, momentum, trend, reversal, continuation, buyer/seller pressure, retracement, inside-candle behavior, Marubozu candles, large-wick levels, and market flow. Hindi auto-caption spellings from the supplied teacher lesson are covered by regression tests.
 - Explicit minute timeframes are retained with nearby analysis, entry, or confirmation roles when the wording supports them.
 - Condition/action parsing is intentionally limited to clearly marked English and Urdu clauses. Unclear sentences remain unparsed rather than being split by guesswork.
 - Strategy records are stored with lesson and chart-frame evidence. Forex records remain pending until human approval; OTC records are excluded from both trading-rule review queues and strategy learning.
 - Relationships can be recorded only after both parent strategy records are approved; new links remain pending until reviewed. Rejected or OTC records cannot be linked.
 - Relationship review displays the teacher-explanation transcript/chart evidence and the two parent records' source evidence. Approval is blocked if the relationship timestamps are missing or invalid.
 - The Streamlit review flow supports strategy approval/rejection and explicit relationship mapping.
-- GitHub Actions passes module compilation and all 148 unit tests on the current branch head (2026-12-01). The real teacher-video smoke test passed all 9 pipeline checks with explicit `--market-type forex`; it produced 1 review candidate and 0 auto-approved rules. Because the strategy parser/concept tags were refined after that video run, rerun the same smoke test after pulling the latest branch to confirm the final integrated behavior.
+- GitHub Actions passes module compilation and all 151 unit tests on commit `839b043` (2026-12-02), including regression coverage for Hindi-caption terms. The earlier real teacher-video smoke test passed all 9 pipeline checks with explicit `--market-type forex`; it produced 4 review candidates and 0 auto-approved rules. Because the parser/concept tags were refined after that video run, rerun the same smoke test after pulling the latest branch to confirm final integrated behavior.

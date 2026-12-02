@@ -186,11 +186,11 @@ CONCEPT_PATTERNS = {
     "low_high_structure": (
         r"(?<!\\w)(?:higher|lower)\\s+(?:high|low)(?!\\w)",
         r"(?<!\\w)(?:new\\s+)?(?:high|low)(?!\\w)",
-        r"لو",
-        r"ہائی",
+        r"(?<!\\w)لو(?!\\w)",
+        r"(?<!\\w)ہائی(?!\\w)",
         r"نیا\\s*لو",
         r"नया\\s*लो",
-        r"हाई",
+        r"(?<!\\w)हाई(?!\\w)",
     ),
     "strong_candle": (
         r"(?<!\w)strong\s+candle(?!\w)",

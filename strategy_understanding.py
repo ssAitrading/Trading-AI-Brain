@@ -121,10 +121,14 @@ BREAKOUT_PATTERNS = (
     r"(?<!\w)breaks?\s*out(?!\w)",
     r"(?<!\w)breakout(?!\w)",
     r"بریک\s*آؤٹ",
+    r"ब्रेक\s*आउट",
+    r"ब्रेकआउट",
 )
 RETEST_PATTERNS = (
     r"(?<!\w)retest(?!\w)",
     r"ری\s*ٹیسٹ",
+    r"री\s*टेस्ट",
+    r"रिटेस्ट",
 )
 
 TIMEFRAME_PATTERN = re.compile(

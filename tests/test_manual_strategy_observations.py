@@ -1,3 +1,4 @@
+import ast
 import os
 import tempfile
 import unittest
@@ -7,6 +8,10 @@ import lesson_database
 
 
 class ManualStrategyObservationTests(unittest.TestCase):
+    def test_streamlit_entrypoint_has_valid_python_syntax(self):
+        with open("main.py", encoding="utf-8") as source_file:
+            ast.parse(source_file.read(), filename="main.py")
+
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.database_path = os.path.join(self.temp_dir.name, "test.db")

@@ -200,6 +200,13 @@ CONCEPT_PATTERNS = {
         r"लो\s*(?:बनाया|बना)",
         r"हाई\s*(?:बनाया|बना)",
     ),
+    "multiple_confirmations": (
+        r"(?<!\\w)(?:two|2)\\s*(?:to|-|or)\\s*(?:three|3)\\s+confirmations?(?!\\w)",
+        r"(?<!\\w)(?:two|2|three|3)\\s+confirmations?(?!\\w)",
+        r"دو\\s*سے\\s*تین\\s*کنفرم(?:یشن|یشنز|ی?شن)",
+        r"2\\s*سے\\s*3\\s*کنفرم(?:یشن|یشنز|ی?شن)",
+        r"دو\\s*یا\\s*تین\\s*کنفرم(?:یشن|یشنز|ی?شن)",
+    ),
     "strong_candle": (
         r"(?<!\w)strong\s+candle(?!\w)",
         r"سٹرونگ\s*(?:کینڈل|کندل)",

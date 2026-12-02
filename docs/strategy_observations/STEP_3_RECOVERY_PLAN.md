@@ -67,6 +67,7 @@ A code review found that both the legacy Rule Review action and the newer Strate
 
 - Rule candidates cannot be approved into verified trading rules unless their source lesson explicitly has `transcription_review_status: reviewed_against_audio`.
 - Strategy records require either that same explicit transcript-review state or a checked manual-observation evidence record.
+- The Transcript Quality Review panel now plays the saved original extracted audio beside the timestamped transcript and provides an explicit confirmation control. It can set `reviewed_against_audio` only after the user confirms listening and checking the transcript.
 - The UI disables the corresponding approval actions when the evidence gate is not met.
 - Missing/legacy review status is treated as unreviewed, not implicitly trusted.
 - A regression test covers both approval paths.

@@ -96,6 +96,39 @@ class ManualStrategyObservationTests(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_otc_candidate_stays_blocked_even_if_audio_was_reviewed(self):
+        lesson_id = self.make_lesson("otc")
+        lesson_database.set_transcription_review_status(lesson_id, True)
+        connection = lesson_database.connect_db()
+        try:
+            cursor = connection.cursor()
+            cursor.execute(
+                """
+                INSERT INTO rule_candidates
+                (source_lesson_id, rule_text, normalized_text, evidence_json)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    lesson_id,
+                    "Wait for a confirmed breakout before entering.",
+                    "wait for a confirmed breakout before entering.",
+                    "{}",
+                ),
+            )
+            candidate_id = cursor.lastrowid
+            connection.commit()
+        finally:
+            connection.close()
+
+        self.assertFalse(lesson_database.approve_review_candidate(candidate_id))
+        connection = lesson_database.connect_db()
+        try:
+            cursor = connection.cursor()
+            cursor.execute("SELECT COUNT(*) FROM trading_rules")
+            self.assertEqual(cursor.fetchone()[0], 0)
+        finally:
+            connection.close()
+
     def test_transcript_review_status_requires_explicit_boolean_and_persists(self):
         lesson_id = self.make_lesson("forex")
         self.assertTrue(

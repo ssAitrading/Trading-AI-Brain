@@ -377,6 +377,20 @@ else:
 
         evidence = strategy.get("source_evidence", {})
         if isinstance(evidence, dict):
+            evidence_type = evidence.get("evidence_type")
+            if evidence_type == "manually_reviewed_lesson_observation":
+                st.caption(
+                    "Source type: manually entered observation · "
+                    + (
+                        "Original lesson checked"
+                        if evidence.get("evidence_checked")
+                        else "Original lesson check still required"
+                    )
+                )
+                source_excerpt = evidence.get("source_excerpt")
+                if isinstance(source_excerpt, str) and source_excerpt.strip():
+                    st.caption("Source wording / context:")
+                    st.write(source_excerpt)
             start = evidence.get("start")
             end = evidence.get("end")
             if start is not None or end is not None:

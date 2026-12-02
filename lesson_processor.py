@@ -150,6 +150,9 @@ def process_lesson(video_path, lesson_name="Trading Lesson", market_type=None):
 
         video_metadata = dict(info)
         video_metadata["market_type"] = market_type or "unknown"
+        # A successful ASR/persistence pipeline does not prove that the teacher's
+        # words were understood correctly. Require source review for every ASR transcript.
+        video_metadata["transcription_review_status"] = "needs_audio_review"
         video_metadata["lesson_artifacts"] = {
             "artifact_directory": output_folder,
             "audio_path": audio_path,

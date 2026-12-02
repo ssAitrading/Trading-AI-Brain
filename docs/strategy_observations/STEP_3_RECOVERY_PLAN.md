@@ -61,6 +61,18 @@ Beam 1 output was readable in places and included plausible teacher instructions
 
 **Interim conclusion:** Medium/Urdu/Beam 1 is a candidate for further evaluation only. Do not change production defaults from small/Hindi/Beam 5 on this evidence alone. The existing `TRADING_AI_WHISPER_LANGUAGE`, `TRADING_AI_WHISPER_MODEL`, and `TRADING_AI_WHISPER_BEAM_SIZE` environment overrides already allow controlled tests without a code-default change. Next benchmark step: obtain a human-checked reference transcript for these clips and score the alternatives against it; avoid more unlabelled timing-only runs.
 
+## Additional approval gate — 2026-12-02
+
+A code review found that both the legacy Rule Review action and the newer Strategy Review action could promote transcript-derived content even while the source lesson was marked `needs_audio_review`. This has now been closed fail-safe:
+
+- Rule candidates cannot be approved into verified trading rules unless their source lesson explicitly has `transcription_review_status: reviewed_against_audio`.
+- Strategy records require either that same explicit transcript-review state or a checked manual-observation evidence record.
+- The UI disables the corresponding approval actions when the evidence gate is not met.
+- Missing/legacy review status is treated as unreviewed, not implicitly trusted.
+- A regression test covers both approval paths.
+
+This prevents unreviewed ASR text from becoming verified knowledge. It does not solve transcript accuracy, and a human must still check the original recording before providing usable strategy observations.
+
 ## Safety gates
 
 1. Poor or uncertain ASR text is marked `needs_audio_review`; it must not silently become a strategy rule.

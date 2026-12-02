@@ -986,6 +986,115 @@ def save_strategy_record(record):
         connection.close()
 
 
+
+def save_manual_strategy_observation(
+    lesson_id,
+    observation_text,
+    source_excerpt,
+    start=None,
+    end=None,
+    evidence_checked=False,
+):
+    """Save a manually reviewed lesson observation without depending on ASR candidates.
+
+    This is a human-reviewed interpretation, not a verified/profitable trading rule.
+    """
+    if isinstance(lesson_id, bool) or not isinstance(lesson_id, int) or lesson_id <= 0:
+        raise ValueError("lesson_id must be a positive integer")
+    if not isinstance(observation_text, str) or len(observation_text.strip()) < 10:
+        raise ValueError("observation_text must contain at least 10 characters")
+    if not isinstance(source_excerpt, str) or len(source_excerpt.strip()) < 5:
+        raise ValueError("source_excerpt must contain the checked source wording/context")
+    if not isinstance(evidence_checked, bool):
+        raise TypeError("evidence_checked must be a boolean")
+
+    def valid_time(value, label):
+        if value is None or value == "":
+            return None
+        if isinstance(value, bool):
+            raise ValueError(f"{label} must be a non-negative number")
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f"{label} must be a non-negative number")
+        if not math.isfinite(number) or number < 0:
+            raise ValueError(f"{label} must be a non-negative number")
+        return number
+
+    start_value = valid_time(start, "start")
+    end_value = valid_time(end, "end")
+    if (start_value is None) != (end_value is None):
+        raise ValueError("Provide both start and end timestamps, or neither")
+    if start_value is not None and end_value <= start_value:
+        raise ValueError("end timestamp must be greater than start timestamp")
+
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            "SELECT video_info FROM lessons WHERE id = ?",
+            (lesson_id,),
+        )
+        row = cursor.fetchone()
+        if row is None:
+            raise ValueError("Source lesson does not exist")
+        try:
+            video_info = json.loads(row[0]) if row[0] else {}
+        except (TypeError, json.JSONDecodeError):
+            video_info = {}
+        market_type = video_info.get("market_type", "unknown")
+        if market_type not in ("forex", "otc", "unknown"):
+            market_type = "unknown"
+
+        evidence = {
+            "evidence_type": "manually_reviewed_lesson_observation",
+            "source_excerpt": source_excerpt.strip(),
+            "evidence_checked": evidence_checked,
+            "start": start_value,
+            "end": end_value,
+            "related_frames": [],
+            "occurrences": [],
+        }
+        candidate = {
+            "rule_text": observation_text.strip(),
+            "confidence_level": "manual_observation",
+            "source_lesson_id": lesson_id,
+            "evidence": evidence,
+        }
+        from strategy_understanding import build_strategy_record
+        strategy = build_strategy_record(
+            candidate,
+            market_type=market_type,
+            human_verified=evidence_checked,
+        )
+        strategy["source_evidence"].update(evidence)
+        status = (
+            "excluded" if strategy["eligible_for_strategy_learning"] is False
+            else "approved" if evidence_checked and strategy["eligible_for_strategy_learning"] is True
+            else "pending"
+        )
+        normalized = " ".join(observation_text.casefold().split())
+        cursor.execute("""
+            INSERT OR IGNORE INTO strategy_records
+            (source_rule_id, source_lesson_id, source_rule_text,
+             normalized_text, structured_json, status)
+            VALUES (NULL, ?, ?, ?, ?, ?)
+        """, (
+            lesson_id,
+            observation_text.strip(),
+            normalized,
+            json.dumps(strategy, ensure_ascii=False, allow_nan=False),
+            status,
+        ))
+        inserted = cursor.rowcount == 1
+        connection.commit()
+        return {"saved": inserted, "status": status, "market_type": market_type}
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
 def get_strategy_records(status=None):
     """Return stored strategy records, optionally filtered by review status."""
     allowed_statuses = {"pending", "approved", "rejected", "excluded"}

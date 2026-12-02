@@ -1109,7 +1109,7 @@ def save_manual_strategy_observation(
     try:
         cursor = connection.cursor()
         cursor.execute(
-            "SELECT video_info FROM lessons WHERE id = ?",
+            "SELECT video_info, frames FROM lessons WHERE id = ?",
             (lesson_id,),
         )
         row = cursor.fetchone()
@@ -1121,9 +1121,58 @@ def save_manual_strategy_observation(
             video_info = {}
         if not isinstance(video_info, dict):
             video_info = {}
+        try:
+            lesson_frames = json.loads(row[1]) if row[1] else []
+        except (TypeError, json.JSONDecodeError):
+            lesson_frames = []
+        if not isinstance(lesson_frames, list):
+            lesson_frames = []
         market_type = video_info.get("market_type", "unknown")
         if market_type not in ("forex", "otc", "unknown"):
             market_type = "unknown"
+
+        related_frames = []
+        if start_value is not None:
+            valid_frames = []
+            for frame in lesson_frames:
+                if not isinstance(frame, dict):
+                    continue
+                frame_path = frame.get("path")
+                if not isinstance(frame_path, str) or not frame_path.strip():
+                    continue
+                try:
+                    frame_time = float(frame.get("timestamp"))
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if not math.isfinite(frame_time) or frame_time < 0:
+                    continue
+                valid_frames.append({
+                    "path": frame_path,
+                    "timestamp": frame_time,
+                })
+
+            related_frames = [
+                {
+                    **frame,
+                    "match_type": "within_observation",
+                }
+                for frame in valid_frames
+                if start_value <= frame["timestamp"] <= end_value
+            ]
+            if not related_frames and valid_frames:
+                midpoint = (start_value + end_value) / 2
+                nearest = min(
+                    valid_frames,
+                    key=lambda frame: abs(frame["timestamp"] - midpoint),
+                )
+                if abs(nearest["timestamp"] - midpoint) <= 5.0:
+                    related_frames = [{
+                        **nearest,
+                        "match_type": "nearest_fallback",
+                        "offset_from_observation_midpoint_seconds": round(
+                            nearest["timestamp"] - midpoint, 3
+                        ),
+                    }]
 
         evidence = {
             "evidence_type": "manually_reviewed_lesson_observation",
@@ -1131,7 +1180,7 @@ def save_manual_strategy_observation(
             "evidence_checked": evidence_checked,
             "start": start_value,
             "end": end_value,
-            "related_frames": [],
+            "related_frames": related_frames,
             "occurrences": [],
         }
         candidate = {

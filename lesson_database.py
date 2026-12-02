@@ -1143,7 +1143,7 @@ def save_manual_strategy_observation(
         from strategy_understanding import build_strategy_record
         strategy = build_strategy_record(
             candidate,
-            market_type=market_type,
+            market_type=market_type if market_type in ("forex", "otc") else None,
             human_verified=evidence_checked,
         )
         strategy["source_evidence"].update(evidence)

@@ -213,6 +213,45 @@ def get_lesson_evidence(lesson_id):
         connection.close()
 
 
+
+def set_transcription_review_status(lesson_id, reviewed_against_audio):
+    """Persist an explicit human decision after listening to the source audio."""
+    if isinstance(lesson_id, bool) or not isinstance(lesson_id, int) or lesson_id <= 0:
+        raise ValueError("lesson_id must be a positive integer")
+    if not isinstance(reviewed_against_audio, bool):
+        raise TypeError("reviewed_against_audio must be a boolean")
+
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("SELECT video_info FROM lessons WHERE id = ?", (lesson_id,))
+        row = cursor.fetchone()
+        if row is None:
+            return False
+        try:
+            video_info = json.loads(row[0]) if row[0] else {}
+        except (TypeError, json.JSONDecodeError):
+            video_info = {}
+        if not isinstance(video_info, dict):
+            video_info = {}
+        video_info["transcription_review_status"] = (
+            "reviewed_against_audio"
+            if reviewed_against_audio
+            else "needs_audio_review"
+        )
+        cursor.execute(
+            "UPDATE lessons SET video_info = ? WHERE id = ?",
+            (json.dumps(video_info, ensure_ascii=False, allow_nan=False), lesson_id),
+        )
+        connection.commit()
+        return cursor.rowcount == 1
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def get_all_lessons():
     connection = connect_db()
     cursor = connection.cursor()

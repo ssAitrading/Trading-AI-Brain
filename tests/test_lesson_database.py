@@ -232,7 +232,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(count, 0)
 
     def test_review_rule_approval_saves_verified_rule_for_existing_lesson(self):
-        lesson_id = lesson_database.save_lesson("Approval source", [], {}, [])
+        lesson_id = lesson_database.save_lesson("Approval source", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
         rule = {
             "rule_text": "Wait for confirmation after a breakout.",
             "confidence_level": "review"
@@ -270,7 +270,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
 
     def test_review_rule_cannot_be_approved_twice(self):
-        lesson_id = lesson_database.save_lesson("Duplicate approval", [], {}, [])
+        lesson_id = lesson_database.save_lesson("Duplicate approval", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
         rule = {
             "rule_text": "Wait for confirmation after a breakout.",
             "confidence_level": "review"

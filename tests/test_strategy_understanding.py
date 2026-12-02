@@ -141,6 +141,8 @@ class StrategyUnderstandingTests(unittest.TestCase):
     def test_avoids_common_urdu_false_positive_for_low(self):
         self.assertNotIn("low_high_structure", detect_strategy_concepts("یہ چیز آپ کو لو دے رہا ہوں۔"))
         self.assertIn("low_high_structure", detect_strategy_concepts("مارکیٹ نے نیا لو بنایا۔"))
+        self.assertNotIn("low_high_structure", detect_strategy_concepts("Take it low and move on."))
+        self.assertIn("low_high_structure", detect_strategy_concepts("Price made a new low."))
 
     def test_avoids_urdu_substring_false_positive_for_wick(self):
         self.assertNotIn("wick_body_behavior", detect_strategy_concepts("وکالت کا لفظ یہاں آیا۔"))

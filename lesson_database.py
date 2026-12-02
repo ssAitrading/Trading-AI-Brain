@@ -705,42 +705,53 @@ def reject_review_candidate(candidate_id):
 
 
 def approve_review_rule(rule, lesson_id):
-    if rule.get("confidence_level") != "review":
+    """Legacy approval entry point with the same fail-closed gate as the review queue."""
+    if not isinstance(rule, dict) or rule.get("confidence_level") != "review":
         print("Only Review Rules can be approved here.")
         return False
+    if isinstance(lesson_id, bool) or not isinstance(lesson_id, int) or lesson_id <= 0:
+        return False
+
+    rule_text = rule.get("rule_text")
+    if not isinstance(rule_text, str) or not rule_text.strip():
+        return False
+    normalized = " ".join(rule_text.casefold().split())
 
     connection = connect_db()
     try:
         with connection:
             cursor = connection.cursor()
-
-            cursor.execute("SELECT 1 FROM lessons WHERE id = ?", (lesson_id,))
-            if cursor.fetchone() is None:
+            cursor.execute("SELECT video_info FROM lessons WHERE id = ?", (lesson_id,))
+            lesson = cursor.fetchone()
+            if lesson is None:
                 print("Source lesson does not exist; review rule was not saved.")
                 return False
-
-            rule_text = rule["rule_text"]
-            normalized = " ".join(rule_text.casefold().split())
+            try:
+                video_info = json.loads(lesson[0]) if lesson[0] else {}
+            except (TypeError, json.JSONDecodeError):
+                video_info = {}
+            if (
+                not isinstance(video_info, dict)
+                or video_info.get("market_type") != "forex"
+                or video_info.get("transcription_review_status") != "reviewed_against_audio"
+            ):
+                print("Review rule blocked: source must be reviewed Forex audio.")
+                return False
 
             cursor.execute("SELECT id, rule_description FROM trading_rules")
             existing_rules = {
                 " ".join(row[1].casefold().split()): row[0]
                 for row in cursor.fetchall()
+                if isinstance(row[1], str) and row[1].strip()
             }
 
             if normalized in existing_rules:
                 rule_id = existing_rules[normalized]
-                cursor.execute(
-                    "UPDATE trading_rules SET verified = 1 WHERE id = ?",
-                    (rule_id,)
-                )
-                evidence_added = _save_rule_evidence(
-                    cursor, rule_id, lesson_id, rule
-                )
+                cursor.execute("UPDATE trading_rules SET verified = 1 WHERE id = ?", (rule_id,))
+                evidence_added = _save_rule_evidence(cursor, rule_id, lesson_id, rule)
                 message = (
                     "Duplicate Review Rule Linked and Verified!"
-                    if evidence_added
-                    else "Review Rule Evidence Already Linked."
+                    if evidence_added else "Review Rule Evidence Already Linked."
                 )
             else:
                 cursor.execute("""
@@ -749,9 +760,7 @@ def approve_review_rule(rule, lesson_id):
                     VALUES (?, ?, ?, ?)
                 """, (rule_text[:100], rule_text, lesson_id, 1))
                 rule_id = cursor.lastrowid
-                evidence_added = _save_rule_evidence(
-                    cursor, rule_id, lesson_id, rule
-                )
+                evidence_added = _save_rule_evidence(cursor, rule_id, lesson_id, rule)
                 message = "Review Rule Approved and Saved!"
 
         print(message)

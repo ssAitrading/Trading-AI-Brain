@@ -680,7 +680,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_pending_rule_candidates(), [])
 
     def test_direct_review_approval_stores_lesson_evidence(self):
-        lesson_id = lesson_database.save_lesson("Direct approval lesson", [], {}, [])
+        lesson_id = lesson_database.save_lesson("Direct approval lesson", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
         rule = {
             "rule_text": "Wait for the candle to close beyond resistance.",
             "confidence_level": "review",
@@ -710,7 +710,10 @@ class LessonDatabaseTests(unittest.TestCase):
             [{"rule_text": rule_text, "confidence_level": "strong"}]
         )
         second_lesson = lesson_database.save_lesson(
-            "Direct duplicate lesson", [], {}, []
+            "Direct duplicate lesson", [], {
+                "market_type": "forex",
+                "transcription_review_status": "reviewed_against_audio"
+            }, []
         )
         rule = {
             "rule_text": rule_text,
@@ -1455,6 +1458,40 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertTrue(approved[0]["strategy"]["human_verified"])
         self.assertFalse(approved[0]["strategy"]["needs_human_review"])
 
+
+
+    def test_legacy_review_approval_is_blocked_for_unreviewed_or_non_forex_lessons(self):
+        rule = {"rule_text": "Wait for a confirmed retest.", "confidence_level": "review"}
+        unreviewed = lesson_database.save_lesson(
+            "Unreviewed Forex", [], {"market_type": "forex"}, []
+        )
+        otc = lesson_database.save_lesson(
+            "OTC lesson", [], {
+                "market_type": "otc",
+                "transcription_review_status": "reviewed_against_audio"
+            }, []
+        )
+        unknown = lesson_database.save_lesson("Unknown lesson", [], {}, [])
+
+        for lesson_id in (unreviewed, otc, unknown):
+            with self.subTest(lesson_id=lesson_id):
+                self.assertFalse(lesson_database.approve_review_rule(rule, lesson_id))
+
+        with sqlite3.connect(self.database_path) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM trading_rules").fetchone()[0],
+                0
+            )
+
+    def test_legacy_review_approval_rejects_malformed_inputs(self):
+        lesson_id = lesson_database.save_lesson("Malformed input", [], {}, [])
+        self.assertFalse(lesson_database.approve_review_rule(None, lesson_id))
+        self.assertFalse(lesson_database.approve_review_rule(
+            {"confidence_level": "review", "rule_text": " "}, lesson_id
+        ))
+        self.assertFalse(lesson_database.approve_review_rule(
+            {"confidence_level": "review", "rule_text": "Valid text"}, True
+        ))
 
 if __name__ == "__main__":
     unittest.main()

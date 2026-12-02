@@ -43,6 +43,23 @@ Do not repeatedly run full 37-minute comparisons on the Codespace CPU. First bui
 
 No model/prompt/language setting should be selected based on language probability or a visually plausible transcript alone. Choose it by comparison with the checked reference clips.
 
+
+#### Interim Codespace experiment — 2026-12-02
+
+Two 20-second clips from the same lesson were tested with faster-whisper Medium, forced Urdu, CPU int8:
+
+| Clip | Beam size | Observed processing time |
+|---|---:|---:|
+| 160–180 sec | 5 | Not recorded |
+| 160–180 sec | 1 | 99.5 sec |
+| 60–80 sec | 5 | 142.9 sec |
+| 60–80 sec | 1 | 28.6 sec |
+| 60–80 sec | 1, `cpu_threads=2` | 28.8 sec |
+
+Beam 1 output was readable in places and included plausible teacher instructions (wait for a strong candle, require two or three confirmations), but no human-checked reference transcript exists for either clip. The runs also show highly variable timing, so these measurements do **not** establish a reliable speedup or accuracy improvement. Explicitly setting two CPU threads did not improve the second clip's observed time.
+
+**Interim conclusion:** Medium/Urdu/Beam 1 is a candidate for further evaluation only. Do not change production defaults from small/Hindi/Beam 5 on this evidence alone. The existing `TRADING_AI_WHISPER_LANGUAGE`, `TRADING_AI_WHISPER_MODEL`, and `TRADING_AI_WHISPER_BEAM_SIZE` environment overrides already allow controlled tests without a code-default change. Next benchmark step: obtain a human-checked reference transcript for these clips and score the alternatives against it; avoid more unlabelled timing-only runs.
+
 ## Safety gates
 
 1. Poor or uncertain ASR text is marked `needs_audio_review`; it must not silently become a strategy rule.

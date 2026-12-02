@@ -138,6 +138,18 @@ class StrategyUnderstandingTests(unittest.TestCase):
         self.assertIn("low_high_structure", concepts)
         self.assertIn("reversal_context", concepts)
 
+    def test_avoids_common_urdu_false_positive_for_low(self):
+        self.assertNotIn("low_high_structure", detect_strategy_concepts("یہ چیز آپ کو لو دے رہا ہوں۔"))
+        self.assertIn("low_high_structure", detect_strategy_concepts("مارکیٹ نے نیا لو بنایا۔"))
+
+    def test_avoids_urdu_substring_false_positive_for_wick(self):
+        self.assertNotIn("wick_body_behavior", detect_strategy_concepts("وکالت کا لفظ یہاں آیا۔"))
+        self.assertIn("wick_body_behavior", detect_strategy_concepts("ریڈ کینڈل کی وک بڑی ہے۔"))
+
+    def test_requires_candle_context_for_bare_opening_word(self):
+        self.assertNotIn("candle_opening_point", detect_strategy_concepts("اوپننگ ہوئی تو مارکیٹ اوپر گئی۔"))
+        self.assertIn("candle_opening_point", detect_strategy_concepts("ریڈ کندل کی اوپننگ اوپر سے ہوئی۔"))
+
     def test_does_not_infer_entry_or_exit_from_visual_concepts(self):
         concepts = detect_strategy_concepts(
             "ریڈ کنڈل کی وک بڑی ہے اور گرین کنڈل کا اوپننگ پونٹ لیا۔"

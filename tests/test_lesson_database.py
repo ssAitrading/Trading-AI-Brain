@@ -1493,5 +1493,27 @@ class LessonDatabaseTests(unittest.TestCase):
             {"confidence_level": "review", "rule_text": "Valid text"}, True
         ))
 
+
+    def test_manual_observation_handles_non_object_lesson_metadata_safely(self):
+        lesson_id = lesson_database.save_lesson(
+            "Malformed metadata lesson", [], {"market_type": "forex"}, []
+        )
+        with sqlite3.connect(self.database_path) as connection:
+            connection.execute(
+                "UPDATE lessons SET video_info = ? WHERE id = ?",
+                ("[]", lesson_id)
+            )
+
+        result = lesson_database.save_manual_strategy_observation(
+            lesson_id,
+            "Wait for a confirmed support retest.",
+            "Teacher explains a support retest.",
+            evidence_checked=True,
+        )
+
+        self.assertTrue(result["saved"])
+        self.assertEqual(result["market_type"], "unknown")
+        self.assertEqual(result["status"], "pending")
+
 if __name__ == "__main__":
     unittest.main()

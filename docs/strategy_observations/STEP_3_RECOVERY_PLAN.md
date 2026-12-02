@@ -1,7 +1,7 @@
 # Step 3 Recovery Plan — Separate Strategy Understanding from ASR Quality
 
 **Status:** implementation safeguards and review workflow are in place; final real-lesson evidence validation remains outstanding.  
-**Latest implementation check (2026-12-02):** CI passed on the Step 3 pull-request merge after approval-gate and relationship-evidence hardening (164 unit tests). Manual observations, transcript review, Forex/OTC isolation, strategy records, and relationship mapping are implemented. This is not proof of ASR accuracy or a completed strategy-learning system; one teacher lesson still needs human source review.  
+**Latest implementation check (2026-12-02):** CI passed on the Step 3 pull-request merge after approval-gate and relationship-evidence hardening (168 unit tests in the latest full local suite). Manual observations, transcript review, Forex/OTC isolation, strategy records, and relationship mapping are implemented. This is not proof of ASR accuracy or a completed strategy-learning system; one teacher lesson still needs human source review.  
 **Branch:** `step-3-strategy-understanding`
 
 ## Problem confirmed in the current pipeline
@@ -59,7 +59,7 @@ Two 20-second clips from the same lesson were tested with faster-whisper Medium,
 
 Beam 1 output was readable in places and included plausible teacher instructions (wait for a strong candle, require two or three confirmations), but no human-checked reference transcript exists for either clip. The runs also show highly variable timing, so these measurements do **not** establish a reliable speedup or accuracy improvement. Explicitly setting two CPU threads did not improve the second clip's observed time.
 
-**Interim conclusion:** Medium/Urdu/Beam 1 is a candidate for further evaluation only. Do not change production defaults from small/Hindi/Beam 5 on this evidence alone. The existing `TRADING_AI_WHISPER_LANGUAGE`, `TRADING_AI_WHISPER_MODEL`, and `TRADING_AI_WHISPER_BEAM_SIZE` environment overrides already allow controlled tests without a code-default change. Next benchmark step: obtain a human-checked reference transcript for these clips and score the alternatives against it; avoid more unlabelled timing-only runs.
+**Interim conclusion:** Medium/Urdu/Beam 1 is a candidate for further evaluation only. Production defaults were subsequently changed from Hindi to Urdu (`small` / Urdu / beam 5) because the teacher's speech was being emitted in Devanagari under the Hindi setting. A forced-Urdu run on the existing five-minute lesson audio produced 69 segments in Urdu script, but the wording still contained substantial recognition errors and unrelated text. This script improvement is not an accuracy benchmark and does not authorize automatic rule extraction. The existing `TRADING_AI_WHISPER_LANGUAGE`, `TRADING_AI_WHISPER_MODEL`, and `TRADING_AI_WHISPER_BEAM_SIZE` overrides allow controlled tests. Next benchmark step: obtain a human-checked reference transcript for selected clips and score alternatives against it; avoid more unlabelled timing-only runs.
 
 ## Additional approval gate — 2026-12-02
 

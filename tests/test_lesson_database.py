@@ -1515,5 +1515,45 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(result["market_type"], "unknown")
         self.assertEqual(result["status"], "pending")
 
+    def test_relationship_requires_checked_excerpt_and_forex_source_lesson(self):
+        forex_lesson = lesson_database.save_lesson(
+            "Forex relationship parent source", [], {"market_type": "forex"}, []
+        )
+        otc_lesson = lesson_database.save_lesson(
+            "OTC relationship source", [], {"market_type": "otc"}, []
+        )
+        base = {
+            "source_lesson_id": forex_lesson,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": True,
+            "source_evidence": {"evidence_type": "manual", "evidence_checked": True}
+        }
+        first_id = lesson_database.save_strategy_record(dict(
+            base, source_rule_text="Forex support reaction."
+        ))
+        second_id = lesson_database.save_strategy_record(dict(
+            base, source_rule_text="Forex retest confirmation."
+        ))
+
+        unchecked = build_relationship_candidate(
+            first_id, second_id, "confirmation", "Teacher links support to retest.",
+            forex_lesson,
+            {"start": 1.0, "end": 3.0,
+             "transcript_excerpt": "Teacher links support to retest.",
+             "evidence_checked": False}
+        )
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_relationship(unchecked)
+
+        otc_source = build_relationship_candidate(
+            first_id, second_id, "confirmation", "Teacher links support to retest.",
+            otc_lesson,
+            {"start": 1.0, "end": 3.0,
+             "transcript_excerpt": "Teacher links support to retest.",
+             "evidence_checked": True}
+        )
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_relationship(otc_source)
 if __name__ == "__main__":
     unittest.main()

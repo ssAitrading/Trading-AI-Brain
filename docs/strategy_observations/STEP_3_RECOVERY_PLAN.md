@@ -118,3 +118,7 @@ Step 3 can be considered functionally complete only when all of the following ho
 ## Manual observation evidence workflow — 2026-12-02
 
 The manual observation form now selects the source lesson before opening the form and plays that exact lesson's saved extracted audio beside the entry fields. When the reviewer marks evidence as checked, both start and end timestamps are required by the UI. This reduces the risk of recording an observation against a different lesson or approving an untimestamped recollection. The database still retains its validation and Forex/OTC safeguards; a human-reviewed observation is not a profitability claim.
+
+## Timestamp-linked chart evidence — 2026-12-02
+
+Manual observations now attach chart frames from the selected lesson when frame timestamps fall inside the checked observation interval. If no frame falls inside, the nearest valid frame is attached only when it is within five seconds of the interval midpoint. Invalid frame metadata is ignored. Tests cover interval matching and the bounded nearest-frame fallback. These links provide visual context; the reviewer must still verify the chart and spoken explanation together.

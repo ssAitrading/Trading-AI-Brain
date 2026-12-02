@@ -1,0 +1,76 @@
+# Step 3 Recovery Plan — Separate Strategy Understanding from ASR Quality
+
+**Status:** design decision; not an implementation or a claim that Step 3 is complete.  
+**Branch:** `step-3-strategy-understanding`
+
+## Problem confirmed in the current pipeline
+
+The current lesson path is:
+
+1. Extract the complete audio track.
+2. Send the complete WAV to one Whisper call (`transcription.py`).
+3. Link transcript segments to frames extracted every 10 seconds.
+4. Run keyword/condition heuristics over transcript text (`rule_extractor.py`).
+5. Build strategy records from those extracted text candidates (`strategy_understanding.py`).
+
+The latest real-media run passed its storage, timestamp, frame-link, market-scope, and OTC-isolation checks, but its transcript was visibly unreliable. Those checks validate pipeline integrity, **not** whether the teacher's words were understood correctly. Therefore transcript-derived candidates must not be treated as a faithful representation of the lesson.
+
+## Decision: two independent tracks
+
+### Track A — Strategy Understanding (must not wait for perfect ASR)
+
+Use teacher lesson material that has been manually supplied or reviewed as the source of strategy knowledge. For each lesson, preserve:
+
+- lesson scope (Forex / OTC / unknown), topic, and applicable trend regime;
+- each observation/hypothesis in plain language;
+- explicit conditions, action/interpretation, confirmation, and invalidation where actually stated;
+- source timestamp(s), transcript/caption excerpt, and relevant chart-frame reference(s), when available;
+- ambiguity, exceptions, counterexamples, and confidence status;
+- validation state: `observation`, `candidate`, `human_reviewed`, `tested`, `verified`.
+
+Do not convert a paraphrased observation into a trade instruction unless the source explicitly supports that instruction. Keep the existing downtrend lesson hypotheses H1–H6 as **unverified observations**, not approved rules. Keep OTC excluded from Forex learning.
+
+### Track B — Audio Transcription (quality improvement in parallel)
+
+Do not repeatedly run full 37-minute comparisons on the Codespace CPU. First build a small, reproducible benchmark from a few teacher-audio clips with known reference wording:
+
+- select short clips that cover clear Hindi/Hinglish speech, English trading terms, and difficult/noisy speech;
+- record human-checked reference text for each clip;
+- compare small-model language modes (forced Hindi, forced Urdu, auto) on the exact same clips;
+- compare whole-clip transcription with short-window transcription only after the baseline is reproducible;
+- if the local model remains materially inaccurate, evaluate a different ASR provider/model rather than endlessly tuning Whisper;
+- store timestamps in original-video coordinates and test overlap deduplication before enabling chunking in production.
+
+No model/prompt/language setting should be selected based on language probability or a visually plausible transcript alone. Choose it by comparison with the checked reference clips.
+
+## Safety gates
+
+1. Poor or uncertain ASR text is marked `needs_audio_review`; it must not silently become a strategy rule.
+2. Keyword matches are discovery hints only. They are not proof that a teacher stated a condition or action.
+3. No automatic Strong promotion from an unverified transcript.
+4. Preserve the original transcript and diagnostics; never overwrite source evidence with corrected/paraphrased text.
+5. Keep teacher claims such as “100%” / “sure shot” as attributed claims, never as measured probabilities or stake-sizing instructions.
+6. Preserve contradictions: e.g. gaps do not always fill immediately; a candle closing inside another candle is not a standalone signal; levels can become inactive during strong flow.
+
+## Step 3 completion criteria
+
+Step 3 can be considered functionally complete only when all of the following hold:
+
+- a lesson can be represented as structured observations/hypotheses even if its ASR transcript is poor;
+- every observation retains provenance and explicit market scope;
+- ambiguous, contradictory, or unsupported statements remain pending review;
+- concept/timeframe/condition parsing does not invent missing details;
+- Forex and OTC records remain isolated;
+- the review interface exposes source evidence and validation state;
+- unit tests cover these behaviors and the real-media smoke test checks integrity separately from transcription quality;
+- at least one lesson's structured understanding has been checked against the teacher-provided source material.
+
+## Immediate implementation order
+
+1. Add a structured, provenance-preserving lesson-observation input path that does not depend on Whisper candidates.
+2. Add an explicit transcript quality/review state; distinguish “pipeline succeeded” from “transcript understood”.
+3. Update the review UI and tests to display/review both manually checked observations and ASR-derived candidates without conflating them.
+4. Build the small audio benchmark and use its results to decide whether to keep/tune Whisper or replace it.
+5. Run one end-to-end check per track; do not rerun expensive full-video experiments for every code change.
+
+**Not in scope:** trade execution, live alerts, backtesting, or promoting these lesson hypotheses to verified trading rules.

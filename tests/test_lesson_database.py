@@ -456,7 +456,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
     def test_approving_pending_candidate_saves_verified_rule(self):
         lesson_id = lesson_database.save_lesson_with_rules(
-            "Approve queue lesson", [], {"transcription_review_status": "reviewed_against_audio"}, [],
+            "Approve queue lesson", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [],
             [{
                 "rule_text": "Wait for confirmation after a breakout.",
                 "confidence_level": "review",
@@ -487,7 +487,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
     def test_approved_review_candidate_evidence_can_be_retrieved(self):
         lesson_id = lesson_database.save_lesson_with_rules(
-            "Evidence retrieval lesson", [], {"transcription_review_status": "reviewed_against_audio"}, [],
+            "Evidence retrieval lesson", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [],
             [{
                 "rule_text": "Wait for a candle close after the breakout.",
                 "confidence_level": "review",
@@ -521,7 +521,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{"rule_text": rule_text, "confidence_level": "strong"}]
         )
         second_lesson = lesson_database.save_lesson_with_rules(
-            "Supporting review lesson", [], {"transcription_review_status": "reviewed_against_audio"}, [],
+            "Supporting review lesson", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [],
             [{
                 "rule_text": rule_text,
                 "confidence_level": "review",
@@ -883,7 +883,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
     def test_review_candidate_approval_survives_malformed_evidence_json(self):
         lesson_id = lesson_database.save_lesson(
-            "Malformed approval evidence", [], {"transcription_review_status": "reviewed_against_audio"}, []
+            "Malformed approval evidence", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, []
         )
         rule_text = "Wait for confirmation after a breakout."
         with sqlite3.connect(self.database_path) as connection:
@@ -1037,7 +1037,7 @@ class LessonDatabaseTests(unittest.TestCase):
         lesson_id = lesson_database.save_lesson_with_rules(
             "Forex strategy lesson",
             [{"start": 10.0, "end": 15.0, "text": "Breakout and retest on 15m at support."}],
-            {"transcription_review_status": "reviewed_against_audio"},
+            {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"},
             [],
             [{
                 "rule_text": "On 15m trend, wait for breakout and retest at support.",
@@ -1069,7 +1069,7 @@ class LessonDatabaseTests(unittest.TestCase):
         lesson_database.save_lesson_with_rules(
             "Linked strong strategy",
             [],
-            {"transcription_review_status": "reviewed_against_audio"},
+            {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"},
             [],
             [{
                 "rule_text": "If price reaches support, wait for confirmation.",
@@ -1217,7 +1217,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(len(lesson_database.get_strategy_records("pending")), 1)
 
     def test_strategy_relationship_waits_for_both_parent_records_to_be_approved(self):
-        lesson_id = lesson_database.save_lesson("Relationship source", [], {"transcription_review_status": "reviewed_against_audio"}, [])
+        lesson_id = lesson_database.save_lesson("Relationship source", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
         base_record = {
             "source_lesson_id": lesson_id,
             "market_type": "forex",
@@ -1252,7 +1252,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
 
     def test_strategy_relationship_approval_rejects_invalid_saved_timestamps(self):
-        lesson_id = lesson_database.save_lesson("Invalid relationship timestamps", [], {"transcription_review_status": "reviewed_against_audio"}, [])
+        lesson_id = lesson_database.save_lesson("Invalid relationship timestamps", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
         base_record = {
             "source_lesson_id": lesson_id,
             "market_type": "forex",
@@ -1438,7 +1438,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
 
     def test_strategy_record_approval_is_idempotent(self):
-        lesson_id = lesson_database.save_lesson("Strategy approval", [], {"transcription_review_status": "reviewed_against_audio"}, [])
+        lesson_id = lesson_database.save_lesson("Strategy approval", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
         record_id = lesson_database.save_strategy_record({
             "source_rule_text": "Wait for a confirmed retest.",
             "source_lesson_id": lesson_id,

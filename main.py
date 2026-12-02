@@ -21,6 +21,7 @@ from lesson_database import (
     reject_strategy_record,
     reject_strategy_relationship,
     save_strategy_relationship,
+    save_manual_strategy_observation,
 )
 
 
@@ -95,6 +96,66 @@ if uploaded_file is not None:
                     st.error(message)
             except Exception as error:
                 st.error(f"Could not process uploaded lesson: {error}")
+
+st.divider()
+st.header("📝 Manual Strategy Observation")
+st.caption(
+    "This path does not depend on Whisper. Enter an observation only after checking "
+    "the teacher's original lesson; it remains separate from verified trading rules."
+)
+
+manual_lessons = get_all_lessons()
+if not manual_lessons:
+    st.info("Process or add a lesson before recording a manual observation.")
+else:
+    manual_lesson_labels = {
+        lesson[0]: f"Lesson #{lesson[0]} — {lesson[1]}"
+        for lesson in manual_lessons
+    }
+    with st.form("manual_strategy_observation_form"):
+        manual_lesson_id = st.selectbox(
+            "Source lesson",
+            list(manual_lesson_labels),
+            format_func=lambda lesson_id: manual_lesson_labels[lesson_id],
+        )
+        manual_observation = st.text_area(
+            "Your structured observation of what the teacher explains",
+            placeholder="Example: In an established downtrend, the teacher compares the current candle's low and high with the previous candle...",
+        )
+        manual_excerpt = st.text_area(
+            "Source wording / short context checked against the original video",
+            placeholder="Enter the teacher's actual words or a concise checked excerpt.",
+        )
+        manual_start = st.text_input("Source start time in seconds (optional)")
+        manual_end = st.text_input("Source end time in seconds (optional)")
+        manual_evidence_checked = st.checkbox(
+            "I checked this observation and source excerpt against the original video.",
+        )
+        manual_submit = st.form_submit_button("Save observation for Strategy Understanding")
+
+    if manual_submit:
+        try:
+            saved = save_manual_strategy_observation(
+                manual_lesson_id,
+                manual_observation,
+                manual_excerpt,
+                start=manual_start.strip() or None,
+                end=manual_end.strip() or None,
+                evidence_checked=manual_evidence_checked,
+            )
+            if not saved["saved"]:
+                st.warning("This observation already exists for the selected lesson.")
+            elif saved["status"] == "approved":
+                st.success(
+                    "Human-reviewed observation saved to Strategy Understanding. "
+                    "This does not mark it as a verified/profitable trading rule."
+                )
+            elif saved["status"] == "excluded":
+                st.warning("Saved as excluded because the source lesson is marked OTC.")
+            else:
+                st.info("Saved as pending human review; Forex eligibility or source verification is incomplete.")
+        except (TypeError, ValueError) as error:
+            st.error(str(error))
 
 st.divider()
 st.header("🧾 Rule Review Queue")

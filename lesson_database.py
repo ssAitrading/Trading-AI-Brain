@@ -1274,6 +1274,7 @@ def get_strategy_records(status=None):
                 "transcription_review_status": video_info.get(
                     "transcription_review_status", "review_status_unknown"
                 ),
+                "source_market_type": video_info.get("market_type", "unknown"),
                 "created_at": row[3],
             })
         return results
@@ -1622,6 +1623,7 @@ def get_approved_strategy_knowledge():
             and strategy.get("needs_human_review") is False
             and strategy.get("market_type") == "forex"
             and strategy.get("eligible_for_strategy_learning") is True
+            and record.get("source_market_type") == "forex"
             and record.get("status") == "approved"
             and (manual_evidence_checked or transcript_checked)
         ):

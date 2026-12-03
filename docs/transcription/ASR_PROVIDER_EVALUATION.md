@@ -10,15 +10,17 @@ The current Faster-Whisper `small` + forced Urdu pipeline produces unusable Urdu
 
 ### 1. Google Cloud Speech-to-Text V2 — Chirp 2
 
-- Official language table explicitly lists Urdu (Pakistan), `ur-PK`, with `chirp_2`.
-- Chirp 2 supports BatchRecognize for long recordings (1 minute to 8 hours).
-- Batch recognition uses Google Cloud Storage input; this means a GCS bucket, Google Cloud credentials, and a billing-enabled project are required.
-- Region `asia-southeast1` is listed for Chirp 2.
+- Official language table explicitly lists Urdu (Pakistan), `ur-PK`, with `chirp_2` in `asia-southeast1`.
+- Chirp 2 supports `BatchRecognize` for long recordings (1 minute to 8 hours); the supported-language table confirms Urdu for this model and region.
+- Batch recognition requires a Google Cloud Storage input URI, so a bucket, Google Cloud credentials, and a billing-enabled project are needed.
+- The Chirp 2 model page currently labels its regional availability `Private GA`; access may be restricted and must be checked before implementation.
+- Google lists V2 standard recognition at USD 0.016/minute and dynamic batch at USD 0.003/minute; confirm which rate applies to the selected Chirp 2 configuration and any storage charges before running a test.
 - Official references:
   - https://docs.cloud.google.com/speech-to-text/docs/speech-to-text-supported-languages
   - https://docs.cloud.google.com/speech-to-text/docs/models/chirp-2
+  - https://cloud.google.com/speech-to-text/pricing
 
-Assessment: strongest documented language match; setup is heavier and may incur cloud/storage charges. Use a short controlled test first, and confirm costs/retention before uploading lesson audio.
+Assessment: best documented Urdu-Pakistan fit among candidates found so far. Do not call it universally available: check Private GA access first. If access is unavailable, fall back to a short OpenAI `gpt-transcribe` experiment only after verifying Urdu output quality; OpenAI's current guide recommends that model and supports language/keyword hints for multilingual audio, but the guide does not explicitly list Urdu.
 
 ### 2. OpenAI Audio Transcriptions — `gpt-transcribe`
 
@@ -30,7 +32,7 @@ Assessment: strongest documented language match; setup is heavier and may incur 
   - https://developers.openai.com/api/docs/guides/speech-to-text
   - https://developers.openai.com/api/docs/models/gpt-transcribe
 
-Assessment: easiest candidate for a low-friction trial if Urdu support is confirmed; estimate from listed rate is about USD 0.023 for a 5.06-minute file, before any other charges. API key and user approval to send audio to the service are required.
+Assessment: potentially simple API trial and low cost (about USD 0.023 for 5.06 minutes at the published rate), but Urdu-specific support is not explicitly confirmed in the guide. The API key and explicit user approval to upload the audio are required.
 
 ### 3. Urdu Sukhan ASR v1
 
@@ -59,4 +61,4 @@ Assessment: linguistically promising, but not a safe default for a product that 
 
 ## Current decision
 
-No provider is integrated yet. No code, database, existing transcript, or source video was modified by this evaluation. The next user action should be requested only after selecting a provider and preparing one exact, low-effort test command.
+No provider is integrated yet. Current leading candidate is Google Chirp 2 because the official regional language table explicitly lists `ur-PK` for `chirp_2` in `asia-southeast1`; however, the model page says Private GA, so access is a gate. The OpenAI option is a low-cost fallback experiment, not a proven Urdu solution. No code, database, existing transcript, or source video was modified by this evaluation. The next user action should be requested only after selecting a provider and preparing one exact, low-effort test command.

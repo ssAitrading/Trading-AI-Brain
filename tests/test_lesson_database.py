@@ -1056,6 +1056,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
         pending = lesson_database.get_strategy_records("pending")
         self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["source_lesson_id"], lesson_id)
         strategy = pending[0]["strategy"]
         self.assertEqual(strategy["source_lesson_id"], lesson_id)
         self.assertEqual(strategy["market_type"], "forex")

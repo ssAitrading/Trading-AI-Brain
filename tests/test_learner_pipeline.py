@@ -119,6 +119,23 @@ class LearnerPipelineTests(unittest.TestCase):
         })
         self.assertEqual([x["record_id"] for x in result["records"]], [1, 2])
 
+    def test_groups_exact_repeated_wording_without_changing_source_text(self):
+        first_text = "Wait for a support break, then retest."
+        second_text = "  WAIT   FOR A SUPPORT BREAK, THEN RETEST.  "
+        result = build_learning_dataset(context([
+            knowledge(2, text=second_text),
+            knowledge(1, text=first_text),
+        ]))
+        self.assertEqual(result["repeated_wording_groups"], [
+            {"record_ids": [1, 2]}
+        ])
+        self.assertEqual(
+            result["records"][0]["source_rule_text"], first_text
+        )
+        self.assertEqual(
+            result["records"][1]["source_rule_text"], second_text
+        )
+
     def test_keeps_valid_pattern_with_no_explicit_concepts(self):
         result = build_learning_dataset(context([knowledge(concepts=[])]))
         self.assertEqual(len(result["records"]), 1)

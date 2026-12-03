@@ -81,7 +81,6 @@ def main():
         "type": "transcription",
         "transcription_config": {
             "model": "melia-1",
-            "language": "multi",
             "language_hints": ["ur", "en"],
         },
     }
@@ -164,7 +163,7 @@ def main():
     evidence = {
         "provider": "Speechmatics",
         "requested_model": "melia-1",
-        "language_mode": "multi",
+        "language_mode": "automatic multilingual (Melia-1)",
         "language_hints": ["ur", "en"],
         "job_id": job_id,
         "status": "done",

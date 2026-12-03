@@ -168,3 +168,14 @@ The isolated evaluation branch now defines two dedicated retrieval functions for
 - `get_approved_strategy_relationships()` returns only approved relationships whose two parent strategy records remain approved and independently satisfy the same human-verification and Forex eligibility checks. Malformed or invalid timestamp evidence is excluded.
 
 Focused regression tests were added for pending/OTC exclusion and approved relationship retrieval. These APIs are not yet wired into an automated learner or alert engine; `signal_engine.py` remains fail-safe and returns `NO TRADE`. The new tests have been authored but have not been executed in this environment, so they must be run in Codespaces before any merge or production use.
+
+## Approved-only retrieval hardening and CI validation
+
+The approved-only retrieval boundary was hardened after review:
+
+- Strategy knowledge is returned only when the record is approved, human-verified, Forex-eligible, and has either a source lesson marked `reviewed_against_audio` or a manually reviewed observation with checked, non-empty source excerpt evidence. A directly saved record that merely claims `human_verified=true` without either evidence path is excluded.
+- Approved relationships are rechecked against the current source lesson market metadata, both currently approved and eligible parent records, checked evidence, a non-empty source excerpt, and valid finite timestamps. A relationship is excluded if its source lesson is later reclassified as OTC or its evidence becomes invalid.
+- Regression tests cover unchecked approved-looking records and source lessons reclassified after relationship approval.
+- The `Lesson Learning Tests` GitHub Actions workflow now runs on `asr-provider-evaluation`.
+
+Validation: GitHub Actions completed successfully for the latest test commit `92280427e723d7481e1e30b08307c39b48aebd12`. Both module compilation and the complete `python -m unittest discover -s tests -v` suite passed. These changes remain isolated on the evaluation branch; no merge was performed. `signal_engine.py` remains fail-safe and returns `NO TRADE`.

@@ -244,6 +244,11 @@ def set_transcription_review_status(lesson_id, reviewed_against_audio):
             video_info = {}
         if not isinstance(video_info, dict):
             video_info = {}
+        if reviewed_against_audio:
+            artifacts = video_info.get("lesson_artifacts", {})
+            audio_path = artifacts.get("audio_path") if isinstance(artifacts, dict) else None
+            if not isinstance(audio_path, str) or not audio_path.strip() or not os.path.isfile(audio_path):
+                raise ValueError("cannot confirm transcript review without accessible source audio")
         video_info["transcription_review_status"] = (
             "reviewed_against_audio"
             if reviewed_against_audio

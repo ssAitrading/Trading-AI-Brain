@@ -4,7 +4,7 @@ import uuid
 
 import streamlit as st
 
-from lesson_processor import process_lesson
+from lesson_processor import process_lesson, restore_lesson_artifacts
 from strategy_relationships import build_relationship_candidate
 from learner_pipeline import build_approved_learning_dataset
 def _is_valid_nonnegative_timestamp(value):
@@ -219,6 +219,48 @@ else:
         format_func=lambda lesson_id: manual_lesson_labels[lesson_id],
         key="manual_observation_lesson_id",
     )
+
+    st.subheader("Recover missing source audio / chart frames")
+    st.caption(
+        "This recovery only extracts audio and chart frames for the selected existing lesson. "
+        "It does not rerun transcription, alter saved transcript text, or create trading rules."
+    )
+    recovery_video_options = []
+    for media_folder in ("uploaded_videos", "uploaded_lessons", "test_videos"):
+        if os.path.isdir(media_folder):
+            for root, _, filenames in os.walk(media_folder):
+                for filename in filenames:
+                    if os.path.splitext(filename)[1].lower() in {".mp4", ".mov", ".mkv", ".avi"}:
+                        full_path = os.path.join(root, filename)
+                        recovery_video_options.append(full_path)
+    recovery_video_options = sorted(set(recovery_video_options))
+    if recovery_video_options:
+        selected_recovery_video = st.selectbox(
+            "Choose the original video file for this lesson",
+            recovery_video_options,
+            format_func=lambda path: os.path.relpath(path, "."),
+            key=f"recovery_video_{manual_lesson_id}",
+        )
+        recovery_confirmed = st.checkbox(
+            f"I confirm this video is the original source for {manual_lesson_labels[manual_lesson_id]}.",
+            key=f"recovery_confirm_{manual_lesson_id}",
+        )
+        if st.button(
+            "Restore audio and chart frames for this lesson",
+            disabled=not recovery_confirmed,
+            key=f"restore_artifacts_{manual_lesson_id}",
+        ):
+            with st.spinner("Recovering source audio and chart frames without retranscribing..."):
+                recovered, recovery_message = restore_lesson_artifacts(
+                    manual_lesson_id, selected_recovery_video
+                )
+            if recovered:
+                st.success(recovery_message)
+                st.rerun()
+            else:
+                st.error(recovery_message)
+    else:
+        st.warning("No existing source video files were found in the lesson video folders.")
     manual_source_evidence = get_lesson_evidence(manual_lesson_id)
     manual_source_metadata = (
         manual_source_evidence.get("video_info", {})

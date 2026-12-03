@@ -149,9 +149,9 @@ CONCEPT_PATTERNS = {
         r"सेलर्स?\s*का\s*फ्लो",
     ),
     "level_zone": (
-        r"(?<!\\w)(?:price\\s+)?levels?(?!\\w)",
-        r"(?<!\\w)support\\s+zone(?!\\w)",
-        r"(?<!\\w)resistance\\s+zone(?!\\w)",
+        r"(?<!\w)(?:price\s+)?levels?(?!\w)",
+        r"(?<!\w)support\s+zone(?!\w)",
+        r"(?<!\w)resistance\s+zone(?!\w)",
         r"لیول",
         r"سطح",
         r"سپورٹ.{0,15}زون|ریزسٹنس.{0,15}زون|زون.{0,15}(?:سپورٹ|ریزسٹنس)",

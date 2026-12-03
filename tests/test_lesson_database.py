@@ -1358,13 +1358,11 @@ class LessonDatabaseTests(unittest.TestCase):
         second_id = lesson_database.save_strategy_record(dict(
             base_record, source_rule_text="Second strategy rule."
         ))
-        relationship = build_relationship_candidate(
-            first_id, second_id, "prerequisite", "Explicit prerequisite.",
-            lesson_id, {"start": 1.0, "end": 2.0}, human_verified=True
-        )
-
         with self.assertRaises(ValueError):
-            lesson_database.save_strategy_relationship(relationship)
+            build_relationship_candidate(
+                first_id, second_id, "prerequisite", "Explicit prerequisite.",
+                lesson_id, {"start": 1.0, "end": 2.0}, human_verified=True
+            )
 
     def test_strategy_relationship_preserves_evidence_and_prevents_duplicates(self):
         lesson_id = lesson_database.save_lesson(

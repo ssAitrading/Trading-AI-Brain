@@ -1520,9 +1520,27 @@ def approve_strategy_relationship(relationship_id):
         with connection:
             cursor = connection.cursor()
             cursor.execute("""
-                SELECT source_strategy_id, target_strategy_id, evidence_json
-                FROM strategy_relationships
-                WHERE id = ? AND status = 'pending'
+                SELECT relationships.source_strategy_id,
+                       relationships.target_strategy_id,
+                       relationships.evidence_json,
+                       relationships.source_lesson_id,
+                       relationship_lesson.video_info,
+                       source.structured_json, source.status,
+                       source_lesson.video_info,
+                       target.structured_json, target.status,
+                       target_lesson.video_info
+                FROM strategy_relationships AS relationships
+                JOIN lessons AS relationship_lesson
+                  ON relationship_lesson.id = relationships.source_lesson_id
+                JOIN strategy_records AS source
+                  ON source.id = relationships.source_strategy_id
+                JOIN lessons AS source_lesson
+                  ON source_lesson.id = source.source_lesson_id
+                JOIN strategy_records AS target
+                  ON target.id = relationships.target_strategy_id
+                JOIN lessons AS target_lesson
+                  ON target_lesson.id = target.source_lesson_id
+                WHERE relationships.id = ? AND relationships.status = 'pending'
             """, (relationship_id,))
             row = cursor.fetchone()
             if row is None:
@@ -1530,10 +1548,37 @@ def approve_strategy_relationship(relationship_id):
 
             try:
                 evidence = json.loads(row[2])
+                relationship_lesson = json.loads(row[4]) if row[4] else {}
+                source = json.loads(row[5])
+                source_lesson = json.loads(row[7]) if row[7] else {}
+                target = json.loads(row[8])
+                target_lesson = json.loads(row[10]) if row[10] else {}
             except (TypeError, json.JSONDecodeError):
                 return False
-            if not isinstance(evidence, dict):
+            if not all(isinstance(item, dict) for item in (
+                evidence, relationship_lesson, source, source_lesson,
+                target, target_lesson
+            )):
                 return False
+            if (
+                relationship_lesson.get("market_type") != "forex"
+                or row[6] != "approved"
+                or row[9] != "approved"
+                or source_lesson.get("market_type") != "forex"
+                or target_lesson.get("market_type") != "forex"
+                or not isinstance(evidence.get("transcript_excerpt"), str)
+                or not evidence["transcript_excerpt"].strip()
+                or evidence.get("evidence_checked") is not True
+            ):
+                return False
+            for parent in (source, target):
+                if (
+                    parent.get("human_verified") is not True
+                    or parent.get("needs_human_review") is not False
+                    or parent.get("market_type") != "forex"
+                    or parent.get("eligible_for_strategy_learning") is not True
+                ):
+                    return False
             start = evidence.get("start")
             end = evidence.get("end")
             if any(

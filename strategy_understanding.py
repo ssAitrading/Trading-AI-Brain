@@ -288,9 +288,9 @@ def detect_strategy_concepts(rule_text):
 
 def _timeframe_role(text, start, end):
     role_patterns = {
-        "analysis": r"(?<!\\w)(?:analysis|analyze|analysing|analyzing)(?!\\w)|تجزیہ",
-        "entry": r"(?<!\\w)(?:entry|enter)(?!\\w)|انٹری",
-        "confirmation": r"(?<!\\w)(?:confirmation|confirm)(?!\\w)|تصدیق",
+        "analysis": r"(?<![A-Za-z])(?:analysis|analyze|analysing|analyzing)(?![A-Za-z])|تجزیہ",
+        "entry": r"(?<![A-Za-z])(?:entry|enter)(?![A-Za-z])|انٹری",
+        "confirmation": r"(?<![A-Za-z])(?:confirmation|confirm)(?![A-Za-z])|تصدیق",
     }
     candidates = []
     for role, pattern in role_patterns.items():
@@ -299,8 +299,8 @@ def _timeframe_role(text, start, end):
             if distance > 32:
                 continue
             between = text[min(end, match.end()):max(start, match.start())]
-            # Do not borrow a role from a different sentence/clause.
-            if re.search(r"[.!?؟؛\\n]", between):
+            # Do not borrow a role from a different sentence.
+            if any(char in between for char in ".!?؟؛\\n"):
                 continue
             candidates.append((distance, role))
     if not candidates:

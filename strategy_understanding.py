@@ -465,9 +465,8 @@ def extract_explicit_rule_structure(rule_text):
             action,
         )
         or re.search(
-            r"(?i)\b" + english_confirmation_term
-            + r"\b.{0,20}\\b(?:is\\s+not|isn't|not\\s+required|not\\s+needed|"
-              r"not\s+necessary|not\s+mandatory)\b",
+            r"(?i)\b(?:confirmation|confirm|retest|candle\s+close)\b.{0,20}\b"
+            r"(?:is\s+not|isn't|not\s+required|not\s+needed|not\s+necessary|not\s+mandatory)\b",
             action,
         )
         or re.search(

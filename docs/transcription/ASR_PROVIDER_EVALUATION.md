@@ -112,3 +112,19 @@ Assessment: best candidate tested so far across two separate lesson recordings, 
 ## Current decision
 
 No provider is integrated into the production pipeline. Deepgram Nova-3 with terminology boosting is the leading evaluation candidate after tests on two separate lesson recordings. It produced more readable Urdu-script output and strong confidence values, but both transcripts still contain misrecognitions and apparent hallucinations; confidence alone cannot establish accuracy. AssemblyAI-STT-3.7 and Speechmatics Melia-1 were also tested on Lesson 4 and were not clearly better. Production transcription, lesson database behavior, and approval safeguards remain unchanged. All evaluation work stays isolated on `asr-provider-evaluation`; production code, lesson database, and source audio remain untouched.
+
+
+## Rule-extraction safety audit
+
+The current branch was inspected without changing production behavior:
+
+- The lesson processor marks every newly processed ASR transcript as `needs_audio_review`.
+- The extractor's `strong` label is a text-pattern classification, not proof that the ASR heard the teacher correctly.
+- Strong candidates may be persisted in `trading_rules`, but they are stored with `verified=0`. They must not be treated as teacher-approved knowledge.
+- Structured strategy records are created with `human_verified=false` and remain `pending` unless an explicit human verification is supplied.
+- Review-queue approval and the legacy Review approval function both fail closed unless the source lesson is explicitly marked `reviewed_against_audio` and market type is `forex`.
+- The pending queue exposes source transcript context and available transcription diagnostics for review.
+
+Important boundary: a saved, unverified Strong row is still a machine-generated candidate. Any future strategy learner, alert generator, or decision component must query only human-verified/approved records; it must never learn from all rows in `trading_rules` merely because they exist. Before enabling any downstream learner, audit every consumer query for an explicit `verified=1` or approved strategy status filter.
+
+No production code was changed during this audit. The existing human-review gate and unverified status remain intact.

@@ -1213,7 +1213,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "source_lesson_id": lesson_id,
             "market_type": "unknown",
             "eligible_for_strategy_learning": None,
-            "human_verified": True,
+            "human_verified": False,
             "source_evidence": {}
         })
 
@@ -1419,12 +1419,15 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(rejected[0]["strategy"]["source_evidence"]["start"], 3.0)
 
     def test_pending_strategy_relationship_can_be_rejected(self):
-        lesson_id = lesson_database.save_lesson("Rejected relationship", [], {"market_type": "forex"}, [])
+        lesson_id = lesson_database.save_lesson(
+            "Rejected relationship", [],
+            {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, []
+        )
         base_record = {
             "source_lesson_id": lesson_id,
             "market_type": "forex",
             "eligible_for_strategy_learning": True,
-            "human_verified": True,
+            "human_verified": False,
             "source_evidence": {}
         }
         first_id = lesson_database.save_strategy_record(dict(
@@ -1433,6 +1436,8 @@ class LessonDatabaseTests(unittest.TestCase):
         second_id = lesson_database.save_strategy_record(dict(
             base_record, source_rule_text="Second strategy."
         ))
+        self.assertTrue(lesson_database.approve_strategy_record(first_id))
+        self.assertTrue(lesson_database.approve_strategy_record(second_id))
         relationship = build_relationship_candidate(
             first_id, second_id, "alternative", "Teacher explicitly compares the two.",
             lesson_id, {"start": 4.0, "end": 6.0, "transcript_excerpt": "Teacher explicitly compares the two.", "evidence_checked": True}
@@ -1579,7 +1584,8 @@ class LessonDatabaseTests(unittest.TestCase):
 
     def test_relationship_requires_checked_excerpt_and_forex_source_lesson(self):
         forex_lesson = lesson_database.save_lesson(
-            "Forex relationship parent source", [], {"market_type": "forex"}, []
+            "Forex relationship parent source", [],
+            {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, []
         )
         otc_lesson = lesson_database.save_lesson(
             "OTC relationship source", [], {"market_type": "otc"}, []
@@ -1588,7 +1594,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "source_lesson_id": forex_lesson,
             "market_type": "forex",
             "eligible_for_strategy_learning": True,
-            "human_verified": True,
+            "human_verified": False,
             "source_evidence": {"evidence_type": "manual", "evidence_checked": True}
         }
         first_id = lesson_database.save_strategy_record(dict(
@@ -1597,6 +1603,8 @@ class LessonDatabaseTests(unittest.TestCase):
         second_id = lesson_database.save_strategy_record(dict(
             base, source_rule_text="Forex retest confirmation."
         ))
+        self.assertTrue(lesson_database.approve_strategy_record(first_id))
+        self.assertTrue(lesson_database.approve_strategy_record(second_id))
 
         unchecked = build_relationship_candidate(
             first_id, second_id, "confirmation", "Teacher links support to retest.",

@@ -179,3 +179,5 @@ The approved-only retrieval boundary was hardened after review:
 - The `Lesson Learning Tests` GitHub Actions workflow now runs on `asr-provider-evaluation`.
 
 Validation: GitHub Actions completed successfully for the latest test commit `92280427e723d7481e1e30b08307c39b48aebd12`. Both module compilation and the complete `python -m unittest discover -s tests -v` suite passed. These changes remain isolated on the evaluation branch; no merge was performed. `signal_engine.py` remains fail-safe and returns `NO TRADE`.
+
+Additional safeguard: the approved strategy knowledge API also rechecks the source lesson's *current* market metadata. If a lesson is later reclassified from Forex to OTC, its previously approved strategy records are no longer returned to a learner. A dedicated regression test covers this case. GitHub Actions passed for the test commit `2ceafbe6170a8cce216d0f1869d5b7b69f9dd478`.

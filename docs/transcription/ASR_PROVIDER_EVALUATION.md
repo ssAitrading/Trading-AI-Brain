@@ -153,7 +153,7 @@ A follow-up read-only inspection of the current branch checked the available str
 
 - `signal_engine.py` is still a safe placeholder: it returns `NO TRADE` and contains no rule-loading or alert logic.
 - The current dashboard is the only active consumer found for `get_trading_rules_with_evidence()`; it labels rows with `verified=0` as unverified evidence. This function intentionally returns all rows for review/display and must not be repurposed as a learning feed.
-- The dashboard's approved-knowledge and relationship-mapping sections explicitly request `get_strategy_records("approved")`. Pending, rejected, and excluded strategy records are not shown as approved knowledge.
+- The dashboard's approved-knowledge and relationship-mapping sections now use the dedicated `get_approved_strategy_knowledge()` API rather than the generic status query.
 - Relationship creation rejects unchecked evidence and non-Forex source lessons. Relationship approval also requires valid timestamps and both parent strategy records to be approved.
 - The generic `get_strategy_records()` API can return all statuses when called without a status argument. Current dashboard learning/knowledge views pass the explicit `"approved"` filter; future learner and alert code must do the same.
 
@@ -181,3 +181,7 @@ The approved-only retrieval boundary was hardened after review:
 Validation: GitHub Actions completed successfully for the latest test commit `92280427e723d7481e1e30b08307c39b48aebd12`. Both module compilation and the complete `python -m unittest discover -s tests -v` suite passed. These changes remain isolated on the evaluation branch; no merge was performed. `signal_engine.py` remains fail-safe and returns `NO TRADE`.
 
 Additional safeguard: the approved strategy knowledge API also rechecks the source lesson's *current* market metadata. If a lesson is later reclassified from Forex to OTC, its previously approved strategy records are no longer returned to a learner. A dedicated regression test covers this case. GitHub Actions passed for the test commit `2ceafbe6170a8cce216d0f1869d5b7b69f9dd478`.
+
+## Dashboard knowledge boundary
+
+The dashboard's Approved Strategy Knowledge display and the Strategy Relationship Mapping selector now both consume `get_approved_strategy_knowledge()`. This keeps the user-facing approved list aligned with the stricter learner-input boundary: a database status of `approved` alone is not enough. The source must also pass current market eligibility and the appropriate reviewed-evidence check.

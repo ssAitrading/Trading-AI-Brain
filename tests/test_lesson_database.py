@@ -1826,6 +1826,75 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(approved_relationships[0]["id"], relationship_id)
 
 
+    def test_approved_knowledge_rechecks_source_duration_at_retrieval(self):
+        lesson_id = lesson_database.save_lesson(
+            "Duration changes after approval", [],
+            {"market_type": "forex", "fps": 25.0, "frames": 100.0}, []
+        )
+        lesson_database.save_manual_strategy_observation(
+            lesson_id,
+            "Wait for a confirmed Forex support retest.",
+            "Teacher explicitly explains the support retest.",
+            start=1, end=3, evidence_checked=True,
+        )
+        self.assertEqual(len(lesson_database.get_approved_strategy_knowledge()), 1)
+
+        with sqlite3.connect(self.database_path) as connection:
+            row = connection.execute(
+                "SELECT video_info FROM lessons WHERE id = ?", (lesson_id,)
+            ).fetchone()
+            metadata = json.loads(row[0])
+            metadata["frames"] = 50.0
+            connection.execute(
+                "UPDATE lessons SET video_info = ? WHERE id = ?",
+                (json.dumps(metadata), lesson_id),
+            )
+
+        self.assertEqual(lesson_database.get_approved_strategy_knowledge(), [])
+
+    def test_approved_relationship_rechecks_source_duration_at_retrieval(self):
+        lesson_id = lesson_database.save_lesson(
+            "Relationship duration changes", [],
+            {"market_type": "forex", "fps": 25.0, "frames": 100.0}, []
+        )
+        for text_value in (
+            "First duration-checked Forex rule.",
+            "Second duration-checked Forex rule.",
+        ):
+            lesson_database.save_manual_strategy_observation(
+                lesson_id, text_value,
+                "Teacher explicitly explains this Forex setup.",
+                start=0.5, end=1.5, evidence_checked=True,
+            )
+        parents = lesson_database.get_approved_strategy_knowledge()
+        relationship = build_relationship_candidate(
+            parents[0]["id"], parents[1]["id"], "confirmation",
+            "Teacher explicitly links these Forex rules.",
+            lesson_id,
+            {
+                "start": 2.0, "end": 3.0,
+                "transcript_excerpt": "Teacher links the two rules.",
+                "evidence_checked": True,
+            },
+            human_verified=False,
+        )
+        relationship_id = lesson_database.save_strategy_relationship(relationship)
+        self.assertTrue(lesson_database.approve_strategy_relationship(relationship_id))
+        self.assertEqual(len(lesson_database.get_approved_strategy_relationships()), 1)
+
+        with sqlite3.connect(self.database_path) as connection:
+            row = connection.execute(
+                "SELECT video_info FROM lessons WHERE id = ?", (lesson_id,)
+            ).fetchone()
+            metadata = json.loads(row[0])
+            metadata["frames"] = 50.0
+            connection.execute(
+                "UPDATE lessons SET video_info = ? WHERE id = ?",
+                (json.dumps(metadata), lesson_id),
+            )
+
+        self.assertEqual(lesson_database.get_approved_strategy_relationships(), [])
+
     def test_approved_relationship_is_excluded_if_source_lesson_becomes_non_forex(self):
         lesson_id = lesson_database.save_lesson(
             "Forex relationship source", [],

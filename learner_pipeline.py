@@ -39,6 +39,18 @@ def _finite_nonnegative_number(value):
         return False
 
 
+def _has_valid_source_span(evidence):
+    if not isinstance(evidence, dict):
+        return False
+    start = evidence.get("start")
+    end = evidence.get("end")
+    return (
+        _finite_nonnegative_number(start)
+        and _finite_nonnegative_number(end)
+        and start < end
+    )
+
+
 def _validate_knowledge(record):
     if not isinstance(record, dict) or record.get("status") != "approved":
         return False
@@ -71,14 +83,7 @@ def _validate_knowledge(record):
     )
     # Approval alone is not enough for a traceable learner record: every
     # included pattern must point to a finite, positive-duration source span.
-    start = evidence.get("start") if isinstance(evidence, dict) else None
-    end = evidence.get("end") if isinstance(evidence, dict) else None
-    has_source_span = (
-        _finite_nonnegative_number(start)
-        and _finite_nonnegative_number(end)
-        and start < end
-    )
-    return has_source_span and (transcript_reviewed or manual_reviewed)
+    return _has_valid_source_span(evidence) and (transcript_reviewed or manual_reviewed)
 
 
 def build_learning_dataset(context):
@@ -104,7 +109,14 @@ def build_learning_dataset(context):
     for record in context["knowledge"]:
         if not _validate_knowledge(record):
             record_id = record.get("id") if isinstance(record, dict) else None
-            excluded.append({"record_id": record_id, "reason": "failed_approval_or_evidence_validation"})
+            strategy = record.get("strategy") if isinstance(record, dict) else None
+            evidence = strategy.get("source_evidence") if isinstance(strategy, dict) else None
+            reason = (
+                "missing_or_invalid_source_span"
+                if not _has_valid_source_span(evidence)
+                else "failed_approval_or_evidence_validation"
+            )
+            excluded.append({"record_id": record_id, "reason": reason})
             continue
         strategy = record["strategy"]
         concepts = strategy.get("concepts")

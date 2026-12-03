@@ -215,6 +215,18 @@ class ManualStrategyObservationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "greater than"):
             self.save(lesson_id, start=20, end=10)
 
+    def test_checked_observation_rejects_boolean_and_non_finite_timestamps(self):
+        lesson_id = self.make_lesson("forex")
+        for bad_start in (True, float("nan"), float("inf"), float("-inf")):
+            with self.subTest(start=bad_start):
+                with self.assertRaisesRegex(ValueError, "start must be a non-negative number"):
+                    self.save(lesson_id, start=bad_start, end=18.0)
+
+        for bad_end in (True, float("nan"), float("inf"), float("-inf")):
+            with self.subTest(end=bad_end):
+                with self.assertRaisesRegex(ValueError, "end must be a non-negative number"):
+                    self.save(lesson_id, start=12.0, end=bad_end)
+
     def test_rejects_unknown_lesson_and_invalid_verification_flag(self):
         with self.assertRaisesRegex(ValueError, "does not exist"):
             self.save(9999)

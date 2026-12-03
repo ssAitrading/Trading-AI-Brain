@@ -1730,5 +1730,24 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_approved_strategy_relationships(), [])
 
 
+    def test_approved_knowledge_rejects_unchecked_directly_saved_record(self):
+        lesson_id = lesson_database.save_lesson(
+            "Unchecked approved-looking record", [],
+            {"market_type": "forex"}, []
+        )
+        lesson_database.save_strategy_record({
+            "source_rule_text": "This record must not reach the learner.",
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": True,
+            "needs_human_review": False,
+            "source_evidence": {},
+        })
+
+        self.assertEqual(lesson_database.get_strategy_records("approved")[0]["status"], "approved")
+        self.assertEqual(lesson_database.get_approved_strategy_knowledge(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

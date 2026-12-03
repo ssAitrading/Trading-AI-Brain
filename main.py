@@ -7,6 +7,15 @@ import streamlit as st
 from lesson_processor import process_lesson
 from strategy_relationships import build_relationship_candidate
 from learner_pipeline import build_approved_learning_dataset
+def _is_valid_nonnegative_timestamp(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value) and value >= 0
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
 from lesson_database import (
     approve_review_candidate,
     approve_strategy_record,
@@ -251,10 +260,7 @@ else:
                 isinstance(frame_path, str)
                 and frame_path.strip()
                 and os.path.isfile(frame_path)
-                and isinstance(frame_time, (int, float))
-                and not isinstance(frame_time, bool)
-                and math.isfinite(frame_time)
-                and frame_time >= 0
+                and _is_valid_nonnegative_timestamp(frame_time)
             ):
                 usable_manual_frames.append((frame_time, frame_path))
 
@@ -723,13 +729,9 @@ try:
                     start = evidence.get("start")
                     end = evidence.get("end")
                     if (
-                        isinstance(start, (int, float))
-                        and not isinstance(start, bool)
-                        and math.isfinite(start)
-                        and isinstance(end, (int, float))
-                        and not isinstance(end, bool)
-                        and math.isfinite(end)
-                        and 0 <= start < end
+                        _is_valid_nonnegative_timestamp(start)
+                        and _is_valid_nonnegative_timestamp(end)
+                        and start < end
                     ):
                         st.caption(f"Original lesson time: {start:.2f}s–{end:.2f}s")
                     related_frames = evidence.get("related_frames", [])

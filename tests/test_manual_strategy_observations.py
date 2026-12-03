@@ -31,6 +31,16 @@ class ManualStrategyObservationTests(unittest.TestCase):
             [],
         )
 
+    def make_audio_lesson(self, market_type="forex"):
+        audio_path = os.path.join(self.temp_dir.name, f"{market_type}_source.wav")
+        with open(audio_path, "wb") as audio_file:
+            audio_file.write(b"test audio")
+        return lesson_database.save_lesson(
+            "Teacher lesson with source audio", [],
+            {"market_type": market_type, "lesson_artifacts": {"audio_path": audio_path}},
+            [],
+        )
+
     def save(self, lesson_id, checked=True, **overrides):
         values = {
             "lesson_id": lesson_id,
@@ -97,7 +107,7 @@ class ManualStrategyObservationTests(unittest.TestCase):
             connection.close()
 
     def test_otc_candidate_stays_blocked_even_if_audio_was_reviewed(self):
-        lesson_id = self.make_lesson("otc")
+        lesson_id = self.make_audio_lesson("otc")
         lesson_database.set_transcription_review_status(lesson_id, True)
         connection = lesson_database.connect_db()
         try:
@@ -130,7 +140,7 @@ class ManualStrategyObservationTests(unittest.TestCase):
             connection.close()
 
     def test_transcript_review_status_requires_explicit_boolean_and_persists(self):
-        lesson_id = self.make_lesson("forex")
+        lesson_id = self.make_audio_lesson("forex")
         self.assertTrue(
             lesson_database.set_transcription_review_status(lesson_id, True)
         )

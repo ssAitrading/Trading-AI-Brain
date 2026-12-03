@@ -41,6 +41,14 @@ class StrategyUnderstandingTests(unittest.TestCase):
             "breakout_retest",
             detect_strategy_concepts("Wait for breakout, then retest.")
         )
+        self.assertNotIn(
+            "breakout_retest",
+            detect_strategy_concepts("A breakout may happen. Later, wait for a retest.")
+        )
+        self.assertNotIn(
+            "breakout_retest",
+            detect_strategy_concepts("Breakout is important; retest is separate.")
+        )
 
     def test_detects_reversal_continuation_and_buyer_seller_pressure(self):
         concepts = detect_strategy_concepts(

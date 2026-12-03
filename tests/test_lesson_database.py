@@ -1778,5 +1778,58 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_approved_strategy_knowledge(), [])
 
 
+    def test_strategy_approval_rejects_manual_evidence_without_source_excerpt(self):
+        lesson_id = lesson_database.save_lesson(
+            "Missing manual excerpt", [], {"market_type": "forex"}, []
+        )
+        record_id = lesson_database.save_strategy_record({
+            "source_rule_text": "Wait for a confirmed support retest.",
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {
+                "evidence_type": "manually_reviewed_lesson_observation",
+                "evidence_checked": True,
+                "source_excerpt": "   ",
+            },
+        })
+
+        self.assertFalse(lesson_database.approve_strategy_record(record_id))
+        self.assertEqual(len(lesson_database.get_strategy_records("pending")), 1)
+
+    def test_strategy_approval_rejects_source_lesson_reclassified_as_otc(self):
+        lesson_id = lesson_database.save_lesson(
+            "Reclassified source", [],
+            {
+                "market_type": "forex",
+                "transcription_review_status": "reviewed_against_audio",
+            },
+            [],
+        )
+        record_id = lesson_database.save_strategy_record({
+            "source_rule_text": "Wait for a confirmed breakout retest.",
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {},
+        })
+
+        with sqlite3.connect(self.database_path) as connection:
+            row = connection.execute(
+                "SELECT video_info FROM lessons WHERE id = ?", (lesson_id,)
+            ).fetchone()
+            metadata = json.loads(row[0])
+            metadata["market_type"] = "otc"
+            connection.execute(
+                "UPDATE lessons SET video_info = ? WHERE id = ?",
+                (json.dumps(metadata), lesson_id),
+            )
+
+        self.assertFalse(lesson_database.approve_strategy_record(record_id))
+        self.assertEqual(len(lesson_database.get_strategy_records("pending")), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

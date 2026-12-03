@@ -158,3 +158,13 @@ A follow-up read-only inspection of the current branch checked the available str
 - The generic `get_strategy_records()` API can return all statuses when called without a status argument. Current dashboard learning/knowledge views pass the explicit `"approved"` filter; future learner and alert code must do the same.
 
 Readiness decision: there is no active automated learner or trade-alert consumer in this branch yet, and the signal engine remains non-trading. Keep that fail-safe behavior. Before implementing learning or alerts, introduce a dedicated approved-only retrieval API (or enforce the approved filter at the consumer boundary) and add regression tests proving unverified rules and non-approved strategy records cannot enter the learning/alert input. This audit made no production-code changes.
+
+
+## Approved-only retrieval boundary
+
+The isolated evaluation branch now defines two dedicated retrieval functions for future consumers:
+
+- `get_approved_strategy_knowledge()` returns only records whose database status is approved and whose structured record explicitly says human-verified, no longer needing review, Forex, and eligible for strategy learning.
+- `get_approved_strategy_relationships()` returns only approved relationships whose two parent strategy records remain approved and independently satisfy the same human-verification and Forex eligibility checks. Malformed or invalid timestamp evidence is excluded.
+
+Focused regression tests were added for pending/OTC exclusion and approved relationship retrieval. These APIs are not yet wired into an automated learner or alert engine; `signal_engine.py` remains fail-safe and returns `NO TRADE`. The new tests have been authored but have not been executed in this environment, so they must be run in Codespaces before any merge or production use.

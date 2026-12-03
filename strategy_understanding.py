@@ -267,7 +267,7 @@ def detect_strategy_concepts(rule_text):
         concepts.append("no_trade_without_strong_candle")
     # A combined setup tag requires both terms in the same sentence/clause.
     # Do not combine unrelated mentions from separate lesson statements.
-    setup_clauses = re.split(r"[.!?؟؛۔;\\n]+", text)
+    setup_clauses = [\n        part\n        for sentence in re.split(r"[.!?؟؛۔;]+", text)\n        for part in sentence.splitlines()\n    ]
     if any(
         _matches_any(clause, BREAKOUT_PATTERNS)
         and _matches_any(clause, RETEST_PATTERNS)

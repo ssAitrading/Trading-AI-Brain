@@ -194,6 +194,15 @@ class StrategyUnderstandingTests(unittest.TestCase):
         result = detect_explicit_timeframes("Use 15m and then 1m.")
         self.assertEqual([item["role"] for item in result], ["unspecified", "unspecified"])
 
+    def test_timeframe_roles_do_not_cross_sentence_boundaries(self):
+        result = detect_explicit_timeframes(
+            "The chart shows 15m. Analysis follows later; use 1m entry."
+        )
+        self.assertEqual(
+            [item["role"] for item in result],
+            ["unspecified", "entry"],
+        )
+
     def test_builds_record_without_guessing_missing_rule_parts(self):
         candidate = {
             "rule_text": "If price breaks out above support, wait for retest.",

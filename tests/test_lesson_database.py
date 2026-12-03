@@ -1367,7 +1367,10 @@ class LessonDatabaseTests(unittest.TestCase):
             lesson_database.save_strategy_relationship(relationship)
 
     def test_strategy_relationship_preserves_evidence_and_prevents_duplicates(self):
-        lesson_id = lesson_database.save_lesson("Duplicate relationship", [], {"market_type": "forex"}, [])
+        lesson_id = lesson_database.save_lesson(
+            "Duplicate relationship", [],
+            {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, []
+        )
         base_record = {
             "source_lesson_id": lesson_id,
             "market_type": "forex",

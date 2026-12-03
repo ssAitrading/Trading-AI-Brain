@@ -21,7 +21,7 @@ def knowledge(record_id=1, lesson_id=10, text="If price breaks support, wait for
             "needs_human_review": False,
             "market_type": "forex",
             "eligible_for_strategy_learning": True,
-            "concepts": concepts or ["breakout", "retest"],
+            "concepts": ["breakout", "retest"] if concepts is None else concepts,
             "timeframes": [],
             "condition": None,
             "action": None,
@@ -111,6 +111,18 @@ class LearnerPipelineTests(unittest.TestCase):
         })
         self.assertEqual([x["record_id"] for x in result["records"]], [1, 2])
 
+    def test_keeps_valid_pattern_with_no_explicit_concepts(self):
+        result = build_learning_dataset(context([knowledge(concepts=[])]))
+        self.assertEqual(len(result["records"]), 1)
+        self.assertEqual(result["records"][0]["concepts"], [])
+        self.assertEqual(result["concept_groups"], {})
+
+    def test_excludes_malformed_concept_tags(self):
+        item = knowledge(concepts=["breakout", 7])
+        result = build_learning_dataset(context([item]))
+        self.assertEqual(result["records"], [])
+        self.assertEqual(result["excluded"][0]["reason"], "invalid_concepts")
+
     def test_keeps_contradictions_visible_for_human_review(self):
         relation = {
             "id": 9,
@@ -143,6 +155,19 @@ class LearnerPipelineTests(unittest.TestCase):
             },
         }
         result = build_learning_dataset(context([knowledge()], [relation]))
+        self.assertEqual(result["relationships"], [])
+
+    def test_relationship_requires_positive_database_identity(self):
+        relation = {
+            "id": 0, "source_strategy_id": 1, "target_strategy_id": 2,
+            "relation_type": "confirmation", "relationship_text": "Connects rules.",
+            "source_lesson_id": 20,
+            "evidence": {
+                "evidence_checked": True, "transcript_excerpt": "Checked excerpt.",
+                "start": 1.0, "end": 2.0,
+            },
+        }
+        result = build_learning_dataset(context([knowledge(1), knowledge(2)], [relation]))
         self.assertEqual(result["relationships"], [])
 
     def test_output_does_not_mutate_input_and_disables_training_and_signals(self):

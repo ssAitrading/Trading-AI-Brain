@@ -443,15 +443,32 @@ def extract_explicit_rule_structure(rule_text):
             "parse_status": "unparsed",
         }
 
-    action_has_negation = bool(re.search(
-        r"(?i)\b(?:not|never|don't|do\s+not|without)\b|نہیں|نہ|مت",
-        action,
-    ))
+    confirmation_term = (
+        r"(?:confirmation|confirm|retest|candle\\s+close|تصدیق|کنفرم|"
+        r"ری\\s*ٹیسٹ|کینڈل\\s*کلوز)"
+    )
+    action_has_negated_confirmation = bool(
+        re.search(
+            r"(?i)\\b(?:do\\s+not|don't|never)\\s+"
+            r"(?:wait\\s+for|seek|take|get|look\\s+for|use|need|require)\\b"
+            r".{0,35}\\b" + confirmation_term + r"\\b",
+            action,
+        )
+        or re.search(
+            r"(?i)\\b(?:avoid|without)\\b.{0,25}\\b"
+            + confirmation_term + r"\\b",
+            action,
+        )
+        or re.search(
+            confirmation_term + r".{0,20}(?:نہیں|نہ|مت)",
+            action,
+        )
+    )
     confirmation = (
         action
         if (
             _matches_any(action.casefold(), CONFIRMATION_PATTERNS)
-            and not action_has_negation
+            and not action_has_negated_confirmation
         )
         else None
     )

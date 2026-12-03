@@ -203,6 +203,32 @@ class LearnerPipelineTests(unittest.TestCase):
         result = build_learning_dataset(context([knowledge()], [relation]))
         self.assertEqual(result["relationships"], [])
 
+    def test_relationships_require_a_valid_positive_duration_source_span(self):
+        base = {
+            "id": 12, "source_strategy_id": 1, "target_strategy_id": 2,
+            "relation_type": "confirmation", "relationship_text": "Checked link.",
+            "source_lesson_id": 20,
+            "evidence": {
+                "evidence_checked": True, "transcript_excerpt": "Checked excerpt.",
+                "start": 1.0, "end": 2.0,
+            },
+        }
+        invalid_spans = (
+            {"start": None, "end": None},
+            {"start": True, "end": 2.0},
+            {"start": -1.0, "end": 2.0},
+            {"start": 1.0, "end": float("nan")},
+            {"start": 2.0, "end": 2.0},
+        )
+        for span in invalid_spans:
+            relation = copy.deepcopy(base)
+            relation["evidence"].update(span)
+            with self.subTest(span=span):
+                result = build_learning_dataset(
+                    context([knowledge(1), knowledge(2)], [relation])
+                )
+                self.assertEqual(result["relationships"], [])
+
     def test_rejects_oversized_relationship_timestamp_without_crashing(self):
         relation = {
             "id": 8, "source_strategy_id": 1, "target_strategy_id": 2,

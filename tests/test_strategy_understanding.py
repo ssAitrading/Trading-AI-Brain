@@ -203,6 +203,10 @@ class StrategyUnderstandingTests(unittest.TestCase):
             ["unspecified", "entry"],
         )
 
+    def test_timeframe_roles_respect_urdu_full_stop(self):
+        result = detect_explicit_timeframes("چارٹ 15 منٹ ہے۔ Analysis بعد میں ہے۔")
+        self.assertEqual(result[0]["role"], "unspecified")
+
     def test_builds_record_without_guessing_missing_rule_parts(self):
         candidate = {
             "rule_text": "If price breaks out above support, wait for retest.",

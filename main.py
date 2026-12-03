@@ -553,6 +553,8 @@ else:
             and source_evidence.get("evidence_type")
             == "manually_reviewed_lesson_observation"
             and source_evidence.get("evidence_checked") is True
+            and isinstance(source_evidence.get("source_excerpt"), str)
+            and bool(source_evidence["source_excerpt"].strip())
         )
         transcript_checked = (
             item.get("transcription_review_status")

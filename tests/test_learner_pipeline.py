@@ -165,6 +165,31 @@ class LearnerPipelineTests(unittest.TestCase):
         result = build_learning_dataset(context([knowledge()], [relation]))
         self.assertEqual(result["relationships"], [])
 
+    def test_rejects_self_linked_relationship(self):
+        relation = {
+            "id": 2, "source_strategy_id": 1, "target_strategy_id": 1,
+            "relation_type": "confirmation", "relationship_text": "Invalid self link.",
+            "source_lesson_id": 20,
+            "evidence": {
+                "evidence_checked": True, "transcript_excerpt": "Checked excerpt.",
+                "start": 1.0, "end": 2.0,
+            },
+        }
+        result = build_learning_dataset(context([knowledge()], [relation]))
+        self.assertEqual(result["relationships"], [])
+
+    def test_duplicate_relationship_database_id_is_not_reused(self):
+        first = {
+            "id": 3, "source_strategy_id": 1, "target_strategy_id": 2,
+            "relation_type": "confirmation", "relationship_text": "First link.",
+            "source_lesson_id": 20,
+            "evidence": {"evidence_checked": True, "transcript_excerpt": "Excerpt.", "start": 1.0, "end": 2.0},
+        }
+        second = dict(first, relationship_text="Duplicate identity link.")
+        result = build_learning_dataset(context([knowledge(1), knowledge(2)], [first, second]))
+        self.assertEqual(len(result["relationships"]), 1)
+        self.assertEqual(result["relationships"][0]["relationship_text"], "First link.")
+
     def test_relationship_requires_positive_database_identity(self):
         relation = {
             "id": 0, "source_strategy_id": 1, "target_strategy_id": 2,

@@ -1114,6 +1114,8 @@ def save_manual_strategy_observation(
     end_value = valid_time(end, "end")
     if (start_value is None) != (end_value is None):
         raise ValueError("Provide both start and end timestamps, or neither")
+    if evidence_checked and start_value is None:
+        raise ValueError("checked manual evidence requires start and end timestamps")
     if start_value is not None and end_value <= start_value:
         raise ValueError("end timestamp must be greater than start timestamp")
 

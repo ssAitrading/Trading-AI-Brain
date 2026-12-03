@@ -444,7 +444,7 @@ def extract_explicit_rule_structure(rule_text):
         }
 
     action_has_negation = bool(re.search(
-        r"(?i)\\b(?:not|never|don't|do\\s+not|without)\\b|نہیں|نہ|مت",
+        r"(?i)\b(?:not|never|don't|do\s+not|without)\b|نہیں|نہ|مت",
         action,
     ))
     confirmation = (

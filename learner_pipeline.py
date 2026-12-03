@@ -69,7 +69,16 @@ def _validate_knowledge(record):
         and isinstance(evidence.get("source_excerpt"), str)
         and bool(evidence["source_excerpt"].strip())
     )
-    return transcript_reviewed or manual_reviewed
+    # Approval alone is not enough for a traceable learner record: every
+    # included pattern must point to a finite, positive-duration source span.
+    start = evidence.get("start") if isinstance(evidence, dict) else None
+    end = evidence.get("end") if isinstance(evidence, dict) else None
+    has_source_span = (
+        _finite_nonnegative_number(start)
+        and _finite_nonnegative_number(end)
+        and start < end
+    )
+    return has_source_span and (transcript_reviewed or manual_reviewed)
 
 
 def build_learning_dataset(context):

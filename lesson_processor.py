@@ -5,7 +5,7 @@ import uuid
 from video_processor import extract_audio, get_video_info
 from transcription import transcribe_audio
 from visual_analyzer import extract_frames
-from lesson_database import initialize_database, save_lesson_with_rules
+from lesson_database import initialize_database, save_lesson_with_rules, update_lesson_artifacts
 from rule_extractor import extract_rule_candidates
 
 
@@ -82,6 +82,55 @@ def _link_transcript_to_frames(transcript, frames, max_fallback_offset_seconds=5
         linked_transcript.append(item)
 
     return linked_transcript
+
+
+
+def restore_lesson_artifacts(lesson_id, video_path):
+    """Recover audio and chart frames for an existing lesson without rerunning ASR."""
+    try:
+        if isinstance(lesson_id, bool) or not isinstance(lesson_id, int) or lesson_id <= 0:
+            return False, "A valid existing lesson ID is required."
+        if not isinstance(video_path, str) or not os.path.isfile(video_path):
+            return False, "Selected source video does not exist."
+
+        initialize_database()
+        output_folder = os.path.join(
+            "lesson_output", f"recovered_{lesson_id}_{uuid.uuid4().hex}"
+        )
+        frames_folder = os.path.join(output_folder, "frames")
+        audio_path = os.path.join(output_folder, "lesson_audio.wav")
+        os.makedirs(frames_folder, exist_ok=False)
+
+        info = get_video_info(video_path)
+        if info is None:
+            return False, "Selected source video could not be opened."
+        if not extract_audio(video_path, audio_path):
+            return False, "Audio extraction failed or the selected video has no audio."
+
+        frames = extract_frames(
+            video_path, output_folder=frames_folder,
+            interval=10, include_metadata=True
+        )
+        if not frames:
+            return False, "No chart frames could be extracted from the selected video."
+
+        updates = dict(info)
+        updates["lesson_artifacts"] = {
+            "artifact_directory": output_folder,
+            "audio_path": audio_path,
+            "original_video_path": os.path.abspath(video_path),
+            "recovered_without_retranscription": True,
+        }
+        if not update_lesson_artifacts(lesson_id, updates, frames):
+            return False, "Existing lesson record was not found; no lesson data was changed."
+
+        return True, (
+            f"Source audio and {len(frames)} chart frames restored for Lesson #{lesson_id}. "
+            "The saved transcript and trading rules were not reprocessed or changed."
+        )
+    except Exception as error:
+        print(f"Lesson artifact recovery failed: {error}")
+        return False, f"Lesson artifact recovery failed: {error}"
 
 
 def process_lesson(video_path, lesson_name="Trading Lesson", market_type=None):

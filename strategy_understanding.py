@@ -426,7 +426,15 @@ def extract_explicit_rule_structure(rule_text):
 
     condition = _clean_rule_fragment(match.group("condition"))
     action = _clean_rule_fragment(match.group("action"))
-    if not condition or not action:
+    # A candidate spanning multiple sentences is not a single rule clause.
+    # Keep it pending rather than absorbing a later sentence into the action.
+    sentence_boundary = re.compile(r"[.!?؟؛۔]\\s+\\S")
+    if (
+        sentence_boundary.search(condition)
+        or sentence_boundary.search(action)
+        or not condition
+        or not action
+    ):
         return {
             "condition": None,
             "action": None,

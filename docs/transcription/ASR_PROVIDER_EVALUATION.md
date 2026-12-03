@@ -49,8 +49,9 @@ Assessment: linguistically promising, but not a safe default for a product that 
 ## Test protocol (must be followed)
 
 1. Preserve the original WAV and existing Faster-Whisper output.
-2. Use the same clear 30-second excerpt first; do not send the full lesson until the short test is worthwhile.
-3. Compare against a human-verified reference for:
+2. First test the already-created clear 30-second excerpt using V2 synchronous `Recognize`. Google documents this method for audio under 60 seconds and allows local audio content up to 10 MB, so this first test does **not** need a Cloud Storage bucket. Use `language_codes=[\"ur-PK\"]`, `model=\"chirp_2\"`, and a recognizer in `asia-southeast1`. First confirm that the project is actually allowed to use Chirp 2 (`Private GA` access gate).
+3. Only if the short test passes, move to the 303-second lesson using `BatchRecognize` and a temporary Cloud Storage object. Delete the temporary object after confirming the result, subject to the provider's retention controls.
+4. Compare against a human-verified reference for:
    - Urdu words and sentence meaning;
    - English trading vocabulary (candle, wick, body, high/low, support/resistance, uptrend/downtrend, breakout, retest, gap);
    - omissions, hallucinations, repeated phrases, and timestamp alignment.
@@ -58,6 +59,8 @@ Assessment: linguistically promising, but not a safe default for a product that 
 5. Keep raw transcript and provider/model/configuration metadata. Mark all machine output as requiring audio review.
 6. Do not auto-correct uncertain trading words into rules. Do not change database approval safeguards.
 7. Do not change the production transcription default until a real-audio comparison demonstrates a clear improvement.
+
+Short-recognition reference: https://docs.cloud.google.com/speech-to-text/docs/sync-recognize (less than 60 seconds; local audio limit 10 MB). Long-recognition reference: https://docs.cloud.google.com/speech-to-text/docs/batch-recognize.
 
 ## Current decision
 

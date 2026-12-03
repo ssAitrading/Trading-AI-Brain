@@ -81,6 +81,7 @@ def main():
         "type": "transcription",
         "transcription_config": {
             "model": "melia-1",
+            "language": "multi",
             "language_hints": ["ur", "en"],
         },
     }

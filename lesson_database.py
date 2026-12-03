@@ -1382,6 +1382,23 @@ def approve_strategy_record(record_id):
             if video_info.get("market_type") != "forex":
                 return False
             source_evidence = structured.get("source_evidence", {})
+            # If the source has reliable duration metadata, never approve
+            # evidence that points beyond the actual lesson recording.
+            if _has_valid_source_span(source_evidence):
+                fps = video_info.get("fps")
+                frame_count = video_info.get("frames")
+                if (
+                    _is_finite_nonnegative_number(fps)
+                    and fps > 0
+                    and _is_finite_nonnegative_number(frame_count)
+                    and frame_count > 0
+                ):
+                    source_duration = frame_count / fps
+                    if (
+                        math.isfinite(source_duration)
+                        and source_evidence["end"] > source_duration
+                    ):
+                        return False
             manual_evidence_checked = (
                 isinstance(source_evidence, dict)
                 and source_evidence.get("evidence_type")

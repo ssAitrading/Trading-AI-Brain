@@ -66,7 +66,7 @@ Assessment: linguistically promising, but not a safe default for a product that 
 ## Test protocol (must be followed)
 
 1. Preserve the original WAV and existing Faster-Whisper output.
-2. First test the already-created clear 30-second excerpt with AssemblyAI-STT-3.7. The isolated script is `scripts/test_assemblyai_stt37.py`; optional dependency is pinned in `requirements-asr-eval.txt`. It reads `ASSEMBLYAI_API_KEY` from the environment and defaults to `lesson_output/lesson4_first_30s.mp3`. It writes a separate transcript file and does not alter production code or source audio.
+2. First test the already-created clear 30-second excerpt with AssemblyAI-STT-3.7. The isolated script is `scripts/test_assemblyai_stt37.py`; optional dependency is pinned in `requirements-asr-eval.txt`. It reads `ASSEMBLYAI_API_KEY` from the environment and defaults to `lesson_output/lesson4_first_30s.mp3`. It writes a separate readable transcript plus a JSON evidence file containing the requested/used model, detected language, transcript ID, word-level timing/confidence when returned by the SDK, and utterance metadata. It does not alter production code or source audio.
 3. Do not enable prompting/keyterms on the first pass. Establish a clean baseline before testing trading-vocabulary hints.
 4. Compare against a human-verified reference for:
    - Urdu words and sentence meaning;

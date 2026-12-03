@@ -1,8 +1,8 @@
-# AI Learner Pipeline Design (Pre-Implementation)
+# AI Learner Pipeline Design
 
 ## Status
 
-Design only. This document does not implement model training, automatic rule discovery, alerts, backtesting, or trade execution. The signal engine must remain `NO TRADE`.
+Implemented as a deterministic, read-only dataset snapshot and dashboard review. Model training, automatic rule discovery, alerts, backtesting, and trade execution are not implemented. The signal engine remains `NO TRADE`. The signal engine must remain `NO TRADE`.
 
 ## Design objective
 
@@ -39,7 +39,8 @@ Turn the reviewed Forex knowledge already exposed by `get_approved_learning_cont
    - Do not create edges from shared keywords or proximity in a transcript.
 
 6. **Produce an auditable dataset snapshot**
-   - Include schema version, generation timestamp, source record IDs, source lesson IDs, evidence references, and validation outcomes.
+   - Include schema version, source record IDs, source lesson IDs, evidence references, and validation outcomes.
+   - The current snapshot intentionally omits a generation timestamp so identical inputs produce identical logical output.
    - Keep rejected/invalid items out of the learning dataset and record only a safe exclusion reason in diagnostics.
    - Do not write back to the lesson database.
 
@@ -57,7 +58,7 @@ Turn the reviewed Forex knowledge already exposed by `get_approved_learning_cont
 - No changes to `signal_engine.py`; it remains a `NO TRADE` placeholder.
 - No training on pending, rejected, excluded, unknown-market, or unreviewed transcript material.
 
-## Required tests before implementation
+## Validation coverage
 
 - Wrong or missing context schema fails closed.
 - Non-Forex context fails closed.
@@ -70,6 +71,6 @@ Turn the reviewed Forex knowledge already exposed by `get_approved_learning_cont
 - Dataset generation does not mutate database rows or approval states.
 - Repeated runs over identical input produce identical logical output (excluding generation timestamp).
 
-## Implementation gate
+## Future implementation gate
 
-Do not implement or enable the pipeline until the current approved-context API, evidence schema, and test fixtures have been reviewed together. Implement the validator and deterministic snapshot builder first; keep all model-training functionality out of that change.
+Any model training, embeddings, automatic adaptation, live-market evaluation, alerts, or execution requires a separate design, dedicated tests, and explicit enablement approval. Keep the current snapshot read-only and keep all signal-generation functionality disabled.

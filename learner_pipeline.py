@@ -21,6 +21,14 @@ def _positive_id(value):
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
+def _comparison_text_key(value):
+    """Normalize whitespace/case for exact wording comparison only."""
+    if not isinstance(value, str):
+        return None
+    normalized = " ".join(value.split()).casefold()
+    return normalized or None
+
+
 def _finite_nonnegative_number(value):
     """Validate numeric evidence without allowing huge integers to crash checks."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -125,6 +133,20 @@ def build_learning_dataset(context):
         key: sorted(value) for key, value in sorted(concept_groups.items())
     }
 
+    # Exact normalized wording is a review aid, not proof that two rules
+    # describe the same market setup. Preserve every source record unchanged.
+    wording_matches = {}
+    for item in included:
+        wording_key = _comparison_text_key(item.get("source_rule_text"))
+        if wording_key:
+            wording_matches.setdefault(wording_key, []).append(item["record_id"])
+    repeated_wording_groups = [
+        {"record_ids": sorted(record_ids)}
+        for record_ids in wording_matches.values()
+        if len(record_ids) > 1
+    ]
+    repeated_wording_groups.sort(key=lambda group: group["record_ids"])
+
     relationships = []
     conflicts = []
     relationship_ids = set()
@@ -186,6 +208,7 @@ def build_learning_dataset(context):
         "market_type": "forex",
         "records": included,
         "concept_groups": concept_groups,
+        "repeated_wording_groups": repeated_wording_groups,
         "relationships": relationships,
         "conflicts_for_human_review": conflicts,
         "excluded": sorted(excluded, key=lambda item: (

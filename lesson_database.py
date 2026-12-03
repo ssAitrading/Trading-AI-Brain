@@ -1604,12 +1604,26 @@ def get_approved_strategy_knowledge():
         strategy = record.get("strategy")
         if not isinstance(strategy, dict):
             continue
+        source_evidence = strategy.get("source_evidence")
+        manual_evidence_checked = (
+            isinstance(source_evidence, dict)
+            and source_evidence.get("evidence_type")
+            == "manually_reviewed_lesson_observation"
+            and source_evidence.get("evidence_checked") is True
+            and isinstance(source_evidence.get("source_excerpt"), str)
+            and bool(source_evidence["source_excerpt"].strip())
+        )
+        transcript_checked = (
+            record.get("transcription_review_status")
+            == "reviewed_against_audio"
+        )
         if (
             strategy.get("human_verified") is True
             and strategy.get("needs_human_review") is False
             and strategy.get("market_type") == "forex"
             and strategy.get("eligible_for_strategy_learning") is True
             and record.get("status") == "approved"
+            and (manual_evidence_checked or transcript_checked)
         ):
             approved.append(record)
     return approved

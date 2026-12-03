@@ -2,6 +2,7 @@
 import sqlite3
 import json
 import math
+import os
 
 
 DB_NAME = "trading_ai_memory.db"

@@ -117,7 +117,9 @@ def build_learning_dataset(context):
 
     relationships = []
     conflicts = []
+    relationship_ids = set()
     for relation in context["relationships"]:
+
         if not isinstance(relation, dict):
             continue
         source_id = relation.get("source_strategy_id")
@@ -132,7 +134,9 @@ def build_learning_dataset(context):
         )
         if not (
             _positive_id(relation.get("id"))
+            and relation.get("id") not in relationship_ids
             and _positive_id(source_id) and _positive_id(target_id)
+            and source_id != target_id
             and source_id in included_ids and target_id in included_ids
             and relation.get("relation_type") in ALLOWED_RELATIONS
             and isinstance(relation.get("relationship_text"), str)
@@ -154,6 +158,7 @@ def build_learning_dataset(context):
             "source_lesson_id": relation["source_lesson_id"],
             "evidence": dict(evidence),
         }
+        relationship_ids.add(relation["id"])
         relationships.append(normalized)
         if normalized["relation_type"] == "contradicts":
             conflicts.append(normalized)

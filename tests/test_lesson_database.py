@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 import tempfile
@@ -1681,6 +1682,52 @@ class LessonDatabaseTests(unittest.TestCase):
         approved_relationships = lesson_database.get_approved_strategy_relationships()
         self.assertEqual(len(approved_relationships), 1)
         self.assertEqual(approved_relationships[0]["id"], relationship_id)
+
+
+    def test_approved_relationship_is_excluded_if_source_lesson_becomes_non_forex(self):
+        lesson_id = lesson_database.save_lesson(
+            "Forex relationship source", [],
+            {"market_type": "forex"}, []
+        )
+        for text_value in (
+            "First verified Forex rule.",
+            "Second verified Forex rule."
+        ):
+            lesson_database.save_manual_strategy_observation(
+                lesson_id, text_value,
+                "Teacher explicitly explains this Forex setup.",
+                start=1, end=3, evidence_checked=True
+            )
+
+        parents = lesson_database.get_approved_strategy_knowledge()
+        self.assertEqual(len(parents), 2)
+        relationship = build_relationship_candidate(
+            parents[0]["id"], parents[1]["id"], "confirmation",
+            "Teacher explicitly connects these Forex rules.",
+            lesson_id,
+            {
+                "start": 4.0,
+                "end": 6.0,
+                "transcript_excerpt": "Teacher connects the two rules.",
+                "evidence_checked": True,
+            },
+            human_verified=True,
+        )
+        lesson_database.save_strategy_relationship(relationship)
+        self.assertEqual(len(lesson_database.get_approved_strategy_relationships()), 1)
+
+        with sqlite3.connect(self.database_path) as connection:
+            row = connection.execute(
+                "SELECT video_info FROM lessons WHERE id = ?", (lesson_id,)
+            ).fetchone()
+            metadata = json.loads(row[0])
+            metadata["market_type"] = "otc"
+            connection.execute(
+                "UPDATE lessons SET video_info = ? WHERE id = ?",
+                (json.dumps(metadata), lesson_id),
+            )
+
+        self.assertEqual(lesson_database.get_approved_strategy_relationships(), [])
 
 
 if __name__ == "__main__":

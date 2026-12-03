@@ -78,14 +78,29 @@ Assessment: low-cost fallback experiment, not yet a proven Urdu solution.
 
 Assessment: linguistically promising, but not a safe default for a product that may later be commercial. Do not integrate until intended licensing is resolved and a representative teacher-audio test passes.
 
+### 6. Deepgram — Nova-3 Urdu (current leading candidate; evaluation only)
+
+- A dedicated evaluation script, `scripts/test_deepgram_nova3.py`, uses the `DEEPGRAM_API_KEY` environment variable and preserves separate transcript and JSON evidence.
+- Urdu baseline and terminology-boosted runs were compared on the recovered 303-second Lesson 4 audio. Boosting used a focused list of trading terms.
+- Lesson 4 results: baseline 930 words, average word confidence 0.916, 82 words below 0.70 and 23 below 0.50. Boosted: 913 words, average confidence 0.918, 79 below 0.70 and 19 below 0.50.
+- The boosted configuration was also run on a separate Lesson 2 part 2 video (audio extracted locally): 878 words, average confidence 0.968, 27 below 0.70 and 8 below 0.50.
+- The Lesson 2 transcript retained readable Urdu script and several trading concepts, but also contained an obvious unrelated hallucination (a hand-and-foot-cream phrase) and misrecognized terms. Confidence is not a correctness score.
+- The comparison script `scripts/compare_deepgram_runs.py` reports confidence samples and rough English trading-term counts; those counts are diagnostic only, not accuracy metrics.
+- Official references:
+  - https://developers.deepgram.com/docs/models-languages-overview
+  - https://developers.deepgram.com/docs/keyterm
+  - https://developers.deepgram.com/docs/ Nova-3
+
+Assessment: best candidate tested so far across two separate lesson recordings, but not approved for production. A human-verified reference and review of Urdu meaning, technical terms, omissions, hallucinations, and timestamp alignment are still required.
+
 ## Test protocol (must be followed)
 
 1. Preserve the original WAV and existing Faster-Whisper output.
 2. AssemblyAI-STT-3.7 was tested on a clear 30-second excerpt and then on the full recovered Lesson 4 WAV. The isolated script is `scripts/test_assemblyai_stt37.py`; optional dependency is pinned in `requirements-asr-eval.txt`. It reads `ASSEMBLYAI_API_KEY` from the environment and writes separate transcript and JSON evidence files.
-3. Speechmatics Melia-1 is tested on the same full recovered Lesson 4 WAV using `scripts/test_speechmatics_melia1.py`. The script reads `SPEECHMATICS_API_KEY` from the environment; it does not accept or store credentials in source code. Default outputs are `lesson_output/lesson4_full_speechmatics_melia1.txt` and `lesson_output/lesson4_full_speechmatics_melia1.json`.
-4. Install the isolated evaluation dependencies with `python -m pip install -r requirements-asr-eval.txt`.
-5. The Speechmatics first pass deliberately uses no trading-vocabulary prompt or custom vocabulary. Establish a clean baseline before testing vocabulary hints.
-6. Compare both providers against a human-verified reference for:
+3. Speechmatics Melia-1 was tested on the same full recovered Lesson 4 WAV using `scripts/test_speechmatics_melia1.py`. The script reads `SPEECHMATICS_API_KEY` from the environment; it does not accept or store credentials in source code. Default outputs are `lesson_output/lesson4_full_speechmatics_melia1.txt` and `lesson_output/lesson4_full_speechmatics_melia1.json`.
+4. Deepgram Nova-3 baseline and terminology-boosted runs were evaluated on Lesson 4; the boosted configuration was then tested on the separate Lesson 2 part 2 recording. User-provided output summaries are recorded above; raw audio/transcripts remain local evaluation artifacts and are not committed.
+5. Install the isolated evaluation dependencies with `python -m pip install -r requirements-asr-eval.txt`.
+6. Compare providers against a human-verified reference for:
    - Urdu words and sentence meaning;
    - English trading vocabulary (candle, wick, body, high/low, support/resistance, uptrend/downtrend, breakout, retest, gap);
    - omissions, hallucinations, repeated phrases, and timestamp alignment;
@@ -96,4 +111,4 @@ Assessment: linguistically promising, but not a safe default for a product that 
 
 ## Current decision
 
-No provider is integrated into the production pipeline. AssemblyAI-STT-3.7 completed the first full-audio comparison, but its output mixed Urdu and Devanagari and contained apparent hallucinated content, so it is not approved for production. Speechmatics Melia-1 is the next controlled comparison on the exact same audio. Google Chirp 2 remains another fallback, subject to regional access. All evaluation work stays isolated on `asr-provider-evaluation`; production code, lesson database, and source audio remain untouched.
+No provider is integrated into the production pipeline. Deepgram Nova-3 with terminology boosting is the leading evaluation candidate after tests on two separate lesson recordings. It produced more readable Urdu-script output and strong confidence values, but both transcripts still contain misrecognitions and apparent hallucinations; confidence alone cannot establish accuracy. AssemblyAI-STT-3.7 and Speechmatics Melia-1 were also tested on Lesson 4 and were not clearly better. Production transcription, lesson database behavior, and approval safeguards remain unchanged. All evaluation work stays isolated on `asr-provider-evaluation`; production code, lesson database, and source audio remain untouched.

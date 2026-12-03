@@ -7,6 +7,16 @@ import math
 DB_NAME = "trading_ai_memory.db"
 
 
+def _is_finite_nonnegative_number(value):
+    """Check evidence timestamps without letting huge integers raise OverflowError."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value) and value >= 0
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
 def connect_db():
     connection = sqlite3.connect(DB_NAME)
     # SQLite does not enforce declared foreign keys unless enabled per connection.
@@ -1400,10 +1410,7 @@ def save_strategy_relationship(relationship):
     for key in ("start", "end"):
         value = evidence.get(key)
         if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not math.isfinite(value)
-            or value < 0
+            not _is_finite_nonnegative_number(value)
         ):
             raise ValueError(f"evidence {key} must be a finite non-negative number")
     if evidence["start"] >= evidence["end"]:
@@ -1589,10 +1596,7 @@ def approve_strategy_relationship(relationship_id):
             start = evidence.get("start")
             end = evidence.get("end")
             if any(
-                isinstance(value, bool)
-                or not isinstance(value, (int, float))
-                or not math.isfinite(value)
-                or value < 0
+                not _is_finite_nonnegative_number(value)
                 for value in (start, end)
             ) or start >= end:
                 return False
@@ -1770,10 +1774,7 @@ def get_approved_strategy_relationships():
                 continue
             start, end = evidence.get("start"), evidence.get("end")
             if any(
-                isinstance(value, bool)
-                or not isinstance(value, (int, float))
-                or not math.isfinite(value)
-                or value < 0
+                not _is_finite_nonnegative_number(value)
                 for value in (start, end)
             ) or start >= end:
                 continue

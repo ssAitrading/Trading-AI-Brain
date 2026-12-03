@@ -265,7 +265,14 @@ def detect_strategy_concepts(rule_text):
     concepts = []
     if _matches_any(text, NO_TRADE_WITHOUT_STRONG_CANDLE_PATTERNS):
         concepts.append("no_trade_without_strong_candle")
-    if _matches_any(text, BREAKOUT_PATTERNS) and _matches_any(text, RETEST_PATTERNS):
+    # A combined setup tag requires both terms in the same sentence/clause.
+    # Do not combine unrelated mentions from separate lesson statements.
+    setup_clauses = re.split(r"[.!?؟؛۔;\\n]+", text)
+    if any(
+        _matches_any(clause, BREAKOUT_PATTERNS)
+        and _matches_any(clause, RETEST_PATTERNS)
+        for clause in setup_clauses
+    ):
         concepts.append("breakout_retest")
     if (
         len(detect_explicit_timeframes(rule_text)) >= 2

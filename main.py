@@ -715,8 +715,44 @@ try:
                 st.write(f"Confirmation: {pattern.get('confirmation') or 'Not explicitly extracted'}")
                 st.write(f"Invalidation: {pattern.get('invalidation') or 'Not explicitly extracted'}")
                 evidence = pattern.get("source_evidence", {})
-                if evidence:
-                    st.json(evidence)
+                if isinstance(evidence, dict):
+                    excerpt = evidence.get("source_excerpt")
+                    if isinstance(excerpt, str) and excerpt.strip():
+                        st.caption("Checked source wording:")
+                        st.write(excerpt)
+                    start = evidence.get("start")
+                    end = evidence.get("end")
+                    if (
+                        isinstance(start, (int, float))
+                        and not isinstance(start, bool)
+                        and math.isfinite(start)
+                        and isinstance(end, (int, float))
+                        and not isinstance(end, bool)
+                        and math.isfinite(end)
+                        and 0 <= start < end
+                    ):
+                        st.caption(f"Original lesson time: {start:.2f}s–{end:.2f}s")
+                    related_frames = evidence.get("related_frames", [])
+                    if isinstance(related_frames, list):
+                        for frame in related_frames:
+                            if not isinstance(frame, dict):
+                                continue
+                            frame_path = frame.get("path")
+                            frame_time = frame.get("timestamp")
+                            if (
+                                isinstance(frame_path, str)
+                                and frame_path.strip()
+                                and os.path.isfile(frame_path)
+                            ):
+                                caption = (
+                                    f"Chart frame at {frame_time:.2f}s"
+                                    if isinstance(frame_time, (int, float))
+                                    and not isinstance(frame_time, bool)
+                                    and math.isfinite(frame_time)
+                                    and frame_time >= 0
+                                    else "Linked chart frame"
+                                )
+                                st.image(frame_path, caption=caption)
     if learner_relationships:
         st.subheader("Explicit teacher-linked relationships")
         for relationship in learner_relationships:

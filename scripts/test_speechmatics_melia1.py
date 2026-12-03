@@ -59,6 +59,11 @@ def main():
         help="Readable transcript output path",
     )
     parser.add_argument(
+        "--language-hint",
+        choices=["ur", "en", "hi"],
+        help="Use one language hint (for example ur) instead of automatic detection",
+    )
+    parser.add_argument(
         "--no-language-hints",
         action="store_true",
         help="Run Melia-1 without language hints to compare automatic language detection",
@@ -87,7 +92,7 @@ def main():
         "transcription_config": {
             "model": "melia-1",
             "language": "multi",
-            **({} if args.no_language_hints else {"language_hints": ["ur", "en"]}),
+            **({"language_hints": [args.language_hint]} if args.language_hint else ({} if args.no_language_hints else {"language_hints": ["ur", "en"]})),
         },
     }
 
@@ -170,7 +175,7 @@ def main():
         "provider": "Speechmatics",
         "requested_model": "melia-1",
         "language_mode": "automatic multilingual (Melia-1)",
-        "language_hints": None if args.no_language_hints else ["ur", "en"],
+        "language_hints": [args.language_hint] if args.language_hint else (None if args.no_language_hints else ["ur", "en"]),
         "job_id": job_id,
         "status": "done",
         "audio_file": str(audio_path),

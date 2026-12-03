@@ -1644,6 +1644,20 @@ def approve_strategy_relationship(relationship_id):
                 for value in (start, end)
             ) or start >= end:
                 return False
+            relationship_fps = relationship_lesson.get("fps")
+            relationship_frames = relationship_lesson.get("frames")
+            if (
+                _is_finite_nonnegative_number(relationship_fps)
+                and relationship_fps > 0
+                and _is_finite_nonnegative_number(relationship_frames)
+                and relationship_frames > 0
+            ):
+                relationship_duration = relationship_frames / relationship_fps
+                if (
+                    math.isfinite(relationship_duration)
+                    and end > relationship_duration
+                ):
+                    return False
 
             cursor.execute("""
                 SELECT COUNT(*) FROM strategy_records

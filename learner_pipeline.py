@@ -35,6 +35,7 @@ def _validate_knowledge(record):
         and record.get("source_market_type") == "forex"
         and _positive_id(record.get("id"))
         and _positive_id(strategy.get("source_lesson_id"))
+        and strategy.get("source_lesson_id") == record.get("source_lesson_id")
     ):
         return False
     # The database API exposes transcript review status separately from

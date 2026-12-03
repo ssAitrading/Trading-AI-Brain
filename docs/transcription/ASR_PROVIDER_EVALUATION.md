@@ -23,7 +23,22 @@ The current Faster-Whisper `small` + forced Urdu pipeline produces unusable Urdu
 
 Assessment: best practical first test found so far: explicit Urdu-English support, native code-switching, local-file SDK flow, and a no-card free tier. Still experimental until compared with the actual teacher audio.
 
-### 2. Google Cloud Speech-to-Text V2 — Chirp 2
+### 2. Speechmatics — Melia 1 (strong alternative test)
+
+- Officially supports Urdu and English among 55+ languages and says Melia 1 performs native code-switching across supported languages within one recording.
+- Its batch API accepts `model: "melia-1"` and `language: "multi"`; it also supports optional language hints such as `["ur", "en"]`.
+- JSON-v2 output includes word-level start/end times, confidence, and language labels, which is useful for checking whether Urdu and English words are being handled correctly.
+- Official pricing currently lists pre-recorded Melia 1 at USD 0.12/hour and a $100 free-credit offer on signup. The model's exact free-credit eligibility and any account-specific terms should be checked before use.
+- Official sources:
+  - https://www.speechmatics.com/company/articles-and-news/introducing-melia-multilingual-speech-to-text-model
+  - https://www.speechmatics.com/pricing
+  - https://docs.speechmatics.com/api-ref/batch/create-a-new-job
+  - https://docs.speechmatics.com/api-ref/batch/get-the-transcript-for-a-transcription-job
+  - https://docs.speechmatics.com/speech-to-text/languages
+
+Assessment: unusually strong second candidate because it explicitly targets code-switching across Urdu and English and provides per-word language metadata. It is still in an early model lineage/preview context, and published comparisons do not establish accuracy on this teacher's Pakistani Urdu-English accent. Test against the same audio before choosing it.
+
+### 3. Google Cloud Speech-to-Text V2 — Chirp 2
 
 - Official language table explicitly lists Urdu (Pakistan), `ur-PK`, with `chirp_2` in `asia-southeast1`.
 - Chirp 2 supports synchronous `Recognize` for short audio under 60 seconds and `BatchRecognize` for long recordings (1 minute to 8 hours).
@@ -38,7 +53,7 @@ Assessment: best practical first test found so far: explicit Urdu-English suppor
 
 Assessment: strong documented Urdu-Pakistan alternative, but the Private GA access gate and longer-file storage setup make it second choice for now.
 
-### 3. OpenAI Audio Transcriptions — `gpt-transcribe`
+### 4. OpenAI Audio Transcriptions — `gpt-transcribe`
 
 - Current recommended file-transcription model in the OpenAI API docs.
 - Supports prompt, keyword hints, and multiple language hints for multilingual/code-switching audio.
@@ -51,7 +66,7 @@ Assessment: strong documented Urdu-Pakistan alternative, but the Private GA acce
 
 Assessment: low-cost fallback experiment, not yet a proven Urdu solution.
 
-### 4. Urdu Sukhan ASR v1
+### 5. Urdu Sukhan ASR v1
 
 - Specifically fine-tuned for Urdu, English, and Urdu-English code-switching; English terms are intended to remain in Latin script.
 - Access is manually approved.
@@ -84,4 +99,4 @@ AssemblyAI references:
 
 ## Current decision
 
-No provider is integrated into the production pipeline. AssemblyAI-STT-3.7 is the first test candidate because it explicitly supports Urdu and English with native code-switching and provides a no-card free tier. Google Chirp 2 remains the fallback if AssemblyAI fails the teacher-audio test and access is available. No production code, database, existing transcript, or source video was modified by this evaluation. The next user action should be requested only after the isolated test is ready and an API key is available.
+No provider is integrated into the production pipeline. AssemblyAI-STT-3.7 is the first test candidate because it explicitly supports Urdu and English with native code-switching and provides a no-card free tier. Speechmatics Melia 1 is the next comparison candidate if AssemblyAI does not clearly pass. Google Chirp 2 remains another fallback, subject to regional access. No production code, database, existing transcript, or source video was modified by this evaluation. The next user action should be requested only after the isolated test is ready and an API key is available.

@@ -267,6 +267,14 @@ class StrategyUnderstandingTests(unittest.TestCase):
         )
         self.assertEqual(positive["confirmation"], "wait for confirmation")
 
+        safety_rule = extract_explicit_rule_structure(
+            "If price reaches support, do not enter before confirmation."
+        )
+        self.assertEqual(
+            safety_rule["confirmation"],
+            "do not enter before confirmation",
+        )
+
     def test_extracts_explicit_urdu_condition_and_action(self):
         result = extract_explicit_rule_structure(
             "اگر price سپورٹ پر آئے تو wait کریں۔"

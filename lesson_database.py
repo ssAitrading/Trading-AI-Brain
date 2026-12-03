@@ -1027,10 +1027,12 @@ def save_strategy_record(record):
     human_verified = record.get("human_verified", False)
     if not isinstance(human_verified, bool):
         raise ValueError("human_verified must be a boolean")
+    if human_verified:
+        raise ValueError(
+            "strategy records must be approved through approve_strategy_record"
+        )
 
-    status = "excluded" if eligible is False else (
-        "approved" if eligible is True and human_verified else "pending"
-    )
+    status = "excluded" if eligible is False else "pending"
     normalized = " ".join(rule_text.casefold().split())
     structured_json = json.dumps(record, ensure_ascii=False, allow_nan=False)
 
@@ -1408,7 +1410,11 @@ def save_strategy_relationship(relationship):
     if not isinstance(human_verified, bool):
         raise ValueError("human_verified must be a boolean")
 
-    status = "approved" if human_verified else "pending"
+    if human_verified:
+        raise ValueError(
+            "strategy relationships must be approved through approve_strategy_relationship"
+        )
+    status = "pending"
     evidence_json = json.dumps(evidence, ensure_ascii=False, allow_nan=False)
 
     connection = connect_db()

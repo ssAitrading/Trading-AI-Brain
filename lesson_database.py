@@ -237,6 +237,55 @@ def get_lesson_evidence(lesson_id):
 
 
 
+
+def update_lesson_artifacts(lesson_id, video_info_updates, frames):
+    """Attach recovered source-media artifacts without changing transcript or rules."""
+    if isinstance(lesson_id, bool) or not isinstance(lesson_id, int) or lesson_id <= 0:
+        raise ValueError("lesson_id must be a positive integer")
+    if not isinstance(video_info_updates, dict):
+        raise TypeError("video_info_updates must be a dictionary")
+    if not isinstance(frames, list) or not frames:
+        raise ValueError("frames must be a non-empty list")
+
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("SELECT video_info FROM lessons WHERE id = ?", (lesson_id,))
+        row = cursor.fetchone()
+        if row is None:
+            return False
+        try:
+            video_info = json.loads(row[0]) if row[0] else {}
+        except (TypeError, json.JSONDecodeError):
+            video_info = {}
+        if not isinstance(video_info, dict):
+            video_info = {}
+        artifacts = video_info.get("lesson_artifacts", {})
+        if not isinstance(artifacts, dict):
+            artifacts = {}
+        artifacts.update(video_info_updates.get("lesson_artifacts", {}))
+        video_info.update({
+            key: value for key, value in video_info_updates.items()
+            if key != "lesson_artifacts"
+        })
+        video_info["lesson_artifacts"] = artifacts
+        cursor.execute(
+            "UPDATE lessons SET video_info = ?, frames = ? WHERE id = ?",
+            (
+                json.dumps(video_info, ensure_ascii=False, allow_nan=False),
+                json.dumps(frames, ensure_ascii=False, allow_nan=False),
+                lesson_id,
+            ),
+        )
+        connection.commit()
+        return cursor.rowcount == 1
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def set_transcription_review_status(lesson_id, reviewed_against_audio):
     """Persist an explicit human decision after listening to the source audio."""
     if isinstance(lesson_id, bool) or not isinstance(lesson_id, int) or lesson_id <= 0:

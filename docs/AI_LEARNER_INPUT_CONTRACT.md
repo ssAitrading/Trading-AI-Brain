@@ -34,7 +34,7 @@ Relationship records carry the two parent strategy IDs, relation type, explicit 
 2. Knowledge must be human-verified and no longer marked as needing review; source lesson market type is rechecked at retrieval.
 3. Relationships must be approved, evidence-checked, timestamp-valid, and connected to two currently approved and eligible Forex parents. Current parent lesson market classifications are rechecked.
 4. Never infer missing trading conditions, actions, timeframes, confirmation, invalidation, or relationships from keywords alone.
-5. Preserve source lesson IDs, transcript excerpts, timestamps, and linked chart-frame evidence for traceability.
+5. Every learner pattern must retain a finite, non-negative source start/end span with end greater than start; preserve source lesson IDs, transcript excerpts, and linked chart-frame evidence. Approved records without a valid source span are excluded from the learner snapshot.
 6. Treat the context as read-only. A learner must not write approvals, modify source records, enable itself, generate alerts, or connect to execution.
 7. Confidence scores and ASR output are not proof of correctness. Transcript-derived knowledge remains blocked until its source audio has been reviewed; manually entered observations require explicitly checked evidence.
 8. Any future training/learning implementation requires a separate design review, tests, and explicit enablement decision. Do not change `signal_engine.py`; it remains `NO TRADE`.

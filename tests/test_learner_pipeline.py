@@ -11,6 +11,7 @@ from learner_pipeline import (
 def knowledge(record_id=1, lesson_id=10, text="If price breaks support, wait for retest.", concepts=None):
     return {
         "id": record_id,
+        "source_lesson_id": lesson_id,
         "status": "approved",
         "source_market_type": "forex",
         "transcription_review_status": "reviewed_against_audio",
@@ -78,6 +79,13 @@ class LearnerPipelineTests(unittest.TestCase):
         result = build_learning_dataset(context([missing_source, missing_review]))
         self.assertEqual(result["records"], [])
         self.assertEqual(len(result["excluded"]), 2)
+
+    def test_rejects_mismatched_database_and_structured_source_lesson(self):
+        item = knowledge(lesson_id=10)
+        item["source_lesson_id"] = 11
+        result = build_learning_dataset(context([item]))
+        self.assertEqual(result["records"], [])
+        self.assertEqual(result["excluded"][0]["reason"], "failed_approval_or_evidence_validation")
 
     def test_checked_manual_excerpt_is_valid_evidence_route(self):
         item = knowledge()

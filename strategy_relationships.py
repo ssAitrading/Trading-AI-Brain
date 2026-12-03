@@ -23,6 +23,15 @@ def _positive_id(value, field_name):
     return value
 
 
+def _finite_nonnegative_number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value) and value >= 0
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
 def build_relationship_candidate(
     source_strategy_id,
     target_strategy_id,
@@ -61,9 +70,7 @@ def build_relationship_candidate(
     for key in ("start", "end"):
         if key in evidence:
             value = evidence[key]
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise ValueError(f"evidence {key} must be a finite number")
-            if not math.isfinite(value) or value < 0:
+            if not _finite_nonnegative_number(value):
                 raise ValueError(f"evidence {key} must be a finite non-negative number")
     if evidence["start"] >= evidence["end"]:
         raise ValueError("evidence start cannot be after end")

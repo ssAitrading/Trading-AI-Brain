@@ -113,6 +113,10 @@ class LearnerPipelineTests(unittest.TestCase):
                 result = build_learning_dataset(context([item]))
                 self.assertEqual(result["records"], [])
                 self.assertEqual(len(result["excluded"]), 1)
+                self.assertEqual(
+                    result["excluded"][0]["reason"],
+                    "missing_or_invalid_source_span",
+                )
 
     def test_preserves_original_text_and_unknown_fields(self):
         original = "  A large wick near resistance.  "

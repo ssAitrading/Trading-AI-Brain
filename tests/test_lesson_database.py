@@ -1293,6 +1293,23 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         self.assertEqual(len(lesson_database.get_pending_strategy_relationships()), 1)
 
+    def test_strategy_relationship_rejects_oversized_timestamp_without_overflow(self):
+        relationship = {
+            "source_strategy_id": 1,
+            "target_strategy_id": 2,
+            "relation_type": "confirmation",
+            "relationship_text": "Checked relationship.",
+            "source_lesson_id": 1,
+            "evidence": {
+                "start": 10 ** 10000,
+                "end": 10 ** 10001,
+                "transcript_excerpt": "Teacher explanation.",
+                "evidence_checked": True,
+            },
+        }
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_relationship(relationship)
+
     def test_rejected_or_otc_strategy_records_cannot_be_linked(self):
         lesson_id = lesson_database.save_lesson("Excluded relationship parent", [], {}, [])
         eligible_id = lesson_database.save_strategy_record({

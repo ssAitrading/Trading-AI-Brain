@@ -1924,5 +1924,26 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_approved_strategy_relationships(), [])
 
 
+    def test_strategy_record_cannot_be_created_as_human_verified(self):
+        lesson_id = lesson_database.save_lesson(
+            "Direct verification bypass", [],
+            {"market_type": "forex"}, []
+        )
+        with self.assertRaises(ValueError):
+            lesson_database.save_strategy_record({
+                "source_rule_text": "This must pass through explicit approval.",
+                "source_lesson_id": lesson_id,
+                "market_type": "forex",
+                "eligible_for_strategy_learning": True,
+                "human_verified": True,
+                "source_evidence": {
+                    "evidence_type": "manually_reviewed_lesson_observation",
+                    "evidence_checked": True,
+                    "source_excerpt": "Teacher explains this rule.",
+                },
+            })
+        self.assertEqual(lesson_database.get_strategy_records(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

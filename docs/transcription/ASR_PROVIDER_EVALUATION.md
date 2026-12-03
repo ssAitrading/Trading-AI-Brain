@@ -89,7 +89,7 @@ Assessment: linguistically promising, but not a safe default for a product that 
 - Official references:
   - https://developers.deepgram.com/docs/models-languages-overview
   - https://developers.deepgram.com/docs/keyterm
-  - https://developers.deepgram.com/docs/ Nova-3
+  - https://developers.deepgram.com/docs/models-languages-overview
 
 Assessment: best candidate tested so far across two separate lesson recordings, but not approved for production. A human-verified reference and review of Urdu meaning, technical terms, omissions, hallucinations, and timestamp alignment are still required.
 
@@ -145,3 +145,16 @@ A read-only audit of `main.py`, `lesson_database.py`, `lesson_processor.py`, `ru
 Audit boundary: this was a targeted static review of the current strategy dashboard and database APIs, not a proof that every future or external consumer is safe. Any future learner/alert component must consume approved strategy records only, and any direct `trading_rules` consumer must explicitly require `verified=1`. Do not interpret the general evidence-display query as permission to train on every returned row.
 
 No production code or database behavior was changed.
+
+
+## Learning and alert readiness audit
+
+A follow-up read-only inspection of the current branch checked the available strategy and signal consumers:
+
+- `signal_engine.py` is still a safe placeholder: it returns `NO TRADE` and contains no rule-loading or alert logic.
+- The current dashboard is the only active consumer found for `get_trading_rules_with_evidence()`; it labels rows with `verified=0` as unverified evidence. This function intentionally returns all rows for review/display and must not be repurposed as a learning feed.
+- The dashboard's approved-knowledge and relationship-mapping sections explicitly request `get_strategy_records("approved")`. Pending, rejected, and excluded strategy records are not shown as approved knowledge.
+- Relationship creation rejects unchecked evidence and non-Forex source lessons. Relationship approval also requires valid timestamps and both parent strategy records to be approved.
+- The generic `get_strategy_records()` API can return all statuses when called without a status argument. Current dashboard learning/knowledge views pass the explicit `"approved"` filter; future learner and alert code must do the same.
+
+Readiness decision: there is no active automated learner or trade-alert consumer in this branch yet, and the signal engine remains non-trading. Keep that fail-safe behavior. Before implementing learning or alerts, introduce a dedicated approved-only retrieval API (or enforce the approved filter at the consumer boundary) and add regression tests proving unverified rules and non-approved strategy records cannot enter the learning/alert input. This audit made no production-code changes.

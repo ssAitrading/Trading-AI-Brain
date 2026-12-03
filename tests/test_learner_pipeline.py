@@ -94,8 +94,25 @@ class LearnerPipelineTests(unittest.TestCase):
             "evidence_type": "manually_reviewed_lesson_observation",
             "evidence_checked": True,
             "source_excerpt": "Teacher explains the support retest.",
+            "start": 4.0,
+            "end": 7.0,
         }
         self.assertEqual(len(build_learning_dataset(context([item]))["records"]), 1)
+
+    def test_requires_valid_timestamped_source_span_for_every_record(self):
+        for evidence in (
+            {},
+            {"start": 5.0, "end": 5.0},
+            {"start": -1.0, "end": 2.0},
+            {"start": 1.0, "end": float("inf")},
+            {"start": 10 ** 1000, "end": 10 ** 1001},
+        ):
+            item = knowledge()
+            item["strategy"]["source_evidence"] = evidence
+            with self.subTest(evidence=evidence):
+                result = build_learning_dataset(context([item]))
+                self.assertEqual(result["records"], [])
+                self.assertEqual(len(result["excluded"]), 1)
 
     def test_preserves_original_text_and_unknown_fields(self):
         original = "  A large wick near resistance.  "

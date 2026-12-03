@@ -1,8 +1,8 @@
 # Step 3 Recovery Plan — Separate Strategy Understanding from ASR Quality
 
 **Status:** implementation safeguards and review workflow are in place; final real-lesson evidence validation remains outstanding.  
-**Latest implementation check (2026-12-02):** CI passed on the Step 3 pull-request merge after approval-gate and relationship-evidence hardening (168 unit tests in the latest full local suite). Manual observations, transcript review, Forex/OTC isolation, strategy records, and relationship mapping are implemented. This is not proof of ASR accuracy or a completed strategy-learning system; one teacher lesson still needs human source review.  
-**Branch:** `step-3-strategy-understanding`
+**Latest implementation check (2026-12-03):** GitHub Actions passed module compilation and all 214 unit tests on commit `d472af1`. The approved-knowledge retrieval boundary now independently validates timestamped source evidence; strategy records and relationships both require traceable evidence. Manual observations, transcript review, Forex/OTC isolation, strategy records, and relationship mapping are implemented. This is not proof of ASR accuracy or a completed strategy-learning system; one teacher lesson still needs human source review.  
+**Current working branch:** `asr-provider-evaluation`
 
 ## Problem confirmed in the current pipeline
 

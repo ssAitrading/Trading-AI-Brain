@@ -463,6 +463,21 @@ def extract_explicit_rule_structure(rule_text):
             confirmation_term + r".{0,20}(?:نہیں|نہ|مت)",
             action,
         )
+        or re.search(
+            r"(?i)\\b" + confirmation_term
+            + r"\\b.{0,20}\\b(?:is\\s+not|isn't|not\\s+required|not\\s+needed|"
+              r"not\\s+necessary|not\\s+mandatory)\\b",
+            action,
+        )
+        or re.search(
+            r"(?i)\\b(?:not|never)\\b.{0,25}\\b"
+            + confirmation_term + r"\\b",
+            action,
+        )
+        or re.search(
+            confirmation_term + r".{0,20}(?:ضروری\\s*نہیں|لازمی\\s*نہیں)",
+            action,
+        )
     )
     confirmation = (
         action

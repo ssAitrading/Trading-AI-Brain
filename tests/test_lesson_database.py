@@ -1372,7 +1372,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "source_lesson_id": lesson_id,
             "market_type": "forex",
             "eligible_for_strategy_learning": True,
-            "human_verified": True,
+            "human_verified": False,
             "source_evidence": {}
         }
         first_id = lesson_database.save_strategy_record(dict(
@@ -1381,16 +1381,18 @@ class LessonDatabaseTests(unittest.TestCase):
         second_id = lesson_database.save_strategy_record(dict(
             base_record, source_rule_text="Second approved strategy."
         ))
+        self.assertTrue(lesson_database.approve_strategy_record(first_id))
+        self.assertTrue(lesson_database.approve_strategy_record(second_id))
         relationship = build_relationship_candidate(
             first_id, second_id, "continuation", "Teacher explicitly describes continuation.",
             lesson_id, {"start": 5.0, "end": 7.0, "related_frames": ["frame.jpg"], "transcript_excerpt": "Teacher explicitly describes continuation.", "evidence_checked": True},
-            human_verified=True
+            human_verified=False
         )
 
         first_saved = lesson_database.save_strategy_relationship(relationship)
         second_saved = lesson_database.save_strategy_relationship(relationship)
-
         self.assertEqual(first_saved, second_saved)
+        self.assertTrue(lesson_database.approve_strategy_relationship(first_saved))
         with sqlite3.connect(self.database_path) as connection:
             row = connection.execute(
                 "SELECT status, evidence_json FROM strategy_relationships WHERE id = ?",
@@ -1676,9 +1678,10 @@ class LessonDatabaseTests(unittest.TestCase):
             {"start": 4.0, "end": 6.0,
              "transcript_excerpt": "Teacher links the two rules.",
              "evidence_checked": True},
-            human_verified=True,
+            human_verified=False,
         )
         relationship_id = lesson_database.save_strategy_relationship(relationship)
+        self.assertTrue(lesson_database.approve_strategy_relationship(relationship_id))
         approved_relationships = lesson_database.get_approved_strategy_relationships()
         self.assertEqual(len(approved_relationships), 1)
         self.assertEqual(approved_relationships[0]["id"], relationship_id)
@@ -1711,9 +1714,10 @@ class LessonDatabaseTests(unittest.TestCase):
                 "transcript_excerpt": "Teacher connects the two rules.",
                 "evidence_checked": True,
             },
-            human_verified=True,
+            human_verified=False,
         )
-        lesson_database.save_strategy_relationship(relationship)
+        relationship_id = lesson_database.save_strategy_relationship(relationship)
+        self.assertTrue(lesson_database.approve_strategy_relationship(relationship_id))
         self.assertEqual(len(lesson_database.get_approved_strategy_relationships()), 1)
 
         with sqlite3.connect(self.database_path) as connection:
@@ -1740,10 +1744,14 @@ class LessonDatabaseTests(unittest.TestCase):
             "source_lesson_id": lesson_id,
             "market_type": "forex",
             "eligible_for_strategy_learning": True,
-            "human_verified": True,
-            "needs_human_review": False,
+            "human_verified": False,
+            "needs_human_review": True,
             "source_evidence": {},
         })
+        with sqlite3.connect(self.database_path) as connection:
+            connection.execute(
+                "UPDATE strategy_records SET status = 'approved'"
+            )
 
         self.assertEqual(lesson_database.get_strategy_records("approved")[0]["status"], "approved")
         self.assertEqual(lesson_database.get_approved_strategy_knowledge(), [])

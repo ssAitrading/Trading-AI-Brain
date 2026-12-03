@@ -183,6 +183,17 @@ class StrategyUnderstandingTests(unittest.TestCase):
     def test_does_not_invent_timeframes(self):
         self.assertEqual(detect_explicit_timeframes("Use the higher timeframe."), [])
 
+    def test_extracts_roles_from_mixed_urdu_english_timeframe_instruction(self):
+        result = detect_explicit_timeframes(
+            "15 منٹ پر analysis کریں اور 1 منٹ پر entry لیں۔"
+        )
+        self.assertEqual([item["value"] for item in result], [15, 1])
+        self.assertEqual([item["role"] for item in result], ["analysis", "entry"])
+
+    def test_does_not_guess_timeframe_roles_without_role_words(self):
+        result = detect_explicit_timeframes("Use 15m and then 1m.")
+        self.assertEqual([item["role"] for item in result], ["unspecified", "unspecified"])
+
     def test_builds_record_without_guessing_missing_rule_parts(self):
         candidate = {
             "rule_text": "If price breaks out above support, wait for retest.",

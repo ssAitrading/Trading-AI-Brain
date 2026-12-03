@@ -1320,12 +1320,18 @@ def approve_strategy_record(record_id):
                 video_info = {}
             if not isinstance(video_info, dict):
                 video_info = {}
+            # Revalidate the live source lesson, not only the market label
+            # copied into the structured record when it was first created.
+            if video_info.get("market_type") != "forex":
+                return False
             source_evidence = structured.get("source_evidence", {})
             manual_evidence_checked = (
                 isinstance(source_evidence, dict)
                 and source_evidence.get("evidence_type")
                 == "manually_reviewed_lesson_observation"
                 and source_evidence.get("evidence_checked") is True
+                and isinstance(source_evidence.get("source_excerpt"), str)
+                and bool(source_evidence["source_excerpt"].strip())
             )
             transcript_checked = (
                 video_info.get("transcription_review_status")

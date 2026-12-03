@@ -263,6 +263,10 @@ class StrategyUnderstandingTests(unittest.TestCase):
             "If price reaches support, do not wait for confirmation.",
             "اگر price سپورٹ پر آئے تو confirmation نہ لیں۔",
             "اگر price سپورٹ پر آئے تو confirmation نہیں لینی۔",
+            "If price reaches support, confirmation is not required.",
+            "If price reaches support, confirmation isn't needed.",
+            "If price reaches support, do not require confirmation.",
+            "اگر price سپورٹ پر آئے تو confirmation ضروری نہیں۔",
         ):
             with self.subTest(text=text):
                 result = extract_explicit_rule_structure(text)

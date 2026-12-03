@@ -1749,5 +1749,34 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_approved_strategy_knowledge(), [])
 
 
+    def test_approved_knowledge_is_excluded_if_source_lesson_becomes_non_forex(self):
+        lesson_id = lesson_database.save_lesson(
+            "Verified Forex strategy source", [],
+            {"market_type": "forex"}, []
+        )
+        lesson_database.save_manual_strategy_observation(
+            lesson_id,
+            "Wait for the confirmed Forex support retest.",
+            "Teacher explicitly explains the support retest.",
+            start=1,
+            end=3,
+            evidence_checked=True,
+        )
+        self.assertEqual(len(lesson_database.get_approved_strategy_knowledge()), 1)
+
+        with sqlite3.connect(self.database_path) as connection:
+            row = connection.execute(
+                "SELECT video_info FROM lessons WHERE id = ?", (lesson_id,)
+            ).fetchone()
+            metadata = json.loads(row[0])
+            metadata["market_type"] = "otc"
+            connection.execute(
+                "UPDATE lessons SET video_info = ? WHERE id = ?",
+                (json.dumps(metadata), lesson_id),
+            )
+
+        self.assertEqual(lesson_database.get_approved_strategy_knowledge(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

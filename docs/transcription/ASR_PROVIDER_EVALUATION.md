@@ -167,7 +167,7 @@ The isolated evaluation branch now defines two dedicated retrieval functions for
 - `get_approved_strategy_knowledge()` returns only records whose database status is approved and whose structured record explicitly says human-verified, no longer needing review, Forex, and eligible for strategy learning.
 - `get_approved_strategy_relationships()` returns only approved relationships whose two parent strategy records remain approved and independently satisfy the same human-verification and Forex eligibility checks. Malformed or invalid timestamp evidence is excluded.
 
-Focused regression tests were added for pending/OTC exclusion and approved relationship retrieval. These APIs are not yet wired into an automated learner or alert engine; `signal_engine.py` remains fail-safe and returns `NO TRADE`. The new tests have been authored but have not been executed in this environment, so they must be run in Codespaces before any merge or production use.
+Focused regression tests were added for pending/OTC exclusion and approved relationship retrieval. These APIs are not yet wired into an automated learner or alert engine; `signal_engine.py` remains fail-safe and returns `NO TRADE`. The regression suite has since been executed successfully in GitHub Actions on this isolated branch; a separate Codespaces pull-and-validation step is still required before any merge or production use.
 
 ## Approved-only retrieval hardening and CI validation
 

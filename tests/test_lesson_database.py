@@ -23,6 +23,42 @@ class LessonDatabaseTests(unittest.TestCase):
         self.database_setting.stop()
         self.temp_dir.cleanup()
 
+    def test_artifact_recovery_updates_media_without_changing_transcript_or_market(self):
+        original_transcript = [{"start": 1.0, "end": 2.0, "text": "Original words"}]
+        lesson_id = lesson_database.save_lesson(
+            "Recovery source",
+            original_transcript,
+            {"market_type": "unknown", "transcription_review_status": "needs_audio_review"},
+            []
+        )
+        updates = {
+            "fps": 25.0,
+            "width": 1280.0,
+            "height": 720.0,
+            "lesson_artifacts": {
+                "audio_path": "lesson_output/recovered/audio.wav",
+                "original_video_path": "uploaded_videos/source.mp4",
+                "recovered_without_retranscription": True,
+            },
+        }
+        frames = [{"path": "lesson_output/recovered/frames/frame_0.jpg", "timestamp": 0.0}]
+
+        self.assertTrue(
+            lesson_database.update_lesson_artifacts(lesson_id, updates, frames)
+        )
+        restored = lesson_database.get_lesson_evidence(lesson_id)
+        self.assertEqual(restored["transcript"], original_transcript)
+        self.assertEqual(restored["frames"], frames)
+        self.assertEqual(restored["video_info"]["market_type"], "unknown")
+        self.assertEqual(
+            restored["video_info"]["transcription_review_status"],
+            "needs_audio_review",
+        )
+        self.assertEqual(
+            restored["video_info"]["lesson_artifacts"]["audio_path"],
+            "lesson_output/recovered/audio.wav",
+        )
+
     def test_transcript_review_cannot_be_confirmed_without_accessible_audio(self):
         lesson_id = lesson_database.save_lesson(
             "Missing audio review", [], {"lesson_artifacts": {"audio_path": os.path.join(self.temp_dir.name, "missing.wav")}}, []

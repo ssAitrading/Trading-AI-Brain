@@ -123,6 +123,13 @@ class StrategyUnderstandingTests(unittest.TestCase):
             with self.subTest(concept=concept):
                 self.assertIn(concept, concepts)
 
+    def test_level_zone_tag_requires_trading_context(self):
+        self.assertNotIn("level_zone", detect_strategy_concepts("The construction zone is closed."))
+        self.assertNotIn("level_zone", detect_strategy_concepts("یہ عام زون ہے۔"))
+        self.assertIn("level_zone", detect_strategy_concepts("Price reached the support zone."))
+        self.assertIn("level_zone", detect_strategy_concepts("قیمت سپورٹ زون تک آئی۔"))
+        self.assertIn("level_zone", detect_strategy_concepts("कीमत सपोर्ट ज़ोन तक आई।"))
+
     def test_detects_teacher_lesson_level_wick_and_opening_point_terms(self):
         text = (
             "یہ لیول میں نے بنایا۔ ریڈ کنڈل کی وک بڑی ہے۔ "

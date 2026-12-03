@@ -32,7 +32,7 @@ def build_relationship_candidate(
     evidence,
     human_verified=False,
 ):
-    """Build a pending relationship unless a human explicitly verifies it."""
+    """Build a pending relationship; approval must use the database review API."""
     source_strategy_id = _positive_id(source_strategy_id, "source_strategy_id")
     target_strategy_id = _positive_id(target_strategy_id, "target_strategy_id")
     source_lesson_id = _positive_id(source_lesson_id, "source_lesson_id")
@@ -52,6 +52,10 @@ def build_relationship_candidate(
         raise ValueError("evidence must include start and end timestamps")
     if not isinstance(human_verified, bool):
         raise TypeError("human_verified must be a boolean")
+    if human_verified:
+        raise ValueError(
+            "relationships must be approved through approve_strategy_relationship"
+        )
 
     # Reject non-finite numeric timestamps if supplied.
     for key in ("start", "end"):
@@ -71,6 +75,6 @@ def build_relationship_candidate(
         "relationship_text": relationship_text.strip(),
         "source_lesson_id": source_lesson_id,
         "evidence": dict(evidence),
-        "status": "approved" if human_verified else "pending",
-        "human_verified": human_verified,
+        "status": "pending",
+        "human_verified": False,
     }

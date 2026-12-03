@@ -1155,18 +1155,24 @@ def save_manual_strategy_observation(
             video_info = {}
         fps = video_info.get("fps")
         frame_count = video_info.get("frames")
+        duration = None
         if (
-            start_value is not None
-            and _is_finite_nonnegative_number(fps)
+            _is_finite_nonnegative_number(fps)
             and fps > 0
             and _is_finite_nonnegative_number(frame_count)
             and frame_count > 0
         ):
-            duration = frame_count / fps
-            if math.isfinite(duration) and end_value > duration:
-                raise ValueError(
-                    f"end timestamp exceeds source lesson duration ({duration:.2f}s)"
-                )
+            calculated_duration = frame_count / fps
+            if math.isfinite(calculated_duration):
+                duration = calculated_duration
+        if (
+            start_value is not None
+            and duration is not None
+            and end_value > duration
+        ):
+            raise ValueError(
+                f"end timestamp exceeds source lesson duration ({duration:.2f}s)"
+            )
         try:
             lesson_frames = json.loads(row[1]) if row[1] else []
         except (TypeError, json.JSONDecodeError):
@@ -1190,7 +1196,11 @@ def save_manual_strategy_observation(
                     frame_time = float(frame.get("timestamp"))
                 except (TypeError, ValueError, OverflowError):
                     continue
-                if not math.isfinite(frame_time) or frame_time < 0:
+                if (
+                    not math.isfinite(frame_time)
+                    or frame_time < 0
+                    or (duration is not None and frame_time > duration)
+                ):
                     continue
                 valid_frames.append({
                     "path": frame_path,

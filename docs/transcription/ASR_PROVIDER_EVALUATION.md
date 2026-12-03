@@ -189,3 +189,7 @@ The dashboard's Approved Strategy Knowledge display and the Strategy Relationshi
 ## Approval-time source revalidation
 
 Strategy-record approval now checks the current source lesson market metadata again, so a lesson reclassified away from Forex cannot be approved using stale structured metadata. Manual-review evidence must also contain a non-empty checked source excerpt. Regression tests cover both cases; the branch CI run for these changes completed successfully.
+
+## Relationship parent-source revalidation
+
+Relationship approval now rechecks both parent records' current source lessons, not just their saved structured Forex labels. An approved relationship is also excluded from learner retrieval if either parent lesson is later reclassified as OTC or unknown. The dashboard's strategy approval gate now matches the backend requirement for a non-empty checked manual excerpt. Regression tests cover parent-source reclassification at approval and after approval.

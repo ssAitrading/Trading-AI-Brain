@@ -227,6 +227,22 @@ class ManualStrategyObservationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "end must be a non-negative number"):
                     self.save(lesson_id, start=12.0, end=bad_end)
 
+    def test_manual_observation_ignores_chart_frames_beyond_source_duration(self):
+        lesson_id = lesson_database.save_lesson(
+            "Timed lesson with chart frames",
+            [],
+            {"market_type": "forex", "fps": 25.0, "frames": 100.0},
+            [
+                {"path": "inside.jpg", "timestamp": 2.0},
+                {"path": "outside.jpg", "timestamp": 4.5},
+            ],
+        )
+        result = self.save(lesson_id, start=1.0, end=3.0)
+        self.assertTrue(result["saved"])
+        record = lesson_database.get_strategy_records("approved")[0]
+        related_frames = record["strategy"]["source_evidence"]["related_frames"]
+        self.assertEqual([frame["path"] for frame in related_frames], ["inside.jpg"])
+
     def test_checked_observation_cannot_exceed_known_source_video_duration(self):
         lesson_id = lesson_database.save_lesson(
             "Timed teacher lesson",

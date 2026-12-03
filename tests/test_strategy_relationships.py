@@ -88,6 +88,12 @@ class StrategyRelationshipTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     build_relationship_candidate(**args)
 
+    def test_rejects_oversized_integer_timestamps_without_overflow(self):
+        args = dict(self.valid_args)
+        args["evidence"] = {"start": 10 ** 10000, "end": 10 ** 10001}
+        with self.assertRaises(ValueError):
+            build_relationship_candidate(**args)
+
     def test_human_verification_must_be_boolean(self):
         with self.assertRaises(TypeError):
             build_relationship_candidate(**self.valid_args, human_verified="yes")

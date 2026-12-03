@@ -18,6 +18,18 @@ def _is_finite_nonnegative_number(value):
         return False
 
 
+def _has_valid_source_span(evidence):
+    if not isinstance(evidence, dict):
+        return False
+    start = evidence.get("start")
+    end = evidence.get("end")
+    return (
+        _is_finite_nonnegative_number(start)
+        and _is_finite_nonnegative_number(end)
+        and end > start
+    )
+
+
 def connect_db():
     connection = sqlite3.connect(DB_NAME)
     # SQLite does not enforce declared foreign keys unless enabled per connection.
@@ -1695,6 +1707,7 @@ def get_approved_strategy_knowledge():
             and strategy.get("eligible_for_strategy_learning") is True
             and record.get("source_market_type") == "forex"
             and record.get("status") == "approved"
+            and _has_valid_source_span(source_evidence)
             and (manual_evidence_checked or transcript_checked)
         ):
             approved.append(record)

@@ -428,7 +428,7 @@ def extract_explicit_rule_structure(rule_text):
     action = _clean_rule_fragment(match.group("action"))
     # A candidate spanning multiple sentences is not a single rule clause.
     # Keep it pending rather than absorbing a later sentence into the action.
-    sentence_boundary = re.compile(r"[.!?؟؛۔]\\s+\\S")
+    sentence_boundary = re.compile(r"[.!?؟؛۔]\s+\S")
     if (
         sentence_boundary.search(condition)
         or sentence_boundary.search(action)

@@ -471,11 +471,6 @@ def extract_explicit_rule_structure(rule_text):
             action,
         )
         or re.search(
-            r"(?i)\b(?:not|never)\b.{0,25}\b"
-            + confirmation_term + r"\b",
-            action,
-        )
-        or re.search(
             confirmation_term + r".{0,20}(?:ضروری\s*نہیں|لازمی\s*نہیں)",
             action,
         )

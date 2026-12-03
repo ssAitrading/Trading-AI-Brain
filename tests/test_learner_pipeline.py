@@ -165,6 +165,19 @@ class LearnerPipelineTests(unittest.TestCase):
         result = build_learning_dataset(context([knowledge()], [relation]))
         self.assertEqual(result["relationships"], [])
 
+    def test_rejects_oversized_relationship_timestamp_without_crashing(self):
+        relation = {
+            "id": 8, "source_strategy_id": 1, "target_strategy_id": 2,
+            "relation_type": "confirmation", "relationship_text": "Checked link.",
+            "source_lesson_id": 20,
+            "evidence": {
+                "evidence_checked": True, "transcript_excerpt": "Checked excerpt.",
+                "start": 10 ** 10000, "end": 10 ** 10001,
+            },
+        }
+        result = build_learning_dataset(context([knowledge(1), knowledge(2)], [relation]))
+        self.assertEqual(result["relationships"], [])
+
     def test_rejects_self_linked_relationship(self):
         relation = {
             "id": 2, "source_strategy_id": 1, "target_strategy_id": 1,

@@ -1693,12 +1693,17 @@ def get_approved_strategy_relationships():
                    relationships.relationship_text, relationships.source_lesson_id,
                    relationships.evidence_json, relationships.created_at,
                    source.structured_json, target.structured_json,
-                   lessons.video_info
+                   lessons.video_info, source_lesson.video_info,
+                   target_lesson.video_info
             FROM strategy_relationships AS relationships
             JOIN strategy_records AS source
               ON source.id = relationships.source_strategy_id
+            JOIN lessons AS source_lesson
+              ON source_lesson.id = source.source_lesson_id
             JOIN strategy_records AS target
               ON target.id = relationships.target_strategy_id
+            JOIN lessons AS target_lesson
+              ON target_lesson.id = target.source_lesson_id
             JOIN lessons ON lessons.id = relationships.source_lesson_id
             WHERE relationships.status = 'approved'
               AND source.status = 'approved'
@@ -1712,14 +1717,20 @@ def get_approved_strategy_relationships():
                 target = json.loads(row[9])
                 evidence = json.loads(row[6])
                 lesson_info = json.loads(row[10]) if row[10] else {}
+                source_lesson_info = json.loads(row[11]) if row[11] else {}
+                target_lesson_info = json.loads(row[12]) if row[12] else {}
             except (TypeError, json.JSONDecodeError):
                 continue
             if not isinstance(source, dict) or not isinstance(target, dict):
                 continue
-            if not isinstance(evidence, dict) or not isinstance(lesson_info, dict):
+            if not all(isinstance(item, dict) for item in (
+                evidence, lesson_info, source_lesson_info, target_lesson_info
+            )):
                 continue
             if (
                 lesson_info.get("market_type") != "forex"
+                or source_lesson_info.get("market_type") != "forex"
+                or target_lesson_info.get("market_type") != "forex"
                 or evidence.get("evidence_checked") is not True
                 or not isinstance(evidence.get("transcript_excerpt"), str)
                 or not evidence["transcript_excerpt"].strip()

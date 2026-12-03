@@ -74,3 +74,5 @@ Turn the reviewed Forex knowledge already exposed by `get_approved_learning_cont
 ## Future implementation gate
 
 Any model training, embeddings, automatic adaptation, live-market evaluation, alerts, or execution requires a separate design, dedicated tests, and explicit enablement approval. Keep the current snapshot read-only and keep all signal-generation functionality disabled.
+
+Transcript review safeguard: the database only permits a lesson to be marked `reviewed_against_audio` when its saved original audio file is currently accessible. A UI checkbox alone cannot bypass this check.

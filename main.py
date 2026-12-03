@@ -235,6 +235,51 @@ else:
             "and enter the exact timestamps before confirming evidence."
         )
 
+    manual_source_frames = (
+        manual_source_evidence.get("frames", [])
+        if isinstance(manual_source_evidence, dict)
+        else []
+    )
+    usable_manual_frames = []
+    if isinstance(manual_source_frames, list):
+        for frame in manual_source_frames:
+            if not isinstance(frame, dict):
+                continue
+            frame_path = frame.get("path")
+            frame_time = frame.get("timestamp")
+            if (
+                isinstance(frame_path, str)
+                and frame_path.strip()
+                and os.path.isfile(frame_path)
+                and isinstance(frame_time, (int, float))
+                and not isinstance(frame_time, bool)
+                and math.isfinite(frame_time)
+                and frame_time >= 0
+            ):
+                usable_manual_frames.append((frame_time, frame_path))
+
+    if usable_manual_frames:
+        with st.expander("Review chart frames from this lesson", expanded=False):
+            frame_labels = [
+                f"{frame_time:.1f}s"
+                for frame_time, _ in usable_manual_frames
+            ]
+            selected_frame_index = st.selectbox(
+                "Chart frame timestamp",
+                range(len(usable_manual_frames)),
+                format_func=lambda index: frame_labels[index],
+                key=f"manual_observation_frame_{manual_lesson_id}",
+            )
+            selected_frame_time, selected_frame_path = usable_manual_frames[
+                selected_frame_index
+            ]
+            st.image(
+                selected_frame_path,
+                caption=f"Original lesson chart frame at {selected_frame_time:.1f}s",
+            )
+    else:
+        st.caption("No saved chart frames are currently available for this lesson.")
+
     with st.form("manual_strategy_observation_form"):
         manual_observation = st.text_area(
             "Your structured observation of what the teacher explains",

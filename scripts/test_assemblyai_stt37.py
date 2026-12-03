@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 
+import assemblyai as aai
 from assemblyai import TranscriptStatus
 from assemblyai.prerecorded.v2 import Transcriber, TranscriptionConfig
 
@@ -62,12 +63,13 @@ def main():
     if not audio_path.is_file():
         raise SystemExit(f"Audio file not found: {audio_path}")
 
+    aai.settings.api_key = api_key
     config = TranscriptionConfig(
         speech_models=["assemblyai-stt-3-7"],
         language_codes=["ur", "en"],
     )
-    transcriber = Transcriber(api_key=api_key, config=config)
-    transcript = transcriber.transcribe(str(audio_path))
+    transcriber = Transcriber()
+    transcript = transcriber.transcribe(str(audio_path), config=config)
 
     if transcript.status == TranscriptStatus.error:
         raise RuntimeError(f"AssemblyAI transcription failed: {transcript.error}")

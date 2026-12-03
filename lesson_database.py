@@ -1323,6 +1323,18 @@ def get_strategy_records(status=None):
                 video_info = {}
             if not isinstance(video_info, dict):
                 video_info = {}
+            source_duration = None
+            fps = video_info.get("fps")
+            frame_count = video_info.get("frames")
+            if (
+                _is_finite_nonnegative_number(fps)
+                and fps > 0
+                and _is_finite_nonnegative_number(frame_count)
+                and frame_count > 0
+            ):
+                duration = frame_count / fps
+                if math.isfinite(duration):
+                    source_duration = duration
             results.append({
                 "id": row[0],
                 "source_lesson_id": row[4],
@@ -1332,6 +1344,7 @@ def get_strategy_records(status=None):
                     "transcription_review_status", "review_status_unknown"
                 ),
                 "source_market_type": video_info.get("market_type", "unknown"),
+                "source_duration": source_duration,
                 "created_at": row[3],
             })
         return results
@@ -1763,6 +1776,10 @@ def get_approved_strategy_knowledge():
             and record.get("source_market_type") == "forex"
             and record.get("status") == "approved"
             and _has_valid_source_span(source_evidence)
+            and (
+                record.get("source_duration") is None
+                or source_evidence["end"] <= record["source_duration"]
+            )
             and (manual_evidence_checked or transcript_checked)
         ):
             approved.append(record)
@@ -1854,6 +1871,20 @@ def get_approved_strategy_relationships():
                 for value in (start, end)
             ) or start >= end:
                 continue
+            relationship_fps = lesson_info.get("fps")
+            relationship_frames = lesson_info.get("frames")
+            if (
+                _is_finite_nonnegative_number(relationship_fps)
+                and relationship_fps > 0
+                and _is_finite_nonnegative_number(relationship_frames)
+                and relationship_frames > 0
+            ):
+                relationship_duration = relationship_frames / relationship_fps
+                if (
+                    math.isfinite(relationship_duration)
+                    and end > relationship_duration
+                ):
+                    continue
             results.append({
                 "id": row[0],
                 "source_strategy_id": row[1],

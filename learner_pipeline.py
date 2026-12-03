@@ -178,13 +178,7 @@ def build_learning_dataset(context):
         source_id = relation.get("source_strategy_id")
         target_id = relation.get("target_strategy_id")
         evidence = relation.get("evidence")
-        start = evidence.get("start") if isinstance(evidence, dict) else None
-        end = evidence.get("end") if isinstance(evidence, dict) else None
-        valid_timing = (
-            _finite_nonnegative_number(start)
-            and _finite_nonnegative_number(end)
-            and start < end
-        )
+        valid_timing = _has_valid_source_span(evidence)
         if not (
             _positive_id(relation.get("id"))
             and relation.get("id") not in relationship_ids

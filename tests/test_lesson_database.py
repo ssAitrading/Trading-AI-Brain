@@ -1946,5 +1946,26 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_strategy_records(), [])
 
 
+    def test_approved_learning_context_uses_only_dedicated_safe_retrieval(self):
+        knowledge = [{"id": 7, "status": "approved"}]
+        relationships = [{"id": 11, "status": "approved"}]
+        with patch.object(
+            lesson_database, "get_approved_strategy_knowledge",
+            return_value=knowledge,
+        ) as knowledge_getter, patch.object(
+            lesson_database, "get_approved_strategy_relationships",
+            return_value=relationships,
+        ) as relationship_getter:
+            context = lesson_database.get_approved_learning_context()
+
+        knowledge_getter.assert_called_once_with()
+        relationship_getter.assert_called_once_with()
+        self.assertEqual(context["schema_version"], 1)
+        self.assertEqual(context["market_type"], "forex")
+        self.assertIs(context["learning_enabled"], False)
+        self.assertEqual(context["knowledge"], knowledge)
+        self.assertEqual(context["relationships"], relationships)
+
+
 if __name__ == "__main__":
     unittest.main()

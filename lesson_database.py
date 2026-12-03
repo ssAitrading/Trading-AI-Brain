@@ -1153,6 +1153,20 @@ def save_manual_strategy_observation(
             video_info = {}
         if not isinstance(video_info, dict):
             video_info = {}
+        fps = video_info.get("fps")
+        frame_count = video_info.get("frames")
+        if (
+            start_value is not None
+            and _is_finite_nonnegative_number(fps)
+            and fps > 0
+            and _is_finite_nonnegative_number(frame_count)
+            and frame_count > 0
+        ):
+            duration = frame_count / fps
+            if math.isfinite(duration) and end_value > duration:
+                raise ValueError(
+                    f"end timestamp exceeds source lesson duration ({duration:.2f}s)"
+                )
         try:
             lesson_frames = json.loads(row[1]) if row[1] else []
         except (TypeError, json.JSONDecodeError):

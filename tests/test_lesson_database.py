@@ -1816,6 +1816,32 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_approved_strategy_knowledge(), [])
 
 
+    def test_approved_knowledge_requires_valid_timestamped_source_span(self):
+        lesson_id = lesson_database.save_lesson(
+            "Malformed evidence timing", [], {"market_type": "forex"}, []
+        )
+        result = lesson_database.save_manual_strategy_observation(
+            lesson_id,
+            "Wait for a confirmed Forex support retest.",
+            "Teacher explicitly explains the support retest.",
+            start=1, end=3, evidence_checked=True,
+        )
+        self.assertTrue(result["saved"])
+        record_id = result.get("strategy_record_id") or result.get("record_id")
+        with sqlite3.connect(self.database_path) as connection:
+            row = connection.execute(
+                "SELECT structured_json FROM strategy_records WHERE id = ?",
+                (record_id,),
+            ).fetchone()
+            strategy = json.loads(row[0])
+            strategy["source_evidence"]["end"] = strategy["source_evidence"]["start"]
+            connection.execute(
+                "UPDATE strategy_records SET structured_json = ? WHERE id = ?",
+                (json.dumps(strategy), record_id),
+            )
+        self.assertEqual(lesson_database.get_approved_strategy_knowledge(), [])
+
+
     def test_approved_knowledge_is_excluded_if_source_lesson_becomes_non_forex(self):
         lesson_id = lesson_database.save_lesson(
             "Verified Forex strategy source", [],

@@ -1274,6 +1274,39 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertTrue(lesson_database.approve_strategy_relationship(relationship_id))
         self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
 
+    def test_strategy_record_approval_respects_known_source_duration(self):
+        lesson_id = lesson_database.save_lesson(
+            "Timed strategy source",
+            [],
+            {
+                "market_type": "forex",
+                "transcription_review_status": "reviewed_against_audio",
+                "fps": 25.0,
+                "frames": 100.0,
+            },
+            [],
+        )
+        base_record = {
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "needs_human_review": True,
+        }
+        beyond_id = lesson_database.save_strategy_record(dict(
+            base_record,
+            source_rule_text="Evidence extends beyond source duration.",
+            source_evidence={"start": 1.0, "end": 4.01},
+        ))
+        boundary_id = lesson_database.save_strategy_record(dict(
+            base_record,
+            source_rule_text="Evidence ends at source duration.",
+            source_evidence={"start": 1.0, "end": 4.0},
+        ))
+
+        self.assertFalse(lesson_database.approve_strategy_record(beyond_id))
+        self.assertTrue(lesson_database.approve_strategy_record(boundary_id))
+
     def test_strategy_relationship_approval_rejects_evidence_past_source_duration(self):
         lesson_id = lesson_database.save_lesson(
             "Timed relationship source",

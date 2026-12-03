@@ -1240,7 +1240,7 @@ def get_strategy_records(status=None):
             cursor.execute("""
                 SELECT strategy_records.id, strategy_records.structured_json,
                        strategy_records.status, strategy_records.created_at,
-                       lessons.video_info
+                       strategy_records.source_lesson_id, lessons.video_info
                 FROM strategy_records
                 JOIN lessons ON lessons.id = strategy_records.source_lesson_id
                 ORDER BY strategy_records.id
@@ -1249,7 +1249,7 @@ def get_strategy_records(status=None):
             cursor.execute("""
                 SELECT strategy_records.id, strategy_records.structured_json,
                        strategy_records.status, strategy_records.created_at,
-                       lessons.video_info
+                       strategy_records.source_lesson_id, lessons.video_info
                 FROM strategy_records
                 JOIN lessons ON lessons.id = strategy_records.source_lesson_id
                 WHERE strategy_records.status = ? ORDER BY strategy_records.id
@@ -1264,13 +1264,14 @@ def get_strategy_records(status=None):
             if not isinstance(structured, dict):
                 structured = {}
             try:
-                video_info = json.loads(row[4]) if row[4] else {}
+                video_info = json.loads(row[5]) if row[5] else {}
             except (TypeError, json.JSONDecodeError):
                 video_info = {}
             if not isinstance(video_info, dict):
                 video_info = {}
             results.append({
                 "id": row[0],
+                "source_lesson_id": row[4],
                 "strategy": structured,
                 "status": row[2],
                 "transcription_review_status": video_info.get(

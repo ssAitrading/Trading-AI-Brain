@@ -227,6 +227,20 @@ class ManualStrategyObservationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "end must be a non-negative number"):
                     self.save(lesson_id, start=12.0, end=bad_end)
 
+    def test_checked_observation_cannot_exceed_known_source_video_duration(self):
+        lesson_id = lesson_database.save_lesson(
+            "Timed teacher lesson",
+            [],
+            {"market_type": "forex", "fps": 25.0, "frames": 100.0},
+            [],
+        )
+        with self.assertRaisesRegex(ValueError, "exceeds source lesson duration"):
+            self.save(lesson_id, start=1.0, end=4.01)
+
+        accepted = self.save(lesson_id, start=1.0, end=4.0)
+        self.assertTrue(accepted["saved"])
+        self.assertEqual(accepted["status"], "approved")
+
     def test_rejects_unknown_lesson_and_invalid_verification_flag(self):
         with self.assertRaisesRegex(ValueError, "does not exist"):
             self.save(9999)

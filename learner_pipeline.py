@@ -2,6 +2,7 @@
 
 This module does not train models, approve rules, or generate trading signals.
 """
+import copy
 import math
 
 
@@ -18,19 +19,6 @@ class LearningContextError(ValueError):
 
 def _positive_id(value):
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
-
-
-def _valid_evidence(strategy):
-    evidence = strategy.get("source_evidence")
-    if not isinstance(evidence, dict):
-        return False
-    manual = (
-        evidence.get("evidence_type") == "manually_reviewed_lesson_observation"
-        and evidence.get("evidence_checked") is True
-        and isinstance(evidence.get("source_excerpt"), str)
-        and bool(evidence["source_excerpt"].strip())
-    )
-    return manual or strategy.get("_transcript_reviewed") is True
 
 
 def _validate_knowledge(record):
@@ -112,8 +100,8 @@ def build_learning_dataset(context):
             "invalidation": strategy.get("invalidation"),
             "parse_status": strategy.get("parse_status"),
             "concepts": sorted(set(concepts)),
-            "timeframes": strategy.get("timeframes", []),
-            "source_evidence": dict(strategy.get("source_evidence") or {}),
+            "timeframes": copy.deepcopy(strategy.get("timeframes", [])),
+            "source_evidence": copy.deepcopy(strategy.get("source_evidence") or {}),
             "transcription_review_status": record.get("transcription_review_status"),
         })
 
@@ -142,7 +130,8 @@ def build_learning_dataset(context):
             and start < end
         )
         if not (
-            _positive_id(source_id) and _positive_id(target_id)
+            _positive_id(relation.get("id"))
+            and _positive_id(source_id) and _positive_id(target_id)
             and source_id in included_ids and target_id in included_ids
             and relation.get("relation_type") in ALLOWED_RELATIONS
             and isinstance(relation.get("relationship_text"), str)

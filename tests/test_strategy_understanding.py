@@ -353,6 +353,17 @@ class StrategyUnderstandingTests(unittest.TestCase):
         self.assertEqual(result["invalidation"], "price breaks support")
         self.assertEqual(result["action"], "avoid entry")
 
+    def test_does_not_merge_multiple_sentences_into_one_rule(self):
+        for text in (
+            "If price reaches support, wait for confirmation. This is important.",
+            "اگر price سپورٹ پر آئے تو wait کریں۔ پھر اگلی candle دیکھیں۔",
+        ):
+            with self.subTest(text=text):
+                result = extract_explicit_rule_structure(text)
+                self.assertIsNone(result["condition"])
+                self.assertIsNone(result["action"])
+                self.assertEqual(result["parse_status"], "unparsed")
+
     def test_unconditional_observation_is_not_split_into_guessed_parts(self):
         result = extract_explicit_rule_structure(
             "A large wick can indicate rejection near resistance."

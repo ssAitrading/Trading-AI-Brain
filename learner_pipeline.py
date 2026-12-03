@@ -21,6 +21,16 @@ def _positive_id(value):
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
+def _finite_nonnegative_number(value):
+    """Validate numeric evidence without allowing huge integers to crash checks."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value) and value >= 0
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
 def _validate_knowledge(record):
     if not isinstance(record, dict) or record.get("status") != "approved":
         return False
@@ -128,8 +138,8 @@ def build_learning_dataset(context):
         start = evidence.get("start") if isinstance(evidence, dict) else None
         end = evidence.get("end") if isinstance(evidence, dict) else None
         valid_timing = (
-            all(isinstance(x, (int, float)) and not isinstance(x, bool)
-                and math.isfinite(x) and x >= 0 for x in (start, end))
+            _finite_nonnegative_number(start)
+            and _finite_nonnegative_number(end)
             and start < end
         )
         if not (

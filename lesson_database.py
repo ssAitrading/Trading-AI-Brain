@@ -1625,12 +1625,14 @@ def get_approved_strategy_relationships():
                    relationships.target_strategy_id, relationships.relation_type,
                    relationships.relationship_text, relationships.source_lesson_id,
                    relationships.evidence_json, relationships.created_at,
-                   source.structured_json, target.structured_json
+                   source.structured_json, target.structured_json,
+                   lessons.video_info
             FROM strategy_relationships AS relationships
             JOIN strategy_records AS source
               ON source.id = relationships.source_strategy_id
             JOIN strategy_records AS target
               ON target.id = relationships.target_strategy_id
+            JOIN lessons ON lessons.id = relationships.source_lesson_id
             WHERE relationships.status = 'approved'
               AND source.status = 'approved'
               AND target.status = 'approved'
@@ -1642,11 +1644,19 @@ def get_approved_strategy_relationships():
                 source = json.loads(row[8])
                 target = json.loads(row[9])
                 evidence = json.loads(row[6])
+                lesson_info = json.loads(row[10]) if row[10] else {}
             except (TypeError, json.JSONDecodeError):
                 continue
             if not isinstance(source, dict) or not isinstance(target, dict):
                 continue
-            if not isinstance(evidence, dict):
+            if not isinstance(evidence, dict) or not isinstance(lesson_info, dict):
+                continue
+            if (
+                lesson_info.get("market_type") != "forex"
+                or evidence.get("evidence_checked") is not True
+                or not isinstance(evidence.get("transcript_excerpt"), str)
+                or not evidence["transcript_excerpt"].strip()
+            ):
                 continue
             parents = (source, target)
             if not all(

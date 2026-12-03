@@ -1595,3 +1595,88 @@ def reject_strategy_relationship(relationship_id):
             return cursor.rowcount == 1
     finally:
         connection.close()
+
+def get_approved_strategy_knowledge():
+    """Return only human-verified, eligible Forex strategy records for learners."""
+    records = get_strategy_records("approved")
+    approved = []
+    for record in records:
+        strategy = record.get("strategy")
+        if not isinstance(strategy, dict):
+            continue
+        if (
+            strategy.get("human_verified") is True
+            and strategy.get("needs_human_review") is False
+            and strategy.get("market_type") == "forex"
+            and strategy.get("eligible_for_strategy_learning") is True
+            and record.get("status") == "approved"
+        ):
+            approved.append(record)
+    return approved
+
+
+def get_approved_strategy_relationships():
+    """Return approved relationships only when both parents remain eligible."""
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            SELECT relationships.id, relationships.source_strategy_id,
+                   relationships.target_strategy_id, relationships.relation_type,
+                   relationships.relationship_text, relationships.source_lesson_id,
+                   relationships.evidence_json, relationships.created_at,
+                   source.structured_json, target.structured_json
+            FROM strategy_relationships AS relationships
+            JOIN strategy_records AS source
+              ON source.id = relationships.source_strategy_id
+            JOIN strategy_records AS target
+              ON target.id = relationships.target_strategy_id
+            WHERE relationships.status = 'approved'
+              AND source.status = 'approved'
+              AND target.status = 'approved'
+            ORDER BY relationships.id
+        """)
+        results = []
+        for row in cursor.fetchall():
+            try:
+                source = json.loads(row[8])
+                target = json.loads(row[9])
+                evidence = json.loads(row[6])
+            except (TypeError, json.JSONDecodeError):
+                continue
+            if not isinstance(source, dict) or not isinstance(target, dict):
+                continue
+            if not isinstance(evidence, dict):
+                continue
+            parents = (source, target)
+            if not all(
+                item.get("human_verified") is True
+                and item.get("needs_human_review") is False
+                and item.get("market_type") == "forex"
+                and item.get("eligible_for_strategy_learning") is True
+                for item in parents
+            ):
+                continue
+            start, end = evidence.get("start"), evidence.get("end")
+            if any(
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or value < 0
+                for value in (start, end)
+            ) or start >= end:
+                continue
+            results.append({
+                "id": row[0],
+                "source_strategy_id": row[1],
+                "target_strategy_id": row[2],
+                "relation_type": row[3],
+                "relationship_text": row[4],
+                "source_lesson_id": row[5],
+                "evidence": evidence,
+                "created_at": row[7],
+            })
+        return results
+    finally:
+        connection.close()
+

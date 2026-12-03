@@ -1688,6 +1688,22 @@ def get_approved_strategy_knowledge():
     return approved
 
 
+
+def get_approved_learning_context():
+    """Build a read-only learner input from approved Forex knowledge only.
+
+    This is a retrieval boundary, not a model-training or signal-generation
+    operation. Both collections are sourced through their dedicated validators.
+    """
+    return {
+        "schema_version": 1,
+        "market_type": "forex",
+        "knowledge": get_approved_strategy_knowledge(),
+        "relationships": get_approved_strategy_relationships(),
+        "learning_enabled": False,
+    }
+
+
 def get_approved_strategy_relationships():
     """Return approved relationships only when both parents remain eligible."""
     connection = connect_db()

@@ -25,18 +25,18 @@ Assessment: best practical first test found so far: explicit Urdu-English suppor
 
 ### 2. Speechmatics — Melia 1 (strong alternative test)
 
-- Officially supports Urdu and English among 55+ languages and says Melia 1 performs native code-switching across supported languages within one recording.
-- Its batch API accepts `model: "melia-1"` and `language: "multi"`; it also supports optional language hints such as `["ur", "en"]`.
-- JSON-v2 output includes word-level start/end times, confidence, and language labels, which is useful for checking whether Urdu and English words are being handled correctly.
-- Official pricing currently lists pre-recorded Melia 1 at USD 0.12/hour (about USD 0.0101 for a 303.46-second lesson) and a $100 free-credit offer on signup. The model's exact free-credit eligibility and any account-specific terms should be checked before use.
+- Melia 1 is designed for multilingual/code-switched speech and supports Urdu and English.
+- Its batch API accepts `model: "melia-1"` and `language: "multi"`; optional language hints `["ur", "en"]` guide the recognizer.
+- JSON-v2 output includes word-level start/end times, confidence, and per-word language labels.
+- The official pricing page should be checked in the Speechmatics account before use; do not assume a free-credit offer or final charge from public marketing alone.
 - Official sources:
-  - https://www.speechmatics.com/company/articles-and-news/introducing-melia-multilingual-speech-to-text-model
-  - https://www.speechmatics.com/pricing
   - https://docs.speechmatics.com/api-ref/batch/create-a-new-job
-  - https://docs.speechmatics.com/api-ref/batch/get-the-transcript-for-a-transcription-job
+  - https://docs.speechmatics.com/speech-to-text/batch/output
   - https://docs.speechmatics.com/speech-to-text/languages
+  - https://docs.speechmatics.com/get-started/authentication
+  - https://www.speechmatics.com/pricing
 
-Assessment: unusually strong second candidate because it explicitly targets code-switching across Urdu and English and provides per-word language metadata. It is still in an early model lineage/preview context, and published comparisons do not establish accuracy on this teacher's Pakistani Urdu-English accent. Test against the same audio before choosing it.
+Assessment: strong second candidate because its multilingual output can show which language it assigned to each word. Its published capabilities do not establish accuracy on this teacher's Pakistani Urdu-English accent; the real recording decides.
 
 ### 3. Google Cloud Speech-to-Text V2 — Chirp 2
 
@@ -81,22 +81,19 @@ Assessment: linguistically promising, but not a safe default for a product that 
 ## Test protocol (must be followed)
 
 1. Preserve the original WAV and existing Faster-Whisper output.
-2. First test the already-created clear 30-second excerpt with AssemblyAI-STT-3.7. The isolated script is `scripts/test_assemblyai_stt37.py`; optional dependency is pinned in `requirements-asr-eval.txt`. It reads `ASSEMBLYAI_API_KEY` from the environment and defaults to `lesson_output/lesson4_first_30s.mp3`. It writes a separate readable transcript plus a JSON evidence file containing the requested/used model, detected language, transcript ID, word-level timing/confidence when returned by the SDK, and utterance metadata. It does not alter production code or source audio.
-3. Do not enable prompting/keyterms on the first pass. Establish a clean baseline before testing trading-vocabulary hints.
-4. Compare against a human-verified reference for:
+2. AssemblyAI-STT-3.7 was tested on a clear 30-second excerpt and then on the full recovered Lesson 4 WAV. The isolated script is `scripts/test_assemblyai_stt37.py`; optional dependency is pinned in `requirements-asr-eval.txt`. It reads `ASSEMBLYAI_API_KEY` from the environment and writes separate transcript and JSON evidence files.
+3. Speechmatics Melia-1 is tested on the same full recovered Lesson 4 WAV using `scripts/test_speechmatics_melia1.py`. The script reads `SPEECHMATICS_API_KEY` from the environment; it does not accept or store credentials in source code. Default outputs are `lesson_output/lesson4_full_speechmatics_melia1.txt` and `lesson_output/lesson4_full_speechmatics_melia1.json`.
+4. Install the isolated evaluation dependencies with `python -m pip install -r requirements-asr-eval.txt`.
+5. The Speechmatics first pass deliberately uses no trading-vocabulary prompt or custom vocabulary. Establish a clean baseline before testing vocabulary hints.
+6. Compare both providers against a human-verified reference for:
    - Urdu words and sentence meaning;
    - English trading vocabulary (candle, wick, body, high/low, support/resistance, uptrend/downtrend, breakout, retest, gap);
-   - omissions, hallucinations, repeated phrases, and timestamp alignment.
-5. If the short test passes, run the full 303-second lesson with the same model/settings. Avoid splitting mid-sentence.
-6. Keep raw transcript and provider/model/configuration metadata. Mark all machine output as requiring audio review.
-7. Do not auto-correct uncertain trading words into rules. Do not change database approval safeguards.
-8. Do not change the production transcription default until a real-audio comparison demonstrates a clear improvement.
-
-AssemblyAI references:
-- Pre-recorded API and local-file example: https://www.assemblyai.com/products/speech-to-text
-- Code-switching and language selection: https://www.assemblyai.com/blog/multilingual-speech-to-text-api
-- Pricing and free tier: https://www.assemblyai.com/pricing
+   - omissions, hallucinations, repeated phrases, and timestamp alignment;
+   - correct per-word language identification where available.
+7. Keep raw transcript and provider/model/configuration metadata. Mark all machine output as requiring human review.
+8. Do not auto-correct uncertain trading words into rules. Do not change database approval safeguards.
+9. Do not change the production transcription default until a real-audio comparison demonstrates a clear improvement.
 
 ## Current decision
 
-No provider is integrated into the production pipeline. AssemblyAI-STT-3.7 is the first test candidate because it explicitly supports Urdu and English with native code-switching and provides a no-card free tier. Speechmatics Melia 1 is the next comparison candidate if AssemblyAI does not clearly pass. Google Chirp 2 remains another fallback, subject to regional access. No production code, database, existing transcript, or source video was modified by this evaluation. The next user action should be requested only after the isolated test is ready and an API key is available.
+No provider is integrated into the production pipeline. AssemblyAI-STT-3.7 completed the first full-audio comparison, but its output mixed Urdu and Devanagari and contained apparent hallucinated content, so it is not approved for production. Speechmatics Melia-1 is the next controlled comparison on the exact same audio. Google Chirp 2 remains another fallback, subject to regional access. All evaluation work stays isolated on `asr-provider-evaluation`; production code, lesson database, and source audio remain untouched.

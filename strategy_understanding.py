@@ -447,6 +447,7 @@ def extract_explicit_rule_structure(rule_text):
         r"(?:confirmation|confirm|retest|candle\s+close|تصدیق|کنفرم|"
         r"ری\s*ٹیسٹ|کینڈل\s*کلوز)"
     )
+    english_confirmation_term = r"(?:confirmation|confirm|retest|candle\s+close)"
     action_has_negated_confirmation = bool(
         re.search(
             r"(?i)\b(?:do\s+not|don't|never)\s+"
@@ -464,7 +465,7 @@ def extract_explicit_rule_structure(rule_text):
             action,
         )
         or re.search(
-            r"(?i)\b" + confirmation_term
+            r"(?i)\b" + english_confirmation_term
             + r"\b.{0,20}\\b(?:is\\s+not|isn't|not\\s+required|not\\s+needed|"
               r"not\s+necessary|not\s+mandatory)\b",
             action,

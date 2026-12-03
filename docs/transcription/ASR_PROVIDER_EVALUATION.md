@@ -197,3 +197,7 @@ Relationship approval now rechecks both parent records' current source lessons, 
 ## Approval transition enforcement
 
 Structured strategy records cannot be created directly as human-verified or approved, and relationships cannot be inserted directly as approved. Both must pass their dedicated approval functions, which recheck the current source lesson, parent eligibility, and checked evidence. This prevents a caller from bypassing the review workflow by setting a `human_verified` flag in an input object. Regression coverage includes these blocked direct-approval paths.
+
+## Read-only learner input contract
+
+A single `get_approved_learning_context()` API now assembles the learner's potential input from the two dedicated validated retrieval APIs: approved strategy knowledge and approved evidence-backed relationships. The returned envelope is versioned, explicitly Forex-only, and currently sets `learning_enabled=false`. It does not train a model, infer new rules, create alerts, or generate trade signals. This gives future learner work one auditable input boundary while keeping learning and execution disabled.

@@ -128,3 +128,20 @@ The current branch was inspected without changing production behavior:
 Important boundary: a saved, unverified Strong row is still a machine-generated candidate. Any future strategy learner, alert generator, or decision component must query only human-verified/approved records; it must never learn from all rows in `trading_rules` merely because they exist. Before enabling any downstream learner, audit every consumer query for an explicit `verified=1` or approved strategy status filter.
 
 No production code was changed during this audit. The existing human-review gate and unverified status remain intact.
+
+
+## Downstream strategy-consumer audit
+
+A read-only audit of `main.py`, `lesson_database.py`, `lesson_processor.py`, `rule_extractor.py`, and `strategy_understanding.py` found:
+
+- `lesson_processor.py` marks every newly transcribed lesson as `needs_audio_review`; extracted rules are not treated as human-confirmed.
+- `rule_extractor.py` labels candidates as strong/review based on extraction heuristics. That label is not an ASR correctness score.
+- `get_trading_rules_with_evidence()` returns both verified and unverified rows for evidence display. The dashboard visibly distinguishes `verified` from `Unverified — requires validation`; this retrieval function is not itself a learning feed.
+- The dashboard's Approved Strategy Knowledge section calls `get_strategy_records("approved")`.
+- Strategy Relationship Mapping also builds its selectable set from `get_strategy_records("approved")`; pending and rejected records are not offered as learning knowledge.
+- `approve_strategy_record()` requires explicit Forex eligibility and either a transcript review status of `reviewed_against_audio` or a manually reviewed lesson observation with `evidence_checked=true`. It then sets `human_verified=true` and status `approved`.
+- OTC strategy records are excluded from learning eligibility; unknown market type remains pending.
+
+Audit boundary: this was a targeted static review of the current strategy dashboard and database APIs, not a proof that every future or external consumer is safe. Any future learner/alert component must consume approved strategy records only, and any direct `trading_rules` consumer must explicitly require `verified=1`. Do not interpret the general evidence-display query as permission to train on every returned row.
+
+No production code or database behavior was changed.

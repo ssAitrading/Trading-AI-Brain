@@ -6,6 +6,7 @@ import streamlit as st
 
 from lesson_processor import process_lesson
 from strategy_relationships import build_relationship_candidate
+from learner_pipeline import build_approved_learning_dataset
 from lesson_database import (
     approve_review_candidate,
     approve_strategy_record,
@@ -621,6 +622,73 @@ else:
             if start is not None and end is not None:
                 st.caption(f"Source timestamp: {start}s – {end}s")
         st.divider()
+
+
+st.divider()
+st.header("🧠 Learner Pattern Review")
+st.caption(
+    "Read-only snapshot built only from approved, human-verified Forex knowledge. "
+    "This organizes existing evidence; it does not train a model or create trade signals."
+)
+
+try:
+    learner_snapshot = build_approved_learning_dataset()
+    learner_records = learner_snapshot["records"]
+    learner_relationships = learner_snapshot["relationships"]
+    learner_conflicts = learner_snapshot["conflicts_for_human_review"]
+    learner_excluded = learner_snapshot["excluded"]
+
+    metric_cols = st.columns(4)
+    metric_cols[0].metric("Approved patterns", len(learner_records))
+    metric_cols[1].metric("Explicit concepts", len(learner_snapshot["concept_groups"]))
+    metric_cols[2].metric("Checked relationships", len(learner_relationships))
+    metric_cols[3].metric("Needs conflict review", len(learner_conflicts))
+
+    if learner_snapshot["concept_groups"]:
+        st.subheader("Concept groups")
+        for concept, record_ids in learner_snapshot["concept_groups"].items():
+            st.write(f"**{concept.replace('_', ' ').title()}** — " + ", ".join(
+                f"#{record_id}" for record_id in record_ids
+            ))
+    else:
+        st.info("No approved concepts are ready for grouping yet.")
+
+    if learner_records:
+        st.subheader("Approved source patterns")
+        for pattern in learner_records:
+            with st.expander(
+                f"Pattern #{pattern['record_id']} — "
+                f"{(pattern.get('source_rule_text') or 'Source wording unavailable')[:100]}"
+            ):
+                st.write(pattern.get("source_rule_text") or "Source wording unavailable")
+                st.caption(
+                    f"Source lesson: #{pattern['source_lesson_id']} · "
+                    f"Concepts: {', '.join(pattern['concepts']) or 'None'}"
+                )
+                st.write(f"Condition: {pattern.get('condition') or 'Not explicitly extracted'}")
+                st.write(f"Action: {pattern.get('action') or 'Not explicitly extracted'}")
+                st.write(f"Confirmation: {pattern.get('confirmation') or 'Not explicitly extracted'}")
+                st.write(f"Invalidation: {pattern.get('invalidation') or 'Not explicitly extracted'}")
+                evidence = pattern.get("source_evidence", {})
+                if evidence:
+                    st.json(evidence)
+    if learner_conflicts:
+        st.warning("Contradictory approved relationships are retained and require human review.")
+        for conflict in learner_conflicts:
+            st.write(
+                f"#{conflict['source_strategy_id']} → #{conflict['target_strategy_id']}: "
+                f"{conflict['relationship_text']}"
+            )
+            st.caption(
+                f"Source lesson #{conflict['source_lesson_id']} · "
+                f"{conflict['evidence']['start']}s–{conflict['evidence']['end']}s"
+            )
+    if learner_excluded:
+        with st.expander(f"Excluded records ({len(learner_excluded)})"):
+            st.write(learner_excluded)
+    st.info("Safety status: model training OFF · signals OFF · Forex only.")
+except (TypeError, ValueError, KeyError) as error:
+    st.error(f"Learner snapshot could not be safely prepared: {error}")
 
 st.divider()
 st.header("🔗 Strategy Relationship Mapping")

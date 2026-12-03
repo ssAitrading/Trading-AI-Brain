@@ -14,6 +14,7 @@ from lesson_database import (
     get_pending_strategy_relationships,
     get_all_lessons,
     get_lesson_evidence,
+    get_approved_strategy_knowledge,
     get_strategy_records,
     get_trading_rules_with_evidence,
     initialize_database,
@@ -593,7 +594,7 @@ st.caption(
     "These are human-reviewed interpretations, not proof of profitability or verified trade signals."
 )
 
-approved_knowledge = get_strategy_records("approved")
+approved_knowledge = get_approved_strategy_knowledge()
 if not approved_knowledge:
     st.info("No strategy interpretations have been approved yet.")
 else:
@@ -626,7 +627,7 @@ st.caption(
     "Shared keywords alone are not enough."
 )
 
-approved_strategy_records = get_strategy_records("approved")
+approved_strategy_records = get_approved_strategy_knowledge()
 if len(approved_strategy_records) < 2:
     st.info("Approve at least two Forex strategy interpretations before linking them.")
 else:

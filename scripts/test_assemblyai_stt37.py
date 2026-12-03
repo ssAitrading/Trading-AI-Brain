@@ -62,10 +62,11 @@ def main():
     if not audio_path.is_file():
         raise SystemExit(f"Audio file not found: {audio_path}")
 
+    # The prerecorded v2 SDK does not accept word_timestamps. Word records
+    # (including start/end in milliseconds) are returned on the transcript.
     config = TranscriptionConfig(
         speech_models=["assemblyai-stt-3-7"],
         language_codes=["ur", "en"],
-        word_timestamps=True,
     )
     transcriber = Transcriber(api_key=api_key)
     transcript = transcriber.transcribe(str(audio_path), config=config)

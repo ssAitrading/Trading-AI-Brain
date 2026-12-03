@@ -28,7 +28,7 @@ Assessment: best practical first test found so far: explicit Urdu-English suppor
 - Officially supports Urdu and English among 55+ languages and says Melia 1 performs native code-switching across supported languages within one recording.
 - Its batch API accepts `model: "melia-1"` and `language: "multi"`; it also supports optional language hints such as `["ur", "en"]`.
 - JSON-v2 output includes word-level start/end times, confidence, and language labels, which is useful for checking whether Urdu and English words are being handled correctly.
-- Official pricing currently lists pre-recorded Melia 1 at USD 0.12/hour and a $100 free-credit offer on signup. The model's exact free-credit eligibility and any account-specific terms should be checked before use.
+- Official pricing currently lists pre-recorded Melia 1 at USD 0.12/hour (about USD 0.0101 for a 303.46-second lesson) and a $100 free-credit offer on signup. The model's exact free-credit eligibility and any account-specific terms should be checked before use.
 - Official sources:
   - https://www.speechmatics.com/company/articles-and-news/introducing-melia-multilingual-speech-to-text-model
   - https://www.speechmatics.com/pricing
@@ -51,7 +51,7 @@ Assessment: unusually strong second candidate because it explicitly targets code
   - https://docs.cloud.google.com/speech-to-text/docs/sync-recognize
   - https://cloud.google.com/speech-to-text/pricing
 
-Assessment: strong documented Urdu-Pakistan alternative, but the Private GA access gate and longer-file storage setup make it second choice for now.
+Assessment: strong documented Urdu-Pakistan alternative, but the Private GA access gate and longer-file storage setup make it third choice for now.
 
 ### 4. OpenAI Audio Transcriptions — `gpt-transcribe`
 

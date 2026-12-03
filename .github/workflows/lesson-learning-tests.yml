@@ -6,6 +6,7 @@ on:
       - step-2-lesson-learning
       - safe-improvements/**
       - step-3-strategy-understanding
+      - asr-provider-evaluation
   pull_request:
     branches:
       - main

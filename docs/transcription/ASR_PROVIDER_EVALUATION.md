@@ -8,38 +8,55 @@ The current Faster-Whisper `small` + forced Urdu pipeline produces unusable Urdu
 
 ## Candidates
 
-### 1. Google Cloud Speech-to-Text V2 — Chirp 2
+### 1. AssemblyAI — AssemblyAI-STT-3.7 (new first-choice test)
+
+- Officially supports Urdu and English among 32 languages and says the pre-recorded model handles native mid-sentence code-switching.
+- For a known Urdu-English lesson, use `speech_models=["assemblyai-stt-3-7"]` and `language_codes=["ur","en"]`. These codes constrain the model to the languages expected in the recording; do not combine `language_codes` with `language_detection`.
+- It accepts a local audio file through its Python SDK; the SDK uploads the file, submits the job, and waits for the transcript. No Google Cloud Storage bucket is required.
+- Official pricing: USD 0.21/hour of audio. A 303.46-second lesson is about USD 0.0177 at list price. The official free tier currently allows up to 185 hours of pre-recorded transcription, with no credit card required; check the account dashboard before use.
+- Vendor-published code-switching benchmarks are promising, but the reported pairwise benchmark examples do not specifically establish Urdu-English accuracy. The teacher's real recording must decide.
+- Official references:
+  - https://www.assemblyai.com/blog/assemblyai-stt-3-7-research
+  - https://www.assemblyai.com/blog/multilingual-speech-to-text-api
+  - https://www.assemblyai.com/products/speech-to-text
+  - https://www.assemblyai.com/pricing
+
+Assessment: best practical first test found so far: explicit Urdu-English support, native code-switching, local-file SDK flow, and a no-card free tier. Still experimental until compared with the actual teacher audio.
+
+### 2. Google Cloud Speech-to-Text V2 — Chirp 2
 
 - Official language table explicitly lists Urdu (Pakistan), `ur-PK`, with `chirp_2` in `asia-southeast1`.
-- Chirp 2 supports `BatchRecognize` for long recordings (1 minute to 8 hours); the supported-language table confirms Urdu for this model and region.
-- Batch recognition requires a Google Cloud Storage input URI, so a bucket, Google Cloud credentials, and a billing-enabled project are needed.
+- Chirp 2 supports synchronous `Recognize` for short audio under 60 seconds and `BatchRecognize` for long recordings (1 minute to 8 hours).
+- A short local-file recognition test (under 60 seconds and 10 MB) does not need Cloud Storage. A full 303-second batch job requires a Google Cloud Storage input URI.
 - The Chirp 2 model page currently labels its regional availability `Private GA`; access may be restricted and must be checked before implementation.
 - Google lists V2 standard recognition at USD 0.016/minute and dynamic batch at USD 0.003/minute; confirm which rate applies to the selected Chirp 2 configuration and any storage charges before running a test.
 - Official references:
   - https://docs.cloud.google.com/speech-to-text/docs/speech-to-text-supported-languages
   - https://docs.cloud.google.com/speech-to-text/docs/models/chirp-2
+  - https://docs.cloud.google.com/speech-to-text/docs/sync-recognize
   - https://cloud.google.com/speech-to-text/pricing
 
-Assessment: best documented Urdu-Pakistan fit among candidates found so far. Do not call it universally available: check Private GA access first. If access is unavailable, fall back to a short OpenAI `gpt-transcribe` experiment only after verifying Urdu output quality; OpenAI's current guide recommends that model and supports language/keyword hints for multilingual audio, but the guide does not explicitly list Urdu.
+Assessment: strong documented Urdu-Pakistan alternative, but the Private GA access gate and longer-file storage setup make it second choice for now.
 
-### 2. OpenAI Audio Transcriptions — `gpt-transcribe`
+### 3. OpenAI Audio Transcriptions — `gpt-transcribe`
 
 - Current recommended file-transcription model in the OpenAI API docs.
 - Supports prompt, keyword hints, and multiple language hints for multilingual/code-switching audio.
-- File upload limit is 25 MB; the recovered 16 kHz mono WAV for the 303-second lesson is expected to fit, but its actual size must be checked before upload.
-- The current docs describe language hints as ISO-639-1 codes and selected ISO-639-3 codes. They do not explicitly confirm Urdu (`ur`) in the language list surfaced during this evaluation. Do not assume Urdu hint support until confirmed by a controlled request.
+- File upload limit is 25 MB; the recovered 16 kHz mono WAV for the 303-second lesson must be checked for actual size before upload.
+- The current guide does not explicitly list Urdu in its supported-language text. Do not assume Urdu-English accuracy without a controlled test.
+- Published rate: USD 0.0045/minute, about USD 0.023 for 5.06 minutes.
 - Official references:
   - https://developers.openai.com/api/docs/guides/speech-to-text
-  - https://developers.openai.com/api/docs/models/gpt-transcribe
+  - https://developers.openai.com/api/docs/pricing
 
-Assessment: potentially simple API trial and low cost (about USD 0.023 for 5.06 minutes at the published rate), but Urdu-specific support is not explicitly confirmed in the guide. The API key and explicit user approval to upload the audio are required.
+Assessment: low-cost fallback experiment, not yet a proven Urdu solution.
 
-### 3. Urdu Sukhan ASR v1
+### 4. Urdu Sukhan ASR v1
 
 - Specifically fine-tuned for Urdu, English, and Urdu-English code-switching; English terms are intended to remain in Latin script.
 - Access is manually approved.
 - Model and code are CC BY-NC 4.0 (non-commercial only); commercial use requires separate permission from the developer.
-- Its published tests are encouraging but the authors explicitly note that Pakistani conversational speech is not yet tested.
+- Published tests are encouraging, but the model card notes limitations and says names are a weak point.
 - Official references:
   - https://huggingface.co/Loudness-ai/urdu-sukhan-asr-v1
   - https://github.com/Loudness-ai/urdu-sukhan-asr
@@ -49,19 +66,22 @@ Assessment: linguistically promising, but not a safe default for a product that 
 ## Test protocol (must be followed)
 
 1. Preserve the original WAV and existing Faster-Whisper output.
-2. First test the already-created clear 30-second excerpt using V2 synchronous `Recognize`. Google documents this method for audio under 60 seconds and allows local audio content up to 10 MB, so this first test does **not** need a Cloud Storage bucket. Use `language_codes=[\"ur-PK\"]`, `model=\"chirp_2\"`, and a recognizer in `asia-southeast1`. First confirm that the project is actually allowed to use Chirp 2 (`Private GA` access gate).
-3. Only if the short test passes, move to the 303-second lesson using `BatchRecognize` and a temporary Cloud Storage object. Delete the temporary object after confirming the result, subject to the provider's retention controls.
+2. First test the already-created clear 30-second excerpt with AssemblyAI-STT-3.7. The isolated script is `scripts/test_assemblyai_stt37.py`; optional dependency is pinned in `requirements-asr-eval.txt`. It reads `ASSEMBLYAI_API_KEY` from the environment and defaults to `lesson_output/lesson4_first_30s.mp3`. It writes a separate transcript file and does not alter production code or source audio.
+3. Do not enable prompting/keyterms on the first pass. Establish a clean baseline before testing trading-vocabulary hints.
 4. Compare against a human-verified reference for:
    - Urdu words and sentence meaning;
    - English trading vocabulary (candle, wick, body, high/low, support/resistance, uptrend/downtrend, breakout, retest, gap);
    - omissions, hallucinations, repeated phrases, and timestamp alignment.
-4. If the short test passes, test the full 303-second lesson. Avoid splitting mid-sentence.
-5. Keep raw transcript and provider/model/configuration metadata. Mark all machine output as requiring audio review.
-6. Do not auto-correct uncertain trading words into rules. Do not change database approval safeguards.
-7. Do not change the production transcription default until a real-audio comparison demonstrates a clear improvement.
+5. If the short test passes, run the full 303-second lesson with the same model/settings. Avoid splitting mid-sentence.
+6. Keep raw transcript and provider/model/configuration metadata. Mark all machine output as requiring audio review.
+7. Do not auto-correct uncertain trading words into rules. Do not change database approval safeguards.
+8. Do not change the production transcription default until a real-audio comparison demonstrates a clear improvement.
 
-Short-recognition reference: https://docs.cloud.google.com/speech-to-text/docs/sync-recognize (less than 60 seconds; local audio limit 10 MB). Long-recognition reference: https://docs.cloud.google.com/speech-to-text/docs/batch-recognize.
+AssemblyAI references:
+- Pre-recorded API and local-file example: https://www.assemblyai.com/products/speech-to-text
+- Code-switching and language selection: https://www.assemblyai.com/blog/multilingual-speech-to-text-api
+- Pricing and free tier: https://www.assemblyai.com/pricing
 
 ## Current decision
 
-No provider is integrated yet. Current leading candidate is Google Chirp 2 because the official regional language table explicitly lists `ur-PK` for `chirp_2` in `asia-southeast1`; however, the model page says Private GA, so access is a gate. The OpenAI option is a low-cost fallback experiment, not a proven Urdu solution. No code, database, existing transcript, or source video was modified by this evaluation. The next user action should be requested only after selecting a provider and preparing one exact, low-effort test command.
+No provider is integrated into the production pipeline. AssemblyAI-STT-3.7 is the first test candidate because it explicitly supports Urdu and English with native code-switching and provides a no-card free tier. Google Chirp 2 remains the fallback if AssemblyAI fails the teacher-audio test and access is available. No production code, database, existing transcript, or source video was modified by this evaluation. The next user action should be requested only after the isolated test is ready and an API key is available.

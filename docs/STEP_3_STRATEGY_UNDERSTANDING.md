@@ -47,6 +47,8 @@ Turn lesson-derived trading-rule candidates into a structured, evidence-backed s
 - Existing lesson ingestion and database behavior remain compatible.
 - Automated tests pass.
 
+- Confirmation tagging now checks explicit negation in English and Urdu so phrases such as “do not wait for confirmation” and “confirmation ضروری نہیں” are not mislabeled as positive confirmation requirements, while safety wording such as “do not enter before confirmation” remains a valid confirmation constraint. GitHub Actions passed module compilation and all 226 unit tests on commit `674e874` (2026-12-03).
+
 ## Explicitly out of scope
 
 Historical backtesting, performance claims, live alerts, broker integration, and trade execution belong to later steps. Step 4 is Historical Backtesting.

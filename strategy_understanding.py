@@ -300,7 +300,7 @@ def _timeframe_role(text, start, end):
                 continue
             between = text[min(end, match.end()):max(start, match.start())]
             # Do not borrow a role from a different sentence.
-            if any(char in between for char in ".!?؟؛\\n"):
+            if any(char in between for char in ".!?؟؛") or chr(10) in between:
                 continue
             candidates.append((distance, role))
     if not candidates:

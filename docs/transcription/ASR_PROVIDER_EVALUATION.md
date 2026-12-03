@@ -185,3 +185,7 @@ Additional safeguard: the approved strategy knowledge API also rechecks the sour
 ## Dashboard knowledge boundary
 
 The dashboard's Approved Strategy Knowledge display and the Strategy Relationship Mapping selector now both consume `get_approved_strategy_knowledge()`. This keeps the user-facing approved list aligned with the stricter learner-input boundary: a database status of `approved` alone is not enough. The source must also pass current market eligibility and the appropriate reviewed-evidence check.
+
+## Approval-time source revalidation
+
+Strategy-record approval now checks the current source lesson market metadata again, so a lesson reclassified away from Forex cannot be approved using stale structured metadata. Manual-review evidence must also contain a non-empty checked source excerpt. Regression tests cover both cases; the branch CI run for these changes completed successfully.

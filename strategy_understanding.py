@@ -443,9 +443,16 @@ def extract_explicit_rule_structure(rule_text):
             "parse_status": "unparsed",
         }
 
+    action_has_negation = bool(re.search(
+        r"(?i)\\b(?:not|never|don't|do\\s+not|without)\\b|نہیں|نہ|مت",
+        action,
+    ))
     confirmation = (
         action
-        if _matches_any(action.casefold(), CONFIRMATION_PATTERNS)
+        if (
+            _matches_any(action.casefold(), CONFIRMATION_PATTERNS)
+            and not action_has_negation
+        )
         else None
     )
     invalidation = (

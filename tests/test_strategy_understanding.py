@@ -251,6 +251,22 @@ class StrategyUnderstandingTests(unittest.TestCase):
         self.assertEqual(result["confirmation"], "wait for confirmation")
         self.assertEqual(result["parse_status"], "explicit_conditional")
 
+    def test_negated_confirmation_action_is_not_tagged_as_confirmation(self):
+        for text in (
+            "If price reaches support, do not wait for confirmation.",
+            "اگر price سپورٹ پر آئے تو confirmation نہ لیں۔",
+            "اگر price سپورٹ پر آئے تو confirmation نہیں لینی۔",
+        ):
+            with self.subTest(text=text):
+                result = extract_explicit_rule_structure(text)
+                self.assertIsNotNone(result["action"])
+                self.assertIsNone(result["confirmation"])
+
+        positive = extract_explicit_rule_structure(
+            "If price reaches support, wait for confirmation."
+        )
+        self.assertEqual(positive["confirmation"], "wait for confirmation")
+
     def test_extracts_explicit_urdu_condition_and_action(self):
         result = extract_explicit_rule_structure(
             "اگر price سپورٹ پر آئے تو wait کریں۔"

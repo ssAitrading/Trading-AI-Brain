@@ -704,6 +704,17 @@ try:
     else:
         st.info("No approved concepts are ready for grouping yet.")
 
+    repeated_wording_groups = learner_snapshot.get("repeated_wording_groups", [])
+    if repeated_wording_groups:
+        st.subheader("Repeated source wording — review aid")
+        st.caption(
+            "These entries have identical wording after whitespace/case normalization. "
+            "This does not prove the underlying chart setup or trading meaning is identical."
+        )
+        for group in repeated_wording_groups:
+            ids = group.get("record_ids", [])
+            st.write(" · ".join(f"Pattern #{record_id}" for record_id in ids))
+
     if learner_records:
         st.subheader("Approved source patterns")
         for pattern in learner_records:

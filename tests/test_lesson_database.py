@@ -1967,5 +1967,41 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(context["relationships"], relationships)
 
 
+    def test_approved_learning_context_excludes_pending_and_otc_knowledge(self):
+        forex_lesson = lesson_database.save_lesson(
+            "Context approved Forex", [], {"market_type": "forex"}, []
+        )
+        pending_lesson = lesson_database.save_lesson(
+            "Context pending Forex", [], {"market_type": "forex"}, []
+        )
+        otc_lesson = lesson_database.save_lesson(
+            "Context OTC", [], {"market_type": "otc"}, []
+        )
+        lesson_database.save_manual_strategy_observation(
+            forex_lesson, "Wait for a confirmed support retest.",
+            "Teacher explicitly explains the Forex support retest.",
+            start=1, end=3, evidence_checked=True,
+        )
+        lesson_database.save_manual_strategy_observation(
+            pending_lesson, "Wait for an unreviewed confirmation.",
+            "This observation has not been checked.",
+            start=1, end=3, evidence_checked=False,
+        )
+        lesson_database.save_manual_strategy_observation(
+            otc_lesson, "Wait for an OTC gap fill.",
+            "Teacher explicitly explains the OTC gap fill.",
+            start=1, end=3, evidence_checked=True,
+        )
+
+        context = lesson_database.get_approved_learning_context()
+
+        self.assertEqual(
+            [item["strategy"]["source_rule_text"] for item in context["knowledge"]],
+            ["Wait for a confirmed support retest."],
+        )
+        self.assertEqual(context["relationships"], [])
+        self.assertFalse(context["learning_enabled"])
+
+
 if __name__ == "__main__":
     unittest.main()

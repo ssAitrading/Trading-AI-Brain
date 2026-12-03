@@ -1521,6 +1521,18 @@ class LessonDatabaseTests(unittest.TestCase):
         ))
 
 
+    def test_checked_manual_observation_requires_source_timestamps(self):
+        lesson_id = lesson_database.save_lesson(
+            "Checked manual observation timestamps", [], {"market_type": "forex"}, []
+        )
+        with self.assertRaises(ValueError):
+            lesson_database.save_manual_strategy_observation(
+                lesson_id,
+                "Wait for a confirmed support retest.",
+                "Teacher explains the support retest.",
+                evidence_checked=True,
+            )
+
     def test_manual_observation_handles_non_object_lesson_metadata_safely(self):
         lesson_id = lesson_database.save_lesson(
             "Malformed metadata lesson", [], {"market_type": "forex"}, []
@@ -1535,6 +1547,8 @@ class LessonDatabaseTests(unittest.TestCase):
             lesson_id,
             "Wait for a confirmed support retest.",
             "Teacher explains a support retest.",
+            start=1,
+            end=2,
             evidence_checked=True,
         )
 

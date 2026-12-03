@@ -672,6 +672,22 @@ try:
                 evidence = pattern.get("source_evidence", {})
                 if evidence:
                     st.json(evidence)
+    if learner_relationships:
+        st.subheader("Explicit teacher-linked relationships")
+        for relationship in learner_relationships:
+            with st.expander(
+                f"{relationship['relation_type'].replace('_', ' ').title()}: "
+                f"#{relationship['source_strategy_id']} → "
+                f"#{relationship['target_strategy_id']}"
+            ):
+                st.write(relationship["relationship_text"])
+                st.caption(
+                    f"Evidence lesson #{relationship['source_lesson_id']} · "
+                    f"{relationship['evidence']['start']}s–"
+                    f"{relationship['evidence']['end']}s"
+                )
+                st.write(relationship["evidence"]["transcript_excerpt"])
+
     if learner_conflicts:
         st.warning("Contradictory approved relationships are retained and require human review.")
         for conflict in learner_conflicts:

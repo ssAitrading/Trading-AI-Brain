@@ -1831,5 +1831,82 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(len(lesson_database.get_strategy_records("pending")), 1)
 
 
+    def _make_approved_relationship_with_separate_parent_lessons(self):
+        source_lesson_id = lesson_database.save_lesson(
+            "First parent Forex lesson", [], {"market_type": "forex"}, []
+        )
+        target_lesson_id = lesson_database.save_lesson(
+            "Second parent Forex lesson", [], {"market_type": "forex"}, []
+        )
+        relationship_lesson_id = lesson_database.save_lesson(
+            "Relationship explanation Forex lesson", [],
+            {"market_type": "forex"}, []
+        )
+        lesson_database.save_manual_strategy_observation(
+            source_lesson_id, "Wait for a confirmed support reaction.",
+            "Teacher explains the support reaction.", 1, 3, True
+        )
+        lesson_database.save_manual_strategy_observation(
+            target_lesson_id, "Wait for a confirmed retest.",
+            "Teacher explains the retest confirmation.", 1, 3, True
+        )
+        parents = lesson_database.get_approved_strategy_knowledge()
+        parent_by_lesson = {
+            item["strategy"]["source_lesson_id"]: item for item in parents
+        }
+        source = parent_by_lesson[source_lesson_id]
+        target = parent_by_lesson[target_lesson_id]
+        relationship = build_relationship_candidate(
+            source["id"], target["id"], "confirmation",
+            "Teacher explicitly connects support to the retest.",
+            relationship_lesson_id,
+            {
+                "start": 4.0, "end": 6.0,
+                "transcript_excerpt": "Teacher connects support to the retest.",
+                "evidence_checked": True,
+            },
+        )
+        relationship_id = lesson_database.save_strategy_relationship(relationship)
+        return relationship_id, source_lesson_id, target_lesson_id
+
+    def test_relationship_approval_rejects_parent_lesson_reclassified_as_otc(self):
+        relationship_id, source_lesson_id, _ = (
+            self._make_approved_relationship_with_separate_parent_lessons()
+        )
+        with sqlite3.connect(self.database_path) as connection:
+            row = connection.execute(
+                "SELECT video_info FROM lessons WHERE id = ?", (source_lesson_id,)
+            ).fetchone()
+            metadata = json.loads(row[0])
+            metadata["market_type"] = "otc"
+            connection.execute(
+                "UPDATE lessons SET video_info = ? WHERE id = ?",
+                (json.dumps(metadata), source_lesson_id),
+            )
+
+        self.assertFalse(lesson_database.approve_strategy_relationship(relationship_id))
+        self.assertEqual(len(lesson_database.get_pending_strategy_relationships()), 1)
+
+    def test_approved_relationship_is_hidden_if_parent_lesson_becomes_otc(self):
+        relationship_id, _, target_lesson_id = (
+            self._make_approved_relationship_with_separate_parent_lessons()
+        )
+        self.assertTrue(lesson_database.approve_strategy_relationship(relationship_id))
+        self.assertEqual(len(lesson_database.get_approved_strategy_relationships()), 1)
+
+        with sqlite3.connect(self.database_path) as connection:
+            row = connection.execute(
+                "SELECT video_info FROM lessons WHERE id = ?", (target_lesson_id,)
+            ).fetchone()
+            metadata = json.loads(row[0])
+            metadata["market_type"] = "otc"
+            connection.execute(
+                "UPDATE lessons SET video_info = ? WHERE id = ?",
+                (json.dumps(metadata), target_lesson_id),
+            )
+
+        self.assertEqual(lesson_database.get_approved_strategy_relationships(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

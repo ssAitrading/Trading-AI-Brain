@@ -23,6 +23,24 @@ class LessonDatabaseTests(unittest.TestCase):
         self.database_setting.stop()
         self.temp_dir.cleanup()
 
+    def test_transcript_review_cannot_be_confirmed_without_accessible_audio(self):
+        lesson_id = lesson_database.save_lesson(
+            "Missing audio review", [], {"lesson_artifacts": {"audio_path": os.path.join(self.temp_dir.name, "missing.wav")}}, []
+        )
+        with self.assertRaises(ValueError):
+            lesson_database.set_transcription_review_status(lesson_id, True)
+
+    def test_transcript_review_can_be_confirmed_when_audio_file_exists(self):
+        audio_path = os.path.join(self.temp_dir.name, "source.wav")
+        with open(audio_path, "wb") as audio_file:
+            audio_file.write(b"audio")
+        lesson_id = lesson_database.save_lesson(
+            "Available audio review", [], {"lesson_artifacts": {"audio_path": audio_path}}, []
+        )
+        self.assertTrue(lesson_database.set_transcription_review_status(lesson_id, True))
+        evidence = lesson_database.get_lesson_evidence(lesson_id)
+        self.assertEqual(evidence["video_info"]["transcription_review_status"], "reviewed_against_audio")
+
     def mark_transcript_reviewed(self, lesson_id):
         with sqlite3.connect(self.database_path) as connection:
             row = connection.execute(

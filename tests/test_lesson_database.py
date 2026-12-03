@@ -1614,5 +1614,74 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             lesson_database.save_strategy_relationship(otc_source)
+
+    def test_approved_strategy_knowledge_excludes_pending_and_otc_records(self):
+        forex_lesson = lesson_database.save_lesson(
+            "Approved Forex observation", [],
+            {"market_type": "forex"}, []
+        )
+        pending_lesson = lesson_database.save_lesson(
+            "Pending Forex observation", [],
+            {"market_type": "forex"}, []
+        )
+        otc_lesson = lesson_database.save_lesson(
+            "OTC observation", [],
+            {"market_type": "otc"}, []
+        )
+        lesson_database.save_manual_strategy_observation(
+            forex_lesson, "Wait for a confirmed Forex retest.",
+            "Teacher explicitly explains the Forex retest.",
+            start=1, end=3, evidence_checked=True
+        )
+        lesson_database.save_manual_strategy_observation(
+            pending_lesson, "Wait for a pending Forex confirmation.",
+            "Unreviewed observation.",
+            start=1, end=3, evidence_checked=False
+        )
+        lesson_database.save_manual_strategy_observation(
+            otc_lesson, "Wait for an OTC retest.",
+            "Teacher explains the OTC retest.",
+            start=1, end=3, evidence_checked=True
+        )
+
+        approved = lesson_database.get_approved_strategy_knowledge()
+        self.assertEqual(len(approved), 1)
+        self.assertEqual(
+            approved[0]["strategy"]["source_rule_text"],
+            "Wait for a confirmed Forex retest."
+        )
+        self.assertTrue(approved[0]["strategy"]["human_verified"])
+        self.assertEqual(approved[0]["strategy"]["market_type"], "forex")
+
+    def test_approved_strategy_relationships_require_approved_eligible_parents(self):
+        lesson_id = lesson_database.save_lesson(
+            "Verified Forex source", [],
+            {"market_type": "forex"}, []
+        )
+        for text_value in (
+            "First approved Forex setup.",
+            "Second approved Forex confirmation."
+        ):
+            lesson_database.save_manual_strategy_observation(
+                lesson_id, text_value, "Teacher explicitly explains this setup.",
+                start=1, end=3, evidence_checked=True
+            )
+        parents = lesson_database.get_approved_strategy_knowledge()
+        self.assertEqual(len(parents), 2)
+        relationship = build_relationship_candidate(
+            parents[0]["id"], parents[1]["id"], "confirmation",
+            "Teacher explicitly links the two Forex rules.",
+            lesson_id,
+            {"start": 4.0, "end": 6.0,
+             "transcript_excerpt": "Teacher links the two rules.",
+             "evidence_checked": True},
+            human_verified=True,
+        )
+        relationship_id = lesson_database.save_strategy_relationship(relationship)
+        approved_relationships = lesson_database.get_approved_strategy_relationships()
+        self.assertEqual(len(approved_relationships), 1)
+        self.assertEqual(approved_relationships[0]["id"], relationship_id)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -193,3 +193,7 @@ Strategy-record approval now checks the current source lesson market metadata ag
 ## Relationship parent-source revalidation
 
 Relationship approval now rechecks both parent records' current source lessons, not just their saved structured Forex labels. An approved relationship is also excluded from learner retrieval if either parent lesson is later reclassified as OTC or unknown. The dashboard's strategy approval gate now matches the backend requirement for a non-empty checked manual excerpt. Regression tests cover parent-source reclassification at approval and after approval.
+
+## Approval transition enforcement
+
+Structured strategy records cannot be created directly as human-verified or approved, and relationships cannot be inserted directly as approved. Both must pass their dedicated approval functions, which recheck the current source lesson, parent eligibility, and checked evidence. This prevents a caller from bypassing the review workflow by setting a `human_verified` flag in an input object. Regression coverage includes these blocked direct-approval paths.

@@ -27,10 +27,13 @@ class StrategyRelationshipTests(unittest.TestCase):
         self.assertEqual(result["target_strategy_id"], 2)
         self.assertEqual(result["evidence"], self.valid_args["evidence"])
 
-    def test_only_explicit_human_verification_approves_relationship(self):
-        result = build_relationship_candidate(**self.valid_args, human_verified=True)
-        self.assertEqual(result["status"], "approved")
-        self.assertTrue(result["human_verified"])
+    def test_builder_cannot_bypass_database_approval(self):
+        with self.assertRaises(ValueError):
+            build_relationship_candidate(**self.valid_args, human_verified=True)
+
+        result = build_relationship_candidate(**self.valid_args)
+        self.assertEqual(result["status"], "pending")
+        self.assertFalse(result["human_verified"])
 
     def test_rejects_self_relationship(self):
         args = dict(self.valid_args, target_strategy_id=1)

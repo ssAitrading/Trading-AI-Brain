@@ -22,7 +22,8 @@ Turn the reviewed Forex knowledge already exposed by `get_approved_learning_cont
    - Preserve the original source text and evidence; do not repair or paraphrase it during validation.
 
 3. **Normalize without changing meaning**
-   - Normalize only safe comparison fields such as whitespace and case for duplicate detection.
+   - Normalize only whitespace and case in source wording to identify exact repeated wording.
+   - Display matching record IDs as a human-review aid; never merge, discard, or equate the underlying chart setups automatically.
    - Keep the original wording untouched.
    - Keep unknown condition, action, confirmation, invalidation, and timeframe values explicitly unknown.
    - Do not convert keywords into inferred trading instructions.
@@ -65,6 +66,7 @@ Turn the reviewed Forex knowledge already exposed by `get_approved_learning_cont
 - Pending, unverified, or needs-review records are excluded.
 - Missing source identity or checked evidence is excluded.
 - Unknown fields remain unknown after normalization.
+- Exact repeated wording is grouped for review without modifying or merging source records.
 - Duplicate normalization never overwrites original source text.
 - Contradictory approved relationships are both retained and flagged for human review.
 - Relationship endpoints must both refer to included approved knowledge records.

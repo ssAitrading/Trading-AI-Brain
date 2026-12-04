@@ -265,6 +265,16 @@ class RuleExtractorTests(unittest.TestCase):
             with self.subTest(sentence=sentence):
                 self.assertEqual(classify_rule_candidate(sentence), "review")
 
+    def test_unconditional_candle_close_description_is_rejected(self):
+        examples = [
+            "کندل کے اندر کندل کلوز ہو گئی",
+            "کندل دیل دیل دیل چھوٹی ہو رہے اور لاشت میں کیا ہوا کہ کندل کلوز ہو گئی",
+            "یہ ریڈ کندل ہے اس کا لوور ویک اس کے اندر کلوز ہو گیا سمجھ رو",
+        ]
+        for sentence in examples:
+            with self.subTest(sentence=sentence):
+                self.assertEqual(classify_rule_candidate(sentence), "reject")
+
     def test_urdu_candle_comparison_and_close_observations_are_review_candidates(self):
         examples = [
             "اس کی بوڑی کو کمپریسن کرو۔",

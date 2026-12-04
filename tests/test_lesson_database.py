@@ -196,6 +196,98 @@ class LessonDatabaseTests(unittest.TestCase):
             [("If price reaches support, wait for confirmation.", 0)]
         )
 
+    def test_review_candidates_are_saved_pending_and_idempotently(self):
+        transcript = [
+            {"start": 10.0, "end": 12.0, "text": "Teacher explains a large wick."},
+            {"start": 12.0, "end": 14.0, "text": "Teacher repeats the level instruction."},
+        ]
+        lesson_id = lesson_database.save_lesson(
+            "Reviewed candidate source",
+            transcript,
+            {"transcription_review_status": "reviewed_against_audio"},
+            [],
+        )
+        candidate = {
+            "start": 10.0,
+            "end": 12.0,
+            "rule_text": "Place a level at a large wick.",
+            "confidence_level": "review",
+            "source_segment_index": 0,
+            "sentence_index": 0,
+            "related_frames": [],
+            "occurrences": [
+                {
+                    "start": 10.0,
+                    "end": 12.0,
+                    "source_segment_index": 0,
+                    "sentence_index": 0,
+                    "related_frames": [],
+                },
+                {
+                    "start": 12.0,
+                    "end": 14.0,
+                    "source_segment_index": 1,
+                    "sentence_index": 0,
+                    "related_frames": [],
+                },
+            ],
+        }
+
+        first = lesson_database.save_review_candidates([candidate], lesson_id, 2)
+        second = lesson_database.save_review_candidates([candidate], lesson_id, 2)
+
+        self.assertEqual(len(first), 1)
+        self.assertTrue(first[0]["inserted"])
+        self.assertEqual(first[0]["status"], "pending")
+        self.assertFalse(second[0]["inserted"])
+        self.assertEqual(second[0]["id"], first[0]["id"])
+        with sqlite3.connect(self.database_path) as connection:
+            rows = connection.execute(
+                "SELECT status, evidence_json FROM rule_candidates WHERE source_lesson_id = ?",
+                (lesson_id,),
+            ).fetchall()
+            rules = connection.execute(
+                "SELECT COUNT(*) FROM trading_rules WHERE source_lesson_id = ?",
+                (lesson_id,),
+            ).fetchone()[0]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][0], "pending")
+        self.assertTrue(json.loads(rows[0][1])["review_only"])
+        self.assertEqual(len(json.loads(rows[0][1])["occurrences"]), 2)
+        self.assertEqual(rules, 0)
+
+    def test_review_candidate_save_rejects_strong_and_stale_candidates(self):
+        lesson_id = lesson_database.save_lesson(
+            "Candidate guard source",
+            [{"start": 0.0, "end": 2.0, "text": "Wait for confirmation."}],
+            {"transcription_review_status": "reviewed_against_audio"},
+            [],
+        )
+        strong = {
+            "start": 0.0,
+            "end": 2.0,
+            "rule_text": "Buy after the confirmation candle closes.",
+            "confidence_level": "strong",
+            "source_segment_index": 0,
+        }
+        with self.assertRaisesRegex(ValueError, "Review candidate"):
+            lesson_database.save_review_candidates([strong], lesson_id, 1)
+        review = {
+            "start": 0.0,
+            "end": 2.0,
+            "rule_text": "Wait for confirmation at the level.",
+            "confidence_level": "review",
+            "source_segment_index": 0,
+        }
+        with self.assertRaisesRegex(ValueError, "segment count changed"):
+            lesson_database.save_review_candidates([review], lesson_id, 2)
+        with sqlite3.connect(self.database_path) as connection:
+            count = connection.execute(
+                "SELECT COUNT(*) FROM rule_candidates WHERE source_lesson_id = ?",
+                (lesson_id,),
+            ).fetchone()[0]
+        self.assertEqual(count, 0)
+
     def test_transcription_diagnostics_are_persisted_in_lesson_json(self):
         transcript = [{
             "start": 3.0,

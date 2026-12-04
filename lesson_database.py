@@ -238,6 +238,81 @@ def get_lesson_evidence(lesson_id):
 
 
 
+def update_lesson_transcript(
+    lesson_id,
+    transcript,
+    expected_original_video_path,
+    expected_existing_segment_count,
+):
+    """Replace only a reviewed lesson transcript after strict source/staleness checks."""
+    if isinstance(lesson_id, bool) or not isinstance(lesson_id, int) or lesson_id <= 0:
+        raise ValueError("lesson_id must be a positive integer")
+    if not isinstance(expected_original_video_path, str) or not expected_original_video_path.strip():
+        raise ValueError("expected_original_video_path must be a non-empty string")
+    if (
+        isinstance(expected_existing_segment_count, bool)
+        or not isinstance(expected_existing_segment_count, int)
+        or expected_existing_segment_count < 0
+    ):
+        raise ValueError("expected_existing_segment_count must be a non-negative integer")
+    if not isinstance(transcript, list) or not transcript:
+        raise ValueError("transcript must be a non-empty list")
+
+    for index, segment in enumerate(transcript):
+        if not isinstance(segment, dict):
+            raise ValueError(f"transcript segment {index} must be a dictionary")
+        start, end, text = segment.get("start"), segment.get("end"), segment.get("text")
+        if (
+            not _is_finite_nonnegative_number(start)
+            or not _is_finite_nonnegative_number(end)
+            or end <= start
+            or not isinstance(text, str)
+            or not text.strip()
+        ):
+            raise ValueError(f"transcript segment {index} has invalid timing or text")
+
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            "SELECT transcript, video_info FROM lessons WHERE id = ?",
+            (lesson_id,),
+        )
+        row = cursor.fetchone()
+        if row is None:
+            return False
+
+        try:
+            current_transcript = json.loads(row[0]) if row[0] else []
+            video_info = json.loads(row[1]) if row[1] else {}
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ValueError("existing lesson data is not valid JSON") from exc
+        if not isinstance(current_transcript, list) or not isinstance(video_info, dict):
+            raise ValueError("existing lesson data has an unexpected format")
+        if len(current_transcript) != expected_existing_segment_count:
+            raise ValueError("existing transcript segment count changed; refusing overwrite")
+
+        artifacts = video_info.get("lesson_artifacts")
+        if not isinstance(artifacts, dict):
+            raise ValueError("lesson has no verified source-media metadata")
+        if artifacts.get("original_video_path") != expected_original_video_path:
+            raise ValueError("source video path does not match; refusing transcript update")
+        if video_info.get("transcription_review_status") != "reviewed_against_audio":
+            raise ValueError("transcript has not been marked reviewed against source audio")
+
+        cursor.execute(
+            "UPDATE lessons SET transcript = ? WHERE id = ?",
+            (json.dumps(transcript, ensure_ascii=False, allow_nan=False), lesson_id),
+        )
+        connection.commit()
+        return cursor.rowcount == 1
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def update_lesson_artifacts(lesson_id, video_info_updates, frames):
     """Attach recovered source-media artifacts without changing transcript or rules."""
     if isinstance(lesson_id, bool) or not isinstance(lesson_id, int) or lesson_id <= 0:

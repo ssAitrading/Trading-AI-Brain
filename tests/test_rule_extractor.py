@@ -225,5 +225,37 @@ class RuleExtractorTests(unittest.TestCase):
                 self.assertEqual(classify_rule_candidate(sentence), "review")
 
 
+    def test_urdu_whisper_wick_level_phrases_are_review_candidates(self):
+        examples = [
+            "تو جب بھی آپ کو بڑی سے ویک دیکھا ہے نا ایسی آپ کو لےول بھاپے رکھے دینے",
+            "جب بڑی ویک دکھتا تو وہاں پہلے لیول رکھنائی ہے۔",
+            "جب بڑی ویک دکھتا تو وہاں پہلے لیول رکھنا ہی ہے۔"
+        ]
+
+        for sentence in examples:
+            with self.subTest(sentence=sentence):
+                self.assertEqual(classify_rule_candidate(sentence), "review")
+
+    def test_urdu_candle_comparison_and_close_observations_are_review_candidates(self):
+        examples = [
+            "اس کی بوڑی کو کمپریسن کرو۔",
+            "یہ دیکھو ریڈ کندل آئی جس کا ویک تھا اس کے بعد اندر کندل کلوز ہو گئے۔"
+        ]
+
+        for sentence in examples:
+            with self.subTest(sentence=sentence):
+                self.assertEqual(classify_rule_candidate(sentence), "review")
+
+    def test_new_urdu_whisper_variants_never_auto_promote_to_strong(self):
+        examples = [
+            "جب بڑی ویک دکھتا تو وہاں پہلے لیول رکھنائی ہے۔",
+            "اس کی بوڑی کو کمپریسن کرو۔"
+        ]
+
+        for sentence in examples:
+            with self.subTest(sentence=sentence):
+                self.assertNotEqual(classify_rule_candidate(sentence), "strong")
+
+
 if __name__ == "__main__":
     unittest.main()

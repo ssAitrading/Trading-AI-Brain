@@ -59,6 +59,75 @@ class LessonDatabaseTests(unittest.TestCase):
             "lesson_output/recovered/audio.wav",
         )
 
+    def test_reviewed_transcript_update_changes_only_transcript(self):
+        old_transcript = [{"start": 0.0, "end": 1.0, "text": "Old"}]
+        frames = [{"path": "frames/frame_0.jpg", "timestamp": 0.0}]
+        video_path = "/workspaces/Trading-AI-Brain/uploaded_videos/Lesson-2.part-2.mp4"
+        lesson_id = lesson_database.save_lesson(
+            "Lesson 2", old_transcript,
+            {
+                "fps": 24.99,
+                "frames": 7585.0,
+                "transcription_review_status": "reviewed_against_audio",
+                "lesson_artifacts": {"original_video_path": video_path, "audio_path": "audio.wav"},
+            },
+            frames,
+        )
+        new_transcript = [
+            {"start": 0.0, "end": 1.5, "text": "نیا متن", "detected_language": "ur"},
+            {"start": 1.5, "end": 2.5, "text": "اگلا حصہ", "detected_language": "ur"},
+        ]
+        self.assertTrue(lesson_database.update_lesson_transcript(
+            lesson_id, new_transcript, video_path, expected_existing_segment_count=1
+        ))
+        restored = lesson_database.get_lesson_evidence(lesson_id)
+        self.assertEqual(restored["transcript"], new_transcript)
+        self.assertEqual(restored["frames"], frames)
+        self.assertEqual(restored["video_info"]["fps"], 24.99)
+        self.assertEqual(restored["video_info"]["lesson_artifacts"]["audio_path"], "audio.wav")
+        self.assertEqual(
+            restored["video_info"]["transcription_review_status"], "reviewed_against_audio"
+        )
+
+    def test_reviewed_transcript_update_rejects_stale_count_and_wrong_source(self):
+        video_path = "/source/lesson.mp4"
+        lesson_id = lesson_database.save_lesson(
+            "Source guarded lesson", [{"start": 0, "end": 1, "text": "Old"}],
+            {
+                "transcription_review_status": "reviewed_against_audio",
+                "lesson_artifacts": {"original_video_path": video_path},
+            }, [],
+        )
+        new_transcript = [{"start": 0, "end": 1, "text": "New"}]
+        with self.assertRaisesRegex(ValueError, "segment count changed"):
+            lesson_database.update_lesson_transcript(
+                lesson_id, new_transcript, video_path, expected_existing_segment_count=0
+            )
+        with self.assertRaisesRegex(ValueError, "source video path"):
+            lesson_database.update_lesson_transcript(
+                lesson_id, new_transcript, "/wrong/video.mp4", expected_existing_segment_count=1
+            )
+        self.assertEqual(
+            lesson_database.get_lesson_evidence(lesson_id)["transcript"][0]["text"], "Old"
+        )
+
+    def test_reviewed_transcript_update_rejects_invalid_segments(self):
+        lesson_id = lesson_database.save_lesson(
+            "Invalid replacement", [{"start": 0, "end": 1, "text": "Old"}],
+            {
+                "transcription_review_status": "reviewed_against_audio",
+                "lesson_artifacts": {"original_video_path": "/source.mp4"},
+            }, [],
+        )
+        invalid = [{"start": 2, "end": 1, "text": "Bad timing"}]
+        with self.assertRaisesRegex(ValueError, "invalid timing or text"):
+            lesson_database.update_lesson_transcript(
+                lesson_id, invalid, "/source.mp4", expected_existing_segment_count=1
+            )
+        self.assertEqual(
+            lesson_database.get_lesson_evidence(lesson_id)["transcript"][0]["text"], "Old"
+        )
+
     def test_transcript_review_cannot_be_confirmed_without_accessible_audio(self):
         lesson_id = lesson_database.save_lesson(
             "Missing audio review", [], {"lesson_artifacts": {"audio_path": os.path.join(self.temp_dir.name, "missing.wav")}}, []

@@ -67,6 +67,16 @@ class RuleExtractorTests(unittest.TestCase):
         sentence = "If price reaches support, take a look at the chart."
         self.assertEqual(classify_rule_candidate(sentence), "review")
 
+    def test_generic_urdu_chart_look_phrases_are_not_actions(self):
+        examples = [
+            "یہ دیکھو ریڈ کندل ہے اس کا ویک دیکھو۔",
+            "یہ دیکھو کندل کیسے چھوٹی ہو رہی ہے۔",
+        ]
+
+        for sentence in examples:
+            with self.subTest(sentence=sentence):
+                self.assertEqual(classify_rule_candidate(sentence), "reject")
+
     def test_general_lesson_conversation_is_rejected(self):
         sentence = "اب میں آپ کو ایک نئی بات سمجھاتا ہوں۔"
         self.assertEqual(classify_rule_candidate(sentence), "reject")

@@ -49,7 +49,7 @@ ACTION_KEYWORDS = [
     "کر سکتے ہو", "کنسیڈر کرنا ہے", "watch",
     # Common Urdu Whisper spellings/phonetic variants. These are review-only
     # observations; they are intentionally not added to STRONG_ACTION_KEYWORDS.
-    "دیکھو", "دیکھا", "دکھتا", "دکھتا ہے", "رکھا", "رکھے", "رکھے دینے",
+    "رکھا", "رکھے", "رکھے دینے",
     "رکھنائی ہے", "رکھنا ہی ہے", "رکھنا ہے", "رکھنے ہیں",
     "کمپریزن کرو", "کمپریسن کرو", "کمپریزن", "کمپریسن",
     "کلوز ہو گیا", "کلوز ہو گئی", "کلوز ہو گئے", "کلوز ہو جاتی",

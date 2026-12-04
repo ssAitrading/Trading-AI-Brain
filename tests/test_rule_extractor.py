@@ -77,6 +77,21 @@ class RuleExtractorTests(unittest.TestCase):
             with self.subTest(sentence=sentence):
                 self.assertEqual(classify_rule_candidate(sentence), "reject")
 
+    def test_urdu_candle_description_without_instruction_is_rejected(self):
+        examples = [
+            "اس نے ایک ہائی بنا دیا جیسے آپ کو میں نے یہاں پر سمجھا دا بھی صحیح",
+            "لاشٹ کندل جو گرین تھی اس نے لو بنایا تھا ہائی بھی بنایا تھا تو بڑی سے ایک ویک ہے",
+            "پھر یہ دیکھو کہ ہائی بنا دیا تو بھرے دیکھو سیلر دیرے دیرے کھتم ہو رہے تھے",
+        ]
+
+        for sentence in examples:
+            with self.subTest(sentence=sentence):
+                self.assertEqual(classify_rule_candidate(sentence), "reject")
+
+    def test_urdu_wick_level_instruction_remains_review(self):
+        sentence = "جب بڑی ویک دکھتا تو وہاں پہلے لیول رکھنائی ہے۔"
+        self.assertEqual(classify_rule_candidate(sentence), "review")
+
     def test_general_lesson_conversation_is_rejected(self):
         sentence = "اب میں آپ کو ایک نئی بات سمجھاتا ہوں۔"
         self.assertEqual(classify_rule_candidate(sentence), "reject")

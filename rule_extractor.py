@@ -51,7 +51,6 @@ ACTION_KEYWORDS = [
     "رکھا", "رکھے", "رکھے دینے",
     "رکھنائی ہے", "رکھنا ہی ہے", "رکھنا ہے", "رکھنے ہیں",
     "کمپریزن کرو", "کمپریسن کرو", "کمپریزن", "کمپریسن",
-    "کلوز ہو گیا", "کلوز ہو گئی", "کلوز ہو گئے", "کلوز ہو جاتی",
     "ब्रेक", "इंतजार", "लें"
 ]
 
@@ -123,6 +122,13 @@ def classify_rule_candidate(sentence):
     has_action = contains_keyword(sentence, ACTION_KEYWORDS)
     has_strong_action = contains_keyword(sentence, STRONG_ACTION_KEYWORDS)
     has_condition = contains_keyword(sentence, CONDITION_KEYWORDS)
+    # A candle closing inside another candle/wick is an observation, not an
+    # action by itself. Keep it for review only when linked to a condition.
+    has_conditional_close_observation = (
+        has_condition and contains_keyword(sentence, [
+            "کلوز ہو گیا", "کلوز ہو گئی", "کلوز ہو گئے", "کلوز ہو جاتی"
+        ])
+    )
     has_negation = contains_keyword(sentence, NEGATION_KEYWORDS)
 
     # Negated or prohibitive language needs human review to avoid reversing
@@ -133,7 +139,7 @@ def classify_rule_candidate(sentence):
     if has_condition and has_strong_action:
         return "strong"
 
-    if has_condition and has_action:
+    if has_condition and (has_action or has_conditional_close_observation):
         # Conditional chart observations may be useful rules even when the
         # teacher describes market behavior rather than giving an entry action.
         # Keep these in manual Review; do not auto-save them as Strong.

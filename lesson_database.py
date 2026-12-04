@@ -641,6 +641,143 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
     return lesson_id
 
 
+def save_review_candidates(
+    candidates,
+    lesson_id,
+    expected_transcript_segment_count,
+):
+    """Idempotently save transcript-grounded Review candidates as pending only."""
+    if isinstance(lesson_id, bool) or not isinstance(lesson_id, int) or lesson_id <= 0:
+        raise ValueError("lesson_id must be a positive integer")
+    if (
+        isinstance(expected_transcript_segment_count, bool)
+        or not isinstance(expected_transcript_segment_count, int)
+        or expected_transcript_segment_count <= 0
+    ):
+        raise ValueError("expected_transcript_segment_count must be a positive integer")
+    if not isinstance(candidates, list) or not candidates:
+        raise ValueError("candidates must be a non-empty list")
+
+    connection = connect_db()
+    results = []
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            "SELECT transcript, video_info FROM lessons WHERE id = ?",
+            (lesson_id,),
+        )
+        lesson = cursor.fetchone()
+        if lesson is None:
+            return []
+        try:
+            transcript = json.loads(lesson[0]) if lesson[0] else []
+            video_info = json.loads(lesson[1]) if lesson[1] else {}
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ValueError("lesson source data is not valid JSON") from exc
+        if not isinstance(transcript, list) or len(transcript) != expected_transcript_segment_count:
+            raise ValueError("transcript segment count changed; refusing candidate save")
+        if (
+            not isinstance(video_info, dict)
+            or video_info.get("transcription_review_status") != "reviewed_against_audio"
+        ):
+            raise ValueError("source transcript has not been reviewed against audio")
+
+        prepared = []
+        for index, candidate in enumerate(candidates):
+            if not isinstance(candidate, dict):
+                raise ValueError(f"candidate {index} must be a dictionary")
+            rule_text = candidate.get("rule_text")
+            if (
+                candidate.get("confidence_level") != "review"
+                or not isinstance(rule_text, str)
+                or len(rule_text.strip()) < 15
+            ):
+                raise ValueError(f"candidate {index} must be a non-empty Review candidate")
+            normalized = " ".join(rule_text.casefold().split())
+            if not normalized:
+                raise ValueError(f"candidate {index} has empty normalized text")
+
+            occurrences = candidate.get("occurrences")
+            if not isinstance(occurrences, list) or not occurrences:
+                occurrences = [{
+                    "start": candidate.get("start"),
+                    "end": candidate.get("end"),
+                    "source_segment_index": candidate.get("source_segment_index"),
+                    "sentence_index": candidate.get("sentence_index"),
+                    "related_frames": candidate.get("related_frames", []),
+                }]
+            clean_occurrences = []
+            for occurrence in occurrences:
+                if not isinstance(occurrence, dict) or not _has_valid_source_span(occurrence):
+                    raise ValueError(f"candidate {index} has invalid occurrence timing")
+                segment_index = occurrence.get("source_segment_index")
+                if (
+                    isinstance(segment_index, bool)
+                    or not isinstance(segment_index, int)
+                    or segment_index < 0
+                    or segment_index >= len(transcript)
+                ):
+                    raise ValueError(f"candidate {index} has invalid source segment index")
+                segment = transcript[segment_index]
+                if not isinstance(segment, dict):
+                    raise ValueError(f"candidate {index} source segment is invalid")
+                clean_occurrences.append({
+                    "start": occurrence["start"],
+                    "end": occurrence["end"],
+                    "source_segment_index": segment_index,
+                    "sentence_index": occurrence.get("sentence_index"),
+                    "related_frames": [
+                        frame for frame in occurrence.get("related_frames", [])
+                        if isinstance(frame, dict)
+                    ] if isinstance(occurrence.get("related_frames", []), list) else [],
+                })
+
+            evidence = {
+                "start": candidate.get("start", clean_occurrences[0]["start"]),
+                "end": candidate.get("end", clean_occurrences[0]["end"]),
+                "source_segment_index": candidate.get(
+                    "source_segment_index", clean_occurrences[0]["source_segment_index"]
+                ),
+                "sentence_index": candidate.get("sentence_index"),
+                "related_frames": candidate.get("related_frames", []),
+                "occurrences": clean_occurrences,
+                "review_only": True,
+            }
+            if not _has_valid_source_span(evidence):
+                raise ValueError(f"candidate {index} has invalid primary timing")
+            prepared.append((rule_text.strip(), normalized, evidence))
+
+        for rule_text, normalized, evidence in prepared:
+            cursor.execute("""
+                INSERT OR IGNORE INTO rule_candidates
+                (source_lesson_id, rule_text, normalized_text, evidence_json, status)
+                VALUES (?, ?, ?, ?, 'pending')
+            """, (
+                lesson_id,
+                rule_text,
+                normalized,
+                json.dumps(evidence, ensure_ascii=False, allow_nan=False),
+            ))
+            inserted = cursor.rowcount == 1
+            cursor.execute("""
+                SELECT id, status FROM rule_candidates
+                WHERE source_lesson_id = ? AND normalized_text = ?
+            """, (lesson_id, normalized))
+            existing = cursor.fetchone()
+            results.append({
+                "id": existing[0],
+                "status": existing[1],
+                "inserted": inserted,
+            })
+        connection.commit()
+        return results
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def get_pending_rule_candidates():
     """Return Review candidates with their source lesson and chart evidence."""
     connection = connect_db()

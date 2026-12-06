@@ -3,10 +3,21 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from contextlib import contextmanager
 from unittest.mock import patch
 
 import lesson_database
 from strategy_relationships import build_relationship_candidate
+
+
+@contextmanager
+def database_connection(database_path):
+    connection = sqlite3.connect(database_path)
+    try:
+        with connection:
+            yield connection
+    finally:
+        connection.close()
 
 
 class LessonDatabaseTests(unittest.TestCase):
@@ -147,7 +158,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(evidence["video_info"]["transcription_review_status"], "reviewed_against_audio")
 
     def mark_transcript_reviewed(self, lesson_id):
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             row = connection.execute(
                 "SELECT video_info FROM lessons WHERE id = ?", (lesson_id,)
             ).fetchone()
@@ -179,7 +190,7 @@ class LessonDatabaseTests(unittest.TestCase):
         ]
         lesson_database.save_trading_rules(rules, lesson_id)
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             lesson = connection.execute(
                 "SELECT lesson_name, transcript, frames FROM lessons WHERE id = ?",
                 (lesson_id,)
@@ -241,7 +252,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(first[0]["status"], "pending")
         self.assertFalse(second[0]["inserted"])
         self.assertEqual(second[0]["id"], first[0]["id"])
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             rows = connection.execute(
                 "SELECT status, evidence_json FROM rule_candidates WHERE source_lesson_id = ?",
                 (lesson_id,),
@@ -281,7 +292,7 @@ class LessonDatabaseTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(ValueError, "segment count changed"):
             lesson_database.save_review_candidates([review], lesson_id, 2)
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             count = connection.execute(
                 "SELECT COUNT(*) FROM rule_candidates WHERE source_lesson_id = ?",
                 (lesson_id,),
@@ -304,7 +315,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "Diagnostics lesson", transcript, {}, []
         )
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             saved = connection.execute(
                 "SELECT transcript FROM lessons WHERE id = ?",
                 (lesson_id,)
@@ -331,7 +342,7 @@ class LessonDatabaseTests(unittest.TestCase):
             lesson_id
         )
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             count = connection.execute(
                 "SELECT COUNT(*) FROM trading_rules"
             ).fetchone()[0]
@@ -351,7 +362,7 @@ class LessonDatabaseTests(unittest.TestCase):
                 "Must roll back", [{"text": "Lesson"}], {}, [], invalid_rules
             )
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             lesson_count = connection.execute(
                 "SELECT COUNT(*) FROM lessons"
             ).fetchone()[0]
@@ -374,7 +385,7 @@ class LessonDatabaseTests(unittest.TestCase):
             ]
         )
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             lesson_count = connection.execute(
                 "SELECT COUNT(*) FROM lessons WHERE id = ?", (lesson_id,)
             ).fetchone()[0]
@@ -405,7 +416,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "Frame metadata lesson", transcript, {}, []
         )
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             saved = connection.execute(
                 "SELECT transcript FROM lessons WHERE id = ?",
                 (lesson_id,)
@@ -440,7 +451,7 @@ class LessonDatabaseTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             lesson_database.save_trading_rules([rule], 999999)
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             count = connection.execute(
                 "SELECT COUNT(*) FROM trading_rules"
             ).fetchone()[0]
@@ -456,7 +467,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
         approved = lesson_database.approve_review_rule(rule, lesson_id)
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             saved = connection.execute(
                 "SELECT rule_description, source_lesson_id, verified "
                 "FROM trading_rules"
@@ -476,7 +487,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
         approved = lesson_database.approve_review_rule(rule, 999999)
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             count = connection.execute(
                 "SELECT COUNT(*) FROM trading_rules"
             ).fetchone()[0]
@@ -495,7 +506,7 @@ class LessonDatabaseTests(unittest.TestCase):
         first_result = lesson_database.approve_review_rule(rule, lesson_id)
         second_result = lesson_database.approve_review_rule(rule, lesson_id)
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             saved = connection.execute(
                 "SELECT COUNT(*) FROM trading_rules WHERE rule_description = ?",
                 (rule["rule_text"],)
@@ -528,7 +539,7 @@ class LessonDatabaseTests(unittest.TestCase):
             }]
         )
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             rule_count = connection.execute(
                 "SELECT COUNT(*) FROM trading_rules"
             ).fetchone()[0]
@@ -636,7 +647,7 @@ class LessonDatabaseTests(unittest.TestCase):
             {},
             []
         )
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             connection.execute(
                 """
                 INSERT INTO rule_candidates
@@ -683,7 +694,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
         approved = lesson_database.approve_review_candidate(candidate["id"])
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             saved = connection.execute(
                 "SELECT rule_description, source_lesson_id, verified "
                 "FROM trading_rules"
@@ -716,7 +727,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
         self.assertTrue(lesson_database.approve_review_candidate(candidate["id"]))
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             rule_id = connection.execute(
                 "SELECT id FROM trading_rules"
             ).fetchone()[0]
@@ -750,7 +761,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
         self.assertTrue(lesson_database.approve_review_candidate(candidate["id"]))
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             rule_row = connection.execute(
                 "SELECT id, source_lesson_id, verified FROM trading_rules"
             ).fetchone()
@@ -844,7 +855,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
     def test_legacy_rule_source_link_is_migrated_without_fabricating_evidence(self):
         lesson_id = lesson_database.save_lesson("Older lesson", [], {}, [])
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             cursor = connection.cursor()
             cursor.execute("""
                 INSERT INTO trading_rules
@@ -881,7 +892,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
         rejected = lesson_database.reject_review_candidate(candidate["id"])
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             rule_count = connection.execute(
                 "SELECT COUNT(*) FROM trading_rules"
             ).fetchone()[0]
@@ -905,7 +916,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
         self.assertTrue(lesson_database.approve_review_rule(rule, lesson_id))
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             rule_id, verified = connection.execute(
                 "SELECT id, verified FROM trading_rules"
             ).fetchone()
@@ -939,7 +950,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
         self.assertTrue(lesson_database.approve_review_rule(rule, second_lesson))
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             rule_id, source_lesson_id, verified = connection.execute(
                 "SELECT id, source_lesson_id, verified FROM trading_rules"
             ).fetchone()
@@ -965,7 +976,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
         approved = lesson_database.approve_review_rule(rule, lesson_id)
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             count = connection.execute(
                 "SELECT COUNT(*) FROM trading_rules"
             ).fetchone()[0]
@@ -1010,7 +1021,7 @@ class LessonDatabaseTests(unittest.TestCase):
             {},
             []
         )
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             cursor = connection.cursor()
             cursor.execute("""
                 INSERT INTO trading_rules
@@ -1049,7 +1060,7 @@ class LessonDatabaseTests(unittest.TestCase):
         lesson_id = lesson_database.save_lesson(
             "Malformed evidence retrieval", [], {}, []
         )
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             cursor = connection.cursor()
             cursor.execute("""
                 INSERT INTO trading_rules
@@ -1105,7 +1116,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "Malformed approval evidence", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, []
         )
         rule_text = "Wait for confirmation after a breakout."
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             cursor = connection.cursor()
             cursor.execute("""
                 INSERT INTO rule_candidates
@@ -1190,7 +1201,7 @@ class LessonDatabaseTests(unittest.TestCase):
             ]
         )
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             saved_rules = connection.execute(
                 "SELECT rule_description FROM trading_rules"
             ).fetchall()
@@ -1213,7 +1224,7 @@ class LessonDatabaseTests(unittest.TestCase):
         lesson_id = lesson_database.save_lesson(
             "Malformed legacy candidate", [], {}, []
         )
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             cursor = connection.cursor()
             cursor.execute("""
                 INSERT INTO rule_candidates
@@ -1300,14 +1311,14 @@ class LessonDatabaseTests(unittest.TestCase):
             market_type="forex"
         )
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             rule_id = connection.execute(
                 "SELECT id FROM trading_rules"
             ).fetchone()[0]
         pending_strategy = lesson_database.get_strategy_records("pending")[0]
         self.assertEqual(pending_strategy["strategy"]["source_rule_id"], rule_id)
         self.assertTrue(lesson_database.approve_strategy_record(pending_strategy["id"]))
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             verified = connection.execute(
                 "SELECT verified FROM trading_rules WHERE id = ?",
                 (rule_id,)
@@ -1328,7 +1339,7 @@ class LessonDatabaseTests(unittest.TestCase):
         excluded = lesson_database.get_strategy_records("excluded")
         self.assertEqual(len(excluded), 1)
         self.assertFalse(excluded[0]["strategy"]["eligible_for_strategy_learning"])
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             trading_rule_count = connection.execute(
                 "SELECT COUNT(*) FROM trading_rules"
             ).fetchone()[0]
@@ -1346,7 +1357,7 @@ class LessonDatabaseTests(unittest.TestCase):
                 market_type="crypto"
             )
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             count = connection.execute("SELECT COUNT(*) FROM lessons").fetchone()[0]
         self.assertEqual(count, 0)
 
@@ -1707,7 +1718,7 @@ class LessonDatabaseTests(unittest.TestCase):
         second_saved = lesson_database.save_strategy_relationship(relationship)
         self.assertEqual(first_saved, second_saved)
         self.assertTrue(lesson_database.approve_strategy_relationship(first_saved))
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             row = connection.execute(
                 "SELECT status, evidence_json FROM strategy_relationships WHERE id = ?",
                 (first_saved,)
@@ -1799,7 +1810,7 @@ class LessonDatabaseTests(unittest.TestCase):
             with self.subTest(lesson_id=lesson_id):
                 self.assertFalse(lesson_database.approve_review_rule(rule, lesson_id))
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             self.assertEqual(
                 connection.execute("SELECT COUNT(*) FROM trading_rules").fetchone()[0],
                 0
@@ -1832,7 +1843,7 @@ class LessonDatabaseTests(unittest.TestCase):
         lesson_id = lesson_database.save_lesson(
             "Malformed metadata lesson", [], {"market_type": "forex"}, []
         )
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             connection.execute(
                 "UPDATE lessons SET video_info = ? WHERE id = ?",
                 ("[]", lesson_id)
@@ -2036,7 +2047,7 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         self.assertEqual(len(lesson_database.get_approved_strategy_knowledge()), 1)
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             row = connection.execute(
                 "SELECT video_info FROM lessons WHERE id = ?", (lesson_id,)
             ).fetchone()
@@ -2079,7 +2090,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertTrue(lesson_database.approve_strategy_relationship(relationship_id))
         self.assertEqual(len(lesson_database.get_approved_strategy_relationships()), 1)
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             row = connection.execute(
                 "SELECT video_info FROM lessons WHERE id = ?", (lesson_id,)
             ).fetchone()
@@ -2125,7 +2136,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertTrue(lesson_database.approve_strategy_relationship(relationship_id))
         self.assertEqual(len(lesson_database.get_approved_strategy_relationships()), 1)
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             row = connection.execute(
                 "SELECT video_info FROM lessons WHERE id = ?", (lesson_id,)
             ).fetchone()
@@ -2153,7 +2164,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "needs_human_review": True,
             "source_evidence": {},
         })
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             connection.execute(
                 "UPDATE strategy_records SET status = 'approved'"
             )
@@ -2173,7 +2184,7 @@ class LessonDatabaseTests(unittest.TestCase):
             start=1, end=3, evidence_checked=True,
         )
         self.assertTrue(result["saved"])
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             row = connection.execute(
                 "SELECT id, structured_json FROM strategy_records WHERE source_lesson_id = ? ORDER BY id DESC LIMIT 1",
                 (lesson_id,),
@@ -2203,7 +2214,7 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         self.assertEqual(len(lesson_database.get_approved_strategy_knowledge()), 1)
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             row = connection.execute(
                 "SELECT video_info FROM lessons WHERE id = ?", (lesson_id,)
             ).fetchone()
@@ -2255,7 +2266,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "source_evidence": {},
         })
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             row = connection.execute(
                 "SELECT video_info FROM lessons WHERE id = ?", (lesson_id,)
             ).fetchone()
@@ -2312,7 +2323,7 @@ class LessonDatabaseTests(unittest.TestCase):
         relationship_id, source_lesson_id, _ = (
             self._make_approved_relationship_with_separate_parent_lessons()
         )
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             row = connection.execute(
                 "SELECT video_info FROM lessons WHERE id = ?", (source_lesson_id,)
             ).fetchone()
@@ -2333,7 +2344,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertTrue(lesson_database.approve_strategy_relationship(relationship_id))
         self.assertEqual(len(lesson_database.get_approved_strategy_relationships()), 1)
 
-        with sqlite3.connect(self.database_path) as connection:
+        with database_connection(self.database_path) as connection:
             row = connection.execute(
                 "SELECT video_info FROM lessons WHERE id = ?", (target_lesson_id,)
             ).fetchone()

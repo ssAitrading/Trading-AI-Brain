@@ -18,17 +18,18 @@ Build a reproducible backtesting workflow that can evaluate only explicitly appr
 - Forex instruments only; reject OTC-labelled data.
 - **Acceptance:** source and provenance recorded; sample has consistent OHLC timestamps and supported symbol/timeframe metadata; no claim that the existing five-day Yahoo Finance 1-minute prototype is sufficient for robust testing.
 
-### Point 1 — preliminary provider evaluation (not yet accepted)
+### Point 1 — provider and data-rights review (not yet accepted)
 
-- **Preferred candidate for the first sample:** Dukascopy historical feed, accessed through the open-source `dukascopy-node` downloader. Its documentation describes historical tick data with both bid and ask, and candle intervals including M1, M5, and M15; timestamps are UTC. This matches the project's multi-timeframe needs better than the current five-day Yahoo Finance prototype. See the source references below.
-- **Fallback candidate:** HistData.com provides downloadable Forex M1 bars and tick data in generic CSV formats, but the reviewed documentation describes M1 as its candle-bar offering. It may be useful as an independent cross-check, not as the default source for all required timeframes.
-- **Important limitation:** `dukascopy-node` is a third-party open-source downloader and explicitly says it is not affiliated with or endorsed by Dukascopy. Dukascopy feed prices are not guaranteed to match any future broker/account feed. Record provider/feed identity on every dataset and never present this data as a universal market truth.
-- **Decision:** Dukascopy is the preferred candidate for a small EUR/USD M1/M5/M15 sample. Point 1 remains **in progress** until the sample is actually downloaded, inspected, checked for timestamps/price fields/gaps, and the applicable data-use terms are reviewed. No large download and no new dependency yet.
+- **Dukascopy / dukascopy-node: technically suitable, but blocked for automated project ingestion unless written permission is obtained.** The technical documentation supports M1/M5/M15 candles, bid/ask candle selection, UTC millisecond timestamps, and CSV/JSON output. However, Dukascopy's official website terms limit use to personal, non-commercial purposes, prohibit building databases from website information, and prohibit automated collection tools without prior express written consent. Therefore, do not run `dukascopy-node`, scrape, or automate downloads for this repository unless Dukascopy confirms in writing that the specific intended use is permitted.
+- **HistData.com: technically suitable as a possible alternative, but rights are not sufficiently explicit yet.** Its official FAQ offers Forex tick and M1 data and says the data is shared to help users test strategies. It also says there is no warranty/certification and provides no clear licence in the reviewed FAQ for storing data in this project's database, automated ingestion, or AI/model use. Silence is not permission. Do not automate or ingest a dataset into the project until HistData confirms the intended uses in writing.
+- **Current decision:** no provider is approved for automated acquisition or persistent project storage yet. Point 1 remains **BLOCKED — data-use permission clarification required**. This is a deliberate safety/legal gate, not a code failure. Do not download, scrape, store, redistribute, or train on provider data until its applicable terms are confirmed.
+- **Questions to obtain in writing from a provider:** (1) private internal research/backtesting use; (2) automated download/API use; (3) local persistent storage/database use; (4) using the data to evaluate or train this project's AI; (5) whether derived aggregate results may be retained/published; (6) commercial use if the project later becomes commercial.
+- **No provider package, downloader, or data file has been added.** The current Yahoo Finance prototype is not accepted as a substitute until its own data rights, feed semantics, and coverage are reviewed.
 
 References:
-- Dukascopy-node historical tick/candle formats, bid/ask, UTC timestamps, supported intervals, and disclaimer: https://www.dukascopy-node.app/download-free-forex-tick-data
-- HistData downloadable M1/tick formats: https://www.histdata.com/download-free-forex-historical-data/
-- HistData file field specification: https://www.histdata.com/f-a-q/data-files-detailed-specification/
+- Dukascopy technical formats and timeframes: https://www.dukascopy-node.app/quick-start and https://www.dukascopy-node.app/output-formats
+- Dukascopy official Terms of Use (non-commercial/personal-use restriction, database restriction, automated collection restriction): https://www.dukascopy.com/swiss/english/legal-pages/terms-of-use/
+- HistData official FAQ (tick/M1 availability, no warranty; no explicit licence for our intended persistent database/AI use in the reviewed FAQ): https://www.histdata.com/f-a-q/
 
 ### 2. Data validation and preparation
 - Validate required columns, numeric finite OHLC values, positive prices, and OHLC consistency.
@@ -89,5 +90,5 @@ Complete and verify one point before marking the next point active. Keep impleme
 - [x] Baseline branch and Step 3 acceptance record inspected.
 - [x] Dedicated Step 4 working branch created from the accepted Step 3 base.
 - [x] Existing market-data and signal-engine prototypes inspected.
-- [ ] Point 1: select and validate the historical Forex data source.
+- [ ] Point 1: select and validate the historical Forex data source (blocked pending written data-use permission).
 - [ ] Points 2–8: not started.

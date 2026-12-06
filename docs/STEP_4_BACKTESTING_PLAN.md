@@ -18,6 +18,18 @@ Build a reproducible backtesting workflow that can evaluate only explicitly appr
 - Forex instruments only; reject OTC-labelled data.
 - **Acceptance:** source and provenance recorded; sample has consistent OHLC timestamps and supported symbol/timeframe metadata; no claim that the existing five-day Yahoo Finance 1-minute prototype is sufficient for robust testing.
 
+### Point 1 — preliminary provider evaluation (not yet accepted)
+
+- **Preferred candidate for the first sample:** Dukascopy historical feed, accessed through the open-source `dukascopy-node` downloader. Its documentation describes historical tick data with both bid and ask, and candle intervals including M1, M5, and M15; timestamps are UTC. This matches the project's multi-timeframe needs better than the current five-day Yahoo Finance prototype. See the source references below.
+- **Fallback candidate:** HistData.com provides downloadable Forex M1 bars and tick data in generic CSV formats, but the reviewed documentation describes M1 as its candle-bar offering. It may be useful as an independent cross-check, not as the default source for all required timeframes.
+- **Important limitation:** `dukascopy-node` is a third-party open-source downloader and explicitly says it is not affiliated with or endorsed by Dukascopy. Dukascopy feed prices are not guaranteed to match any future broker/account feed. Record provider/feed identity on every dataset and never present this data as a universal market truth.
+- **Decision:** Dukascopy is the preferred candidate for a small EUR/USD M1/M5/M15 sample. Point 1 remains **in progress** until the sample is actually downloaded, inspected, checked for timestamps/price fields/gaps, and the applicable data-use terms are reviewed. No large download and no new dependency yet.
+
+References:
+- Dukascopy-node historical tick/candle formats, bid/ask, UTC timestamps, supported intervals, and disclaimer: https://www.dukascopy-node.app/download-free-forex-tick-data
+- HistData downloadable M1/tick formats: https://www.histdata.com/download-free-forex-historical-data/
+- HistData file field specification: https://www.histdata.com/f-a-q/data-files-detailed-specification/
+
 ### 2. Data validation and preparation
 - Validate required columns, numeric finite OHLC values, positive prices, and OHLC consistency.
 - Detect duplicate/out-of-order timestamps, missing intervals, malformed candles, timezone/DST issues, and suspicious gaps.

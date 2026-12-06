@@ -129,3 +129,17 @@ Complete and verify one point before marking the next point active. Keep impleme
 - [x] Existing market-data and signal-engine prototypes inspected.
 - [ ] Point 1: select and validate the historical Forex data source (blocked pending written provider permission or paid-provider decision).
 - [ ] Points 2–8: not started.
+
+
+### LSE first-access validation protocol (no key stored in repository)
+
+When the user independently creates an LSE account and keeps the API key in a local environment secret, validate in this order before any bulk export:
+
+1. Read `/v3/usage`; confirm the key is on the free plan and the `forex` market is enabled. Do not paste or commit the key or full authenticated request logs.
+2. Read `/v3/pairs?market=forex`; record the exact EUR/USD and GBP/USD symbols and pair IDs from the authenticated response. Do not assume symbol spelling from public examples.
+3. Read `/v3/overview?market=forex&symbol=...` for each pair; record the UTC first/last M1 candle, row count, and `as_of`.
+4. Request only a small, recent `/v3/preview` window for M1, then inspect timestamps, OHLC columns, nulls, duplicates, monotonic ordering, weekend/session gaps, and whether price construction is documented. Preview is not proof of long-range continuity.
+5. Check M5 and M15 with small `/v3/estimate` and preview requests; the M1 archive overview does not establish M5/M15 availability or completeness.
+6. Only after these checks pass, estimate a limited export and inspect its checksum, row count, timezone, candle boundaries, and gaps. Do not begin bulk acquisition until the user explicitly approves it.
+
+Acceptance gate: the data must be labelled as LSE's proprietary derived Forex prices, not consolidated spot or the user's broker's executable bid/ask. If the feed cannot establish bid/ask or a defensible execution-price model, use it only for preliminary pattern research; do not report executable profitability or realistic spread-adjusted performance. Never put an API key, raw provider data, or authenticated response containing secrets in GitHub.

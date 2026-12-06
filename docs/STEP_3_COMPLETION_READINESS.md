@@ -12,7 +12,7 @@
 | OTC material is excluded from Forex strategy learning | Implemented | Strategy and database regression tests |
 | Benchmark annotation format is protected against treating semantic summaries as verbatim references | Implemented | `tests/test_teacher_rule_benchmark.py` |
 | ASR scoring protocol is documented | Implemented | `docs/ASR_BENCHMARK_PROTOCOL.md` |
-| Module compilation and automated test workflow | Passed | GitHub Actions run 634, commit `b1096ffae938435be6d437c9f73b24d577203cf4` |
+| Module compilation and automated test workflow | Passed | GitHub Actions run 635, 244 tests passed, commit `2ebee7c1dd8832616820b385f48b99e00fd88530` |
 
 ## Lesson 2 evidence review
 
@@ -31,7 +31,7 @@
 
 ## Decision
 
-**Software implementation and automated CI: complete/passing. Step 3 overall: not yet accepted.**
+**Software implementation and automated CI: complete/passing (244 tests; run 635). Step 3 overall: not yet accepted.**
 
 Do not keep repeating unit tests or re-listening to the entire recovered audio. The remaining work is limited to the three acceptance gates above. The user is needed only for the verbatim transcript check and local environment actions; assistant-side code/documentation work should continue without asking the user to repeat completed review tasks.
 

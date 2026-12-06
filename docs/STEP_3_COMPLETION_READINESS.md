@@ -25,14 +25,14 @@
 
 ## Remaining acceptance gates
 
-1. **Verbatim ASR reference:** at least one exact audio span needs a human-checked word-for-word transcript paired with a hypothesis from the same exact span. The existing three annotations are semantic summaries and cannot satisfy this.
-2. **Local integrated smoke test:** rerun the real lesson pipeline after the branch is pulled into the user's Codespace/local environment. The earlier smoke test passed integrity checks but its transcript was poor; it does not validate teacher wording.
-3. **Live database inspection:** inspect the user's current Lesson 2 records before any write, particularly to confirm whether the large-wick observation already exists. No live database write is authorized or required by this report.
+1. **Verbatim ASR reference:** first paired sample completed for Record_1.wav (100.28–110.58s), with user-confirmed reference, same-span Whisper hypothesis, source/clip hashes, audio metadata, model settings, and diagnostic WER/CER. It is a single short sample and must not be generalized.
+2. **Local integrated smoke test:** rerun the real lesson pipeline after the branch is pulled into the user's Codespace/local environment. The earlier smoke test passed integrity checks but its transcript was poor; it does not validate the latest integrated pipeline.
+3. **Live database inspection:** inspect the user's current Lesson 2 records read-only before any write, particularly to confirm whether the large-wick observation already exists. No live database write is authorized or required by this report.
 
 ## Decision
 
 **Software implementation and automated CI: complete/passing (244 tests; run 635). Step 3 overall: not yet accepted.**
 
-Do not keep repeating unit tests or re-listening to the entire recovered audio. The remaining work is limited to the three acceptance gates above. The user is needed only for the verbatim transcript check and local environment actions; assistant-side code/documentation work should continue without asking the user to repeat completed review tasks.
+Do not keep repeating unit tests or re-listening to the entire recovered audio. The remaining work is limited to the three acceptance gates above. The user has completed the first verbatim transcript check. Only the local smoke test and read-only live database inspection remain as acceptance gates; do not ask the user to repeat audio review.
 
 Step 4 remains blocked until Step 3 acceptance is explicitly confirmed. No merge to the primary branch is authorized.

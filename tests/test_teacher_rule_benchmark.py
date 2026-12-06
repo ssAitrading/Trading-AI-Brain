@@ -42,17 +42,20 @@ class TeacherRuleBenchmarkTests(unittest.TestCase):
 
     def test_each_annotation_has_required_fields_and_valid_label(self):
         required = {
-            "source", "start", "end", "text", "label",
+            "source", "start", "end", "rule_summary", "label",
+            "annotation_type", "verbatim_transcript_reference",
             "topic", "reason", "visual_review_required",
         }
         for line_number, record in self.records:
             with self.subTest(line=line_number):
                 self.assertTrue(required.issubset(record))
-                for field in ("source", "text", "topic", "reason"):
+                for field in ("source", "rule_summary", "topic", "reason", "annotation_type"):
                     self.assertIsInstance(record[field], str)
                     self.assertTrue(record[field].strip())
                 self.assertIn(record["label"], ALLOWED_LABELS)
                 self.assertIs(record["visual_review_required"], True)
+                self.assertEqual(record["annotation_type"], "semantic_rule_summary")
+                self.assertIs(record["verbatim_transcript_reference"], False)
 
     def test_timestamps_are_finite_positive_spans_within_source_audio(self):
         for line_number, record in self.records:

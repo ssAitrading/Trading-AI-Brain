@@ -1,3 +1,4 @@
+import math
 import os
 from functools import lru_cache
 
@@ -33,9 +34,9 @@ def transcribe_audio(
     """
     Transcribe lesson audio into timestamped segments.
 
-    Defaults preserve the existing Urdu/small/beam-5 behavior. For controlled
+    Defaults use Urdu/small/beam-5 for the teacher lesson transcription. For controlled
     real-audio comparisons, environment variables can override the defaults:
-      TRADING_AI_WHISPER_LANGUAGE=auto|ur|en
+      TRADING_AI_WHISPER_LANGUAGE=auto|ur|hi|en
       TRADING_AI_WHISPER_MODEL=small|medium|large-v3
       TRADING_AI_WHISPER_BEAM_SIZE=5
 
@@ -61,44 +62,78 @@ def transcribe_audio(
         except (TypeError, ValueError):
             raise ValueError("TRADING_AI_WHISPER_BEAM_SIZE must be an integer")
 
+    if isinstance(beam_size, bool) or not isinstance(beam_size, int):
+        raise ValueError("beam_size must be a positive integer")
     if beam_size < 1:
-        raise ValueError("beam_size must be at least 1")
+        raise ValueError("beam_size must be a positive integer")
 
     if not model_size:
         raise ValueError("model_size must not be empty")
 
+    # Validate all environment-controlled options before loading the model;
+    # invalid settings should fail fast without downloading/loading Whisper.
+    use_prompt = os.getenv("TRADING_AI_WHISPER_USE_PROMPT", "0").strip().lower()
+    if use_prompt not in {"0", "1", "false", "true", "no", "yes"}:
+        raise ValueError(
+            "TRADING_AI_WHISPER_USE_PROMPT must be one of 0, 1, false, true, no, yes"
+        )
+
     model = _load_model(model_size, device, compute_type)
 
-    segments, info = model.transcribe(
-        audio_path,
-        language=language,
-        initial_prompt=TRADING_TERMS_PROMPT,
-        beam_size=beam_size,
-        condition_on_previous_text=False
-    )
+    # Real-audio comparisons showed that forcing a trading vocabulary prompt
+    # can reduce transcription accuracy. Keep it opt-in until a labeled
+    # teacher-audio benchmark demonstrates a consistent improvement.
+    transcribe_options = {
+        "language": language,
+        "beam_size": beam_size,
+        "condition_on_previous_text": False,
+        # Keep clear teacher speech even when Whisper assigns a high no-speech
+        # probability; a prior real-audio diagnostic found this avoids dropped
+        # 30-second regions in teacher lesson recordings.
+        "no_speech_threshold": None
+    }
+    if use_prompt in {"1", "true", "yes"}:
+        transcribe_options["initial_prompt"] = TRADING_TERMS_PROMPT
+
+    segments, info = model.transcribe(audio_path, **transcribe_options)
 
     transcript = []
     detected_language = getattr(info, "language", None)
     language_probability = getattr(info, "language_probability", None)
 
+    def finite_float(value):
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return number if math.isfinite(number) else None
+
     for segment in segments:
+        # Keep one output item per Whisper segment so downstream evidence
+        # indexes remain stable even if a segment contains malformed values.
+        start = finite_float(getattr(segment, "start", None))
+        start = start if start is not None else 0.0
+        end = finite_float(getattr(segment, "end", None))
+        end = end if end is not None and end >= start else start
+        raw_text = getattr(segment, "text", "")
         item = {
-            "start": float(segment.start),
-            "end": float(segment.end),
-            "text": segment.text.strip()
+            "start": start,
+            "end": end,
+            "text": raw_text.strip() if isinstance(raw_text, str) else ""
         }
 
-        # Preserve model diagnostics when the installed Whisper version exposes
-        # them. These are review signals, not calibrated accuracy scores.
+        # Preserve only finite numeric diagnostics; these are review signals,
+        # not calibrated accuracy scores.
         for field in ("avg_logprob", "no_speech_prob", "compression_ratio"):
-            value = getattr(segment, field, None)
+            value = finite_float(getattr(segment, field, None))
             if value is not None:
-                item[field] = float(value)
+                item[field] = value
 
-        if detected_language is not None:
+        if isinstance(detected_language, str) and detected_language:
             item["detected_language"] = detected_language
-        if language_probability is not None:
-            item["language_probability"] = float(language_probability)
+        probability = finite_float(language_probability)
+        if probability is not None:
+            item["language_probability"] = probability
 
         transcript.append(item)
 

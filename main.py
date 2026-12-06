@@ -1,9 +1,40 @@
+import math
 import os
 import uuid
 
 import streamlit as st
 
-from lesson_processor import process_lesson
+from lesson_processor import process_lesson, restore_lesson_artifacts
+from strategy_relationships import build_relationship_candidate
+from learner_pipeline import build_approved_learning_dataset
+def _is_valid_nonnegative_timestamp(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value) and value >= 0
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
+from lesson_database import (
+    approve_review_candidate,
+    approve_strategy_record,
+    approve_strategy_relationship,
+    get_pending_rule_candidates,
+    get_pending_strategy_relationships,
+    get_all_lessons,
+    get_lesson_evidence,
+    get_approved_strategy_knowledge,
+    get_strategy_records,
+    get_trading_rules_with_evidence,
+    initialize_database,
+    reject_review_candidate,
+    reject_strategy_record,
+    reject_strategy_relationship,
+    save_strategy_relationship,
+    save_manual_strategy_observation,
+    set_transcription_review_status,
+)
 
 
 st.set_page_config(
@@ -11,6 +42,8 @@ st.set_page_config(
     page_icon="📈",
     layout="wide"
 )
+
+initialize_database()
 
 st.title("📈 TRADING AI BRAIN")
 st.success("System Started Successfully!")
@@ -25,6 +58,12 @@ lesson_name = st.text_input(
     "Trading Lesson"
 )
 
+market_type_label = st.selectbox(
+    "Lesson Market Type",
+    ["Choose market type", "Forex (normal market)", "OTC (excluded)"],
+    index=0
+)
+
 uploaded_file = st.file_uploader(
     "Upload Teacher Lesson Video",
     type=["mp4", "mov", "mkv", "avi"]
@@ -33,7 +72,10 @@ uploaded_file = st.file_uploader(
 if uploaded_file is not None:
     st.video(uploaded_file)
 
-    if st.button("Process Lesson Video"):
+    if st.button(
+        "Process Lesson Video",
+        disabled=market_type_label == "Choose market type"
+    ):
         os.makedirs("uploaded_lessons", exist_ok=True)
 
         original_name = os.path.basename(uploaded_file.name)
@@ -51,7 +93,14 @@ if uploaded_file is not None:
                     file.write(uploaded_file.getbuffer())
 
                 with st.spinner("AI is learning from the lesson..."):
-                    success, message = process_lesson(video_path, lesson_name)
+                    market_type = (
+                        "forex"
+                        if market_type_label == "Forex (normal market)"
+                        else "otc"
+                    )
+                    success, message = process_lesson(
+                        video_path, lesson_name, market_type
+                    )
 
                 if success:
                     st.success(message)
@@ -59,3 +108,968 @@ if uploaded_file is not None:
                     st.error(message)
             except Exception as error:
                 st.error(f"Could not process uploaded lesson: {error}")
+
+st.divider()
+st.header("🎧 Transcript Quality Review")
+st.caption(
+    "A successful video-processing run confirms pipeline integrity, not transcript accuracy. "
+    "Machine-generated transcripts must be checked against the original audio before their "
+    "wording is used as strategy evidence."
+)
+
+transcript_lessons = get_all_lessons()
+if not transcript_lessons:
+    st.info("No saved lesson transcripts are available yet.")
+else:
+    transcript_lesson_labels = {
+        lesson[0]: f"Lesson #{lesson[0]} — {lesson[1]}"
+        for lesson in transcript_lessons
+    }
+    selected_transcript_lesson = st.selectbox(
+        "Select lesson transcript to review",
+        list(transcript_lesson_labels),
+        format_func=lambda lesson_id: transcript_lesson_labels[lesson_id],
+        key="transcript_quality_lesson_id"
+    )
+    transcript_evidence = get_lesson_evidence(selected_transcript_lesson)
+    if transcript_evidence:
+        transcript_metadata = transcript_evidence.get("video_info", {})
+        review_status = (
+            transcript_metadata.get("transcription_review_status", "review_status_unknown")
+            if isinstance(transcript_metadata, dict)
+            else "review_status_unknown"
+        )
+        if review_status == "reviewed_against_audio":
+            st.success("Transcript explicitly checked against the original audio.")
+        else:
+            st.warning(
+                "Transcript not yet confirmed against the original audio. "
+                "Do not treat it as verified strategy evidence."
+            )
+
+        artifact_info = (
+            transcript_metadata.get("lesson_artifacts", {})
+            if isinstance(transcript_metadata, dict)
+            else {}
+        )
+        audio_path = (
+            artifact_info.get("audio_path")
+            if isinstance(artifact_info, dict)
+            else None
+        )
+        audio_available = (
+            isinstance(audio_path, str) and bool(audio_path)
+            and os.path.isfile(audio_path)
+        )
+        if audio_available:
+            st.caption("Listen to the original extracted lesson audio before confirming.")
+            st.audio(audio_path)
+        else:
+            st.warning("Original extracted audio is not available at its saved path.")
+
+        transcript_segments = transcript_evidence.get("transcript", [])
+        st.caption(f"Saved transcript segments: {len(transcript_segments)}")
+        with st.expander("View timestamped machine transcript"):
+            for segment in transcript_segments:
+                if not isinstance(segment, dict):
+                    continue
+                start = segment.get("start", 0)
+                end = segment.get("end", start)
+                st.write(
+                    f"[{start}s–{end}s] {segment.get('text', '')}"
+                )
+
+        if review_status != "reviewed_against_audio":
+            audio_checked = st.checkbox(
+                "I listened to the original audio and confirmed this transcript is accurate.",
+                key=f"audio_checked_{selected_transcript_lesson}",
+                disabled=not audio_available,
+            )
+            if st.button(
+                "Confirm transcript after audio review",
+                key=f"confirm_transcript_{selected_transcript_lesson}",
+                disabled=not audio_checked or not audio_available,
+            ):
+                if set_transcription_review_status(
+                    selected_transcript_lesson, True
+                ):
+                    st.success("Transcript review status updated.")
+                    st.rerun()
+                else:
+                    st.error("Could not update transcript review status.")
+
+st.divider()
+st.header("📝 Manual Strategy Observation")
+st.caption(
+    "This path does not depend on Whisper. Enter an observation only after checking "
+    "the teacher's original lesson; it remains separate from verified trading rules."
+)
+
+manual_lessons = get_all_lessons()
+if not manual_lessons:
+    st.info("Process or add a lesson before recording a manual observation.")
+else:
+    manual_lesson_labels = {
+        lesson[0]: f"Lesson #{lesson[0]} — {lesson[1]}"
+        for lesson in manual_lessons
+    }
+    manual_lesson_id = st.selectbox(
+        "Source lesson",
+        list(manual_lesson_labels),
+        format_func=lambda lesson_id: manual_lesson_labels[lesson_id],
+        key="manual_observation_lesson_id",
+    )
+
+    st.subheader("Recover missing source audio / chart frames")
+    st.caption(
+        "This recovery only extracts audio and chart frames for the selected existing lesson. "
+        "It does not rerun transcription, alter saved transcript text, or create trading rules."
+    )
+    recovery_video_options = []
+    for media_folder in ("uploaded_videos", "uploaded_lessons", "test_videos"):
+        if os.path.isdir(media_folder):
+            for root, _, filenames in os.walk(media_folder):
+                for filename in filenames:
+                    if os.path.splitext(filename)[1].lower() in {".mp4", ".mov", ".mkv", ".avi"}:
+                        full_path = os.path.join(root, filename)
+                        recovery_video_options.append(full_path)
+    recovery_video_options = sorted(set(recovery_video_options))
+    if recovery_video_options:
+        selected_recovery_video = st.selectbox(
+            "Choose the original video file for this lesson",
+            recovery_video_options,
+            format_func=lambda path: os.path.relpath(path, "."),
+            key=f"recovery_video_{manual_lesson_id}",
+        )
+        recovery_confirmed = st.checkbox(
+            f"I confirm this video is the original source for {manual_lesson_labels[manual_lesson_id]}.",
+            key=f"recovery_confirm_{manual_lesson_id}",
+        )
+        if st.button(
+            "Restore audio and chart frames for this lesson",
+            disabled=not recovery_confirmed,
+            key=f"restore_artifacts_{manual_lesson_id}",
+        ):
+            with st.spinner("Recovering source audio and chart frames without retranscribing..."):
+                recovered, recovery_message = restore_lesson_artifacts(
+                    manual_lesson_id, selected_recovery_video
+                )
+            if recovered:
+                st.success(recovery_message)
+                st.rerun()
+            else:
+                st.error(recovery_message)
+    else:
+        st.warning("No existing source video files were found in the lesson video folders.")
+    manual_source_evidence = get_lesson_evidence(manual_lesson_id)
+    manual_source_metadata = (
+        manual_source_evidence.get("video_info", {})
+        if isinstance(manual_source_evidence, dict)
+        else {}
+    )
+    manual_artifacts = (
+        manual_source_metadata.get("lesson_artifacts", {})
+        if isinstance(manual_source_metadata, dict)
+        else {}
+    )
+    manual_audio_path = (
+        manual_artifacts.get("audio_path")
+        if isinstance(manual_artifacts, dict)
+        else None
+    )
+    if isinstance(manual_audio_path, str) and os.path.isfile(manual_audio_path):
+        st.caption("Listen to this exact lesson before recording the observation.")
+        st.audio(manual_audio_path)
+    else:
+        st.warning(
+            "Saved extracted audio is unavailable. Check the original source video "
+            "and enter the exact timestamps before confirming evidence."
+        )
+
+    manual_source_frames = (
+        manual_source_evidence.get("frames", [])
+        if isinstance(manual_source_evidence, dict)
+        else []
+    )
+    usable_manual_frames = []
+    if isinstance(manual_source_frames, list):
+        for frame in manual_source_frames:
+            if not isinstance(frame, dict):
+                continue
+            frame_path = frame.get("path")
+            frame_time = frame.get("timestamp")
+            if (
+                isinstance(frame_path, str)
+                and frame_path.strip()
+                and os.path.isfile(frame_path)
+                and _is_valid_nonnegative_timestamp(frame_time)
+            ):
+                usable_manual_frames.append((frame_time, frame_path))
+
+    if usable_manual_frames:
+        with st.expander("Review chart frames from this lesson", expanded=False):
+            frame_labels = [
+                f"{frame_time:.1f}s"
+                for frame_time, _ in usable_manual_frames
+            ]
+            selected_frame_index = st.selectbox(
+                "Chart frame timestamp",
+                range(len(usable_manual_frames)),
+                format_func=lambda index: frame_labels[index],
+                key=f"manual_observation_frame_{manual_lesson_id}",
+            )
+            selected_frame_time, selected_frame_path = usable_manual_frames[
+                selected_frame_index
+            ]
+            st.image(
+                selected_frame_path,
+                caption=f"Original lesson chart frame at {selected_frame_time:.1f}s",
+            )
+    else:
+        st.caption("No saved chart frames are currently available for this lesson.")
+
+    with st.form("manual_strategy_observation_form"):
+        manual_observation = st.text_area(
+            "Your structured observation of what the teacher explains",
+            placeholder="Example: In an established downtrend, the teacher compares the current candle's low and high with the previous candle...",
+        )
+        manual_excerpt = st.text_area(
+            "Source wording / short context checked against the original video",
+            placeholder="Enter the teacher's actual words or a concise checked excerpt.",
+        )
+        manual_start = st.text_input("Source start time in seconds")
+        manual_end = st.text_input("Source end time in seconds")
+        manual_evidence_checked = st.checkbox(
+            "I checked this observation, excerpt, and timestamps against the original video.",
+        )
+        manual_submit = st.form_submit_button("Save observation for Strategy Understanding")
+
+    if manual_submit:
+        try:
+            if manual_evidence_checked and (
+                not manual_start.strip() or not manual_end.strip()
+            ):
+                st.error(
+                    "Checked evidence requires both start and end timestamps. "
+                    "Use the timestamps from the selected lesson audio."
+                )
+            else:
+                saved = save_manual_strategy_observation(
+                    manual_lesson_id,
+                    manual_observation,
+                    manual_excerpt,
+                    start=manual_start.strip() or None,
+                    end=manual_end.strip() or None,
+                    evidence_checked=manual_evidence_checked,
+                )
+                if not saved["saved"]:
+                    st.warning("This observation already exists for the selected lesson.")
+                elif saved["status"] == "approved":
+                    st.success(
+                        "Human-reviewed observation saved to Strategy Understanding. "
+                        "This does not mark it as a verified/profitable trading rule."
+                    )
+                elif saved["status"] == "excluded":
+                    st.warning("Saved as excluded because the source lesson is marked OTC.")
+                else:
+                    st.info("Saved as pending human review; Forex eligibility or source verification is incomplete.")
+        except (TypeError, ValueError) as error:
+            st.error(str(error))
+
+st.divider()
+st.header("🧾 Rule Review Queue")
+st.caption(
+    "Review candidates are not learned as verified rules until you approve them."
+)
+
+pending_candidates = get_pending_rule_candidates()
+
+if not pending_candidates:
+    st.info("No rule candidates are waiting for review.")
+else:
+    for candidate in pending_candidates:
+        st.subheader(f"Candidate #{candidate['id']}")
+        st.write(f"**Source lesson:** {candidate['lesson_name']}")
+        st.write(candidate["rule_text"])
+        transcript_reviewed = (
+            candidate.get("transcription_review_status")
+            == "reviewed_against_audio"
+        )
+        if not transcript_reviewed:
+            st.warning(
+                "Approval locked: this machine-transcribed lesson has not been "
+                "explicitly checked against the original audio. Record a checked "
+                "manual observation in Strategy Understanding instead."
+            )
+
+        evidence = candidate.get("evidence", {})
+        occurrences = evidence.get("occurrences") or [evidence]
+
+        for occurrence_index, occurrence in enumerate(occurrences, start=1):
+            start = occurrence.get("start")
+            end = occurrence.get("end")
+            st.caption(
+                f"Occurrence {occurrence_index}: "
+                f"{start if start is not None else '?'}s – "
+                f"{end if end is not None else '?'}s"
+            )
+            transcript_context = occurrence.get("transcript_context")
+            if transcript_context and transcript_context.strip() != candidate["rule_text"].strip():
+                st.caption("Original transcript segment:")
+                st.write(transcript_context)
+
+            diagnostics = occurrence.get("transcription_diagnostics", {})
+            if diagnostics:
+                diagnostic_parts = []
+                if diagnostics.get("detected_language"):
+                    diagnostic_parts.append(
+                        f"Language: {diagnostics['detected_language']}"
+                    )
+                for field, label in (
+                    ("language_probability", "Language probability"),
+                    ("avg_logprob", "Average log probability"),
+                    ("no_speech_prob", "No-speech probability"),
+                    ("compression_ratio", "Compression ratio")
+                ):
+                    value = diagnostics.get(field)
+                    if isinstance(value, (int, float)) and not isinstance(value, bool):
+                        diagnostic_parts.append(f"{label}: {value:.3f}")
+                st.caption(
+                    "ASR diagnostics (indicators only, not a guarantee of transcript accuracy): "
+                    + " · ".join(diagnostic_parts)
+                )
+
+            related_frames = occurrence.get("related_frames", [])
+            if not related_frames:
+                st.caption("No chart frame was linked to this occurrence.")
+            for frame in related_frames:
+                frame_path = frame.get("path")
+                frame_time = frame.get("timestamp", "?")
+                match_type = frame.get("match_type", "unspecified")
+                offset = frame.get("offset_from_segment_midpoint_seconds")
+                frame_note = f"Chart frame at {frame_time}s · match: {match_type}"
+                if offset is not None:
+                    frame_note += f" · offset from segment midpoint: {offset}s"
+                if isinstance(frame_path, str) and frame_path and os.path.isfile(frame_path):
+                    st.image(frame_path, caption=frame_note)
+                elif isinstance(frame_path, str) and frame_path:
+                    st.caption(f"{frame_note} · file unavailable: {frame_path}")
+
+        approve_col, reject_col = st.columns(2)
+        with approve_col:
+            if st.button(
+                "Approve rule",
+                key=f"approve_rule_{candidate['id']}",
+                disabled=not transcript_reviewed
+            ):
+                if approve_review_candidate(candidate["id"]):
+                    st.success("Rule approved and saved.")
+                else:
+                    st.warning("Rule was not approved; it may already exist.")
+                st.rerun()
+        with reject_col:
+            if st.button("Reject rule", key=f"reject_rule_{candidate['id']}"):
+                if reject_review_candidate(candidate["id"]):
+                    st.info("Candidate rejected; it was not added to trading rules.")
+                st.rerun()
+        st.divider()
+
+st.divider()
+st.header("📚 Saved Trading Rule Library")
+st.caption(
+    "Evidence counts show where a rule appeared; they do not prove that the rule is profitable."
+)
+
+saved_rules = get_trading_rules_with_evidence()
+
+if not saved_rules:
+    st.info("No trading rules have been saved yet.")
+else:
+    for rule in saved_rules:
+        status = (
+            "Manually approved"
+            if rule["verified"]
+            else "Unverified — requires validation"
+        )
+        st.subheader(f"Rule #{rule['id']}: {rule['rule_name']}")
+        st.caption(status)
+        st.write(rule["rule_description"])
+        st.caption(
+            f"Source lessons: {rule['lesson_count']} · "
+            f"Detailed evidence records: {rule['evidence_count']} · "
+            f"Chart frames: {rule['frame_count']}"
+        )
+        if rule["legacy_source_count"]:
+            st.caption(
+                f"Older source links without detailed evidence: "
+                f"{rule['legacy_source_count']}"
+            )
+
+        with st.expander("View supporting lesson evidence"):
+            if not rule["evidence"]:
+                st.caption("No lesson-level source information is available.")
+            for item in rule["evidence"]:
+                st.write(f"**{item['lesson_name']}**")
+                if item["evidence"].get("legacy_source_link_only"):
+                    st.info(
+                        "This is an older source link. Detailed transcript "
+                        "and chart evidence was not captured in the earlier version."
+                    )
+                    continue
+                occurrences = item["evidence"].get("occurrences") or [item["evidence"]]
+                for occurrence_index, occurrence in enumerate(occurrences, start=1):
+                    start = occurrence.get("start")
+                    end = occurrence.get("end")
+                    st.caption(
+                        f"Occurrence {occurrence_index}: "
+                        f"{start if start is not None else '?'}s – "
+                        f"{end if end is not None else '?'}s"
+                    )
+                    transcript_context = occurrence.get("transcript_context")
+                    if transcript_context:
+                        st.caption("Original transcript segment:")
+                        st.write(transcript_context)
+
+                    diagnostics = occurrence.get("transcription_diagnostics", {})
+                    if diagnostics:
+                        diagnostic_parts = []
+                        if diagnostics.get("detected_language"):
+                            diagnostic_parts.append(
+                                f"Language: {diagnostics['detected_language']}"
+                            )
+                        for field, label in (
+                            ("language_probability", "Language probability"),
+                            ("avg_logprob", "Average log probability"),
+                            ("no_speech_prob", "No-speech probability"),
+                            ("compression_ratio", "Compression ratio")
+                        ):
+                            value = diagnostics.get(field)
+                            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                                diagnostic_parts.append(f"{label}: {value:.3f}")
+                        st.caption(
+                            "ASR diagnostics (indicators only, not a guarantee of transcript accuracy): "
+                            + " · ".join(diagnostic_parts)
+                        )
+
+                    for frame in occurrence.get("related_frames", []):
+                        frame_path = frame.get("path")
+                        if isinstance(frame_path, str) and frame_path and os.path.isfile(frame_path):
+                            st.image(
+                                frame_path,
+                                caption=f"Chart frame at {frame.get('timestamp', '?')}s"
+                            )
+
+
+
+st.divider()
+st.header("🧠 Strategy Understanding Review")
+st.caption(
+    "Concept tags and explicit timeframes are suggestions from the lesson text. "
+    "Approve only after checking the original transcript and chart evidence."
+)
+
+pending_strategy_records = get_strategy_records("pending")
+
+if not pending_strategy_records:
+    st.info("No strategy interpretations are waiting for review.")
+else:
+    for item in pending_strategy_records:
+        strategy = item["strategy"]
+        st.subheader(f"Strategy interpretation #{item['id']}")
+        st.write(strategy["source_rule_text"])
+
+        concepts = strategy.get("concepts", [])
+        timeframes = strategy.get("timeframes", [])
+        concept_label = ", ".join(concepts) if concepts else "No known concept tag"
+        timeframe_label = ", ".join(
+            (
+                f"{timeframe.get('source_text', '')} "
+                f"({timeframe.get('role')})"
+                if timeframe.get("role") not in (None, "unspecified")
+                else timeframe.get("source_text", "")
+            )
+            for timeframe in timeframes
+            if isinstance(timeframe, dict)
+        ) or "No explicit timeframe"
+        st.caption(
+            f"Market: {strategy.get('market_type', 'unknown')} · "
+            f"Concepts: {concept_label} · Timeframes: {timeframe_label}"
+        )
+        st.caption(
+            f"Rule extractor classification: "
+            f"{strategy.get('extractor_classification', 'unknown')}"
+        )
+        st.write(f"Condition: {strategy.get('condition') or 'Not extracted'}")
+        st.write(f"Action: {strategy.get('action') or 'Not extracted'}")
+        if strategy.get("confirmation"):
+            st.caption(f"Confirmation: {strategy['confirmation']}")
+        if strategy.get("invalidation"):
+            st.caption(f"Invalidation: {strategy['invalidation']}")
+        if strategy.get("parse_status") == "unparsed":
+            st.caption("Condition/action need manual interpretation from the source lesson.")
+
+        evidence = strategy.get("source_evidence", {})
+        if isinstance(evidence, dict):
+            evidence_type = evidence.get("evidence_type")
+            if evidence_type == "manually_reviewed_lesson_observation":
+                st.caption(
+                    "Source type: manually entered observation · "
+                    + (
+                        "Original lesson checked"
+                        if evidence.get("evidence_checked")
+                        else "Original lesson check still required"
+                    )
+                )
+                source_excerpt = evidence.get("source_excerpt")
+                if isinstance(source_excerpt, str) and source_excerpt.strip():
+                    st.caption("Source wording / context:")
+                    st.write(source_excerpt)
+            start = evidence.get("start")
+            end = evidence.get("end")
+            if start is not None or end is not None:
+                st.caption(
+                    f"Source timestamp: {start if start is not None else '?'}s – "
+                    f"{end if end is not None else '?'}s"
+                )
+            for frame in evidence.get("related_frames", []):
+                if not isinstance(frame, dict):
+                    continue
+                frame_path = frame.get("path")
+                if isinstance(frame_path, str) and frame_path and os.path.isfile(frame_path):
+                    st.image(
+                        frame_path,
+                        caption=f"Linked chart frame at {frame.get('timestamp', '?')}s"
+                    )
+
+        source_evidence = strategy.get("source_evidence", {})
+        manual_evidence_checked = (
+            isinstance(source_evidence, dict)
+            and source_evidence.get("evidence_type")
+            == "manually_reviewed_lesson_observation"
+            and source_evidence.get("evidence_checked") is True
+            and isinstance(source_evidence.get("source_excerpt"), str)
+            and bool(source_evidence["source_excerpt"].strip())
+        )
+        transcript_checked = (
+            item.get("transcription_review_status")
+            == "reviewed_against_audio"
+        )
+        approval_evidence_ready = manual_evidence_checked or transcript_checked
+        if not approval_evidence_ready:
+            st.warning(
+                "Approval locked: check the original audio and save a checked "
+                "manual observation before approving this interpretation."
+            )
+
+        approve_col, reject_col = st.columns(2)
+        with approve_col:
+            if st.button(
+                "Approve strategy",
+                key=f"approve_strategy_{item['id']}",
+                disabled=(
+                    strategy.get("eligible_for_strategy_learning") is not True
+                    or not approval_evidence_ready
+                )
+            ):
+                if approve_strategy_record(item["id"]):
+                    st.success("Strategy interpretation approved.")
+                else:
+                    st.warning("Strategy interpretation was not approved.")
+                st.rerun()
+        with reject_col:
+            if st.button("Reject interpretation", key=f"reject_strategy_{item['id']}"):
+                if reject_strategy_record(item["id"]):
+                    st.info("Interpretation rejected; source evidence was retained.")
+                st.rerun()
+        st.divider()
+
+
+st.divider()
+st.header("📘 Approved Strategy Knowledge")
+st.caption(
+    "These are human-reviewed interpretations, not proof of profitability or verified trade signals."
+)
+
+approved_knowledge = get_approved_strategy_knowledge()
+if not approved_knowledge:
+    st.info("No strategy interpretations have been approved yet.")
+else:
+    for approved_item in approved_knowledge:
+        approved_strategy = approved_item["strategy"]
+        st.subheader(f"Strategy #{approved_item['id']}")
+        st.write(approved_strategy.get("source_rule_text", ""))
+        st.caption(
+            f"Market: {approved_strategy.get('market_type', 'unknown')} · "
+            f"Concepts: {', '.join(approved_strategy.get('concepts', [])) or 'None'}"
+        )
+        st.write(f"Condition: {approved_strategy.get('condition') or 'Not extracted'}")
+        st.write(f"Action: {approved_strategy.get('action') or 'Not extracted'}")
+        approved_evidence = approved_strategy.get("source_evidence", {})
+        if isinstance(approved_evidence, dict):
+            excerpt = approved_evidence.get("source_excerpt")
+            if isinstance(excerpt, str) and excerpt.strip():
+                st.caption("Checked source wording / context:")
+                st.write(excerpt)
+            start = approved_evidence.get("start")
+            end = approved_evidence.get("end")
+            if start is not None and end is not None:
+                st.caption(f"Source timestamp: {start}s – {end}s")
+        st.divider()
+
+
+st.divider()
+st.header("🧠 Learner Pattern Review")
+st.caption(
+    "Read-only snapshot built only from approved, human-verified Forex knowledge. "
+    "This organizes existing evidence; it does not train a model or create trade signals."
+)
+
+try:
+    learner_snapshot = build_approved_learning_dataset()
+    learner_records = learner_snapshot["records"]
+    learner_relationships = learner_snapshot["relationships"]
+    learner_conflicts = learner_snapshot["conflicts_for_human_review"]
+    learner_excluded = learner_snapshot["excluded"]
+
+    metric_cols = st.columns(4)
+    metric_cols[0].metric("Approved patterns", len(learner_records))
+    metric_cols[1].metric("Explicit concepts", len(learner_snapshot["concept_groups"]))
+    metric_cols[2].metric("Checked relationships", len(learner_relationships))
+    metric_cols[3].metric("Needs conflict review", len(learner_conflicts))
+
+    if learner_snapshot["concept_groups"]:
+        st.subheader("Concept groups")
+        for concept, record_ids in learner_snapshot["concept_groups"].items():
+            st.write(f"**{concept.replace('_', ' ').title()}** — " + ", ".join(
+                f"#{record_id}" for record_id in record_ids
+            ))
+    else:
+        st.info("No approved concepts are ready for grouping yet.")
+
+    repeated_wording_groups = learner_snapshot.get("repeated_wording_groups", [])
+    if repeated_wording_groups:
+        st.subheader("Repeated source wording — review aid")
+        st.caption(
+            "These entries have identical wording after whitespace/case normalization. "
+            "This does not prove the underlying chart setup or trading meaning is identical."
+        )
+        for group in repeated_wording_groups:
+            ids = group.get("record_ids", [])
+            st.write(" · ".join(f"Pattern #{record_id}" for record_id in ids))
+
+    if learner_records:
+        st.subheader("Approved source patterns")
+        for pattern in learner_records:
+            with st.expander(
+                f"Pattern #{pattern['record_id']} — "
+                f"{(pattern.get('source_rule_text') or 'Source wording unavailable')[:100]}"
+            ):
+                st.write(pattern.get("source_rule_text") or "Source wording unavailable")
+                st.caption(
+                    f"Source lesson: #{pattern['source_lesson_id']} · "
+                    f"Concepts: {', '.join(pattern['concepts']) or 'None'}"
+                )
+                st.write(f"Condition: {pattern.get('condition') or 'Not explicitly extracted'}")
+                st.write(f"Action: {pattern.get('action') or 'Not explicitly extracted'}")
+                st.write(f"Confirmation: {pattern.get('confirmation') or 'Not explicitly extracted'}")
+                st.write(f"Invalidation: {pattern.get('invalidation') or 'Not explicitly extracted'}")
+                evidence = pattern.get("source_evidence", {})
+                if isinstance(evidence, dict):
+                    excerpt = evidence.get("source_excerpt")
+                    if isinstance(excerpt, str) and excerpt.strip():
+                        st.caption("Checked source wording:")
+                        st.write(excerpt)
+                    start = evidence.get("start")
+                    end = evidence.get("end")
+                    if (
+                        _is_valid_nonnegative_timestamp(start)
+                        and _is_valid_nonnegative_timestamp(end)
+                        and start < end
+                    ):
+                        st.caption(f"Original lesson time: {start:.2f}s–{end:.2f}s")
+                    related_frames = evidence.get("related_frames", [])
+                    if isinstance(related_frames, list):
+                        for frame in related_frames:
+                            if not isinstance(frame, dict):
+                                continue
+                            frame_path = frame.get("path")
+                            frame_time = frame.get("timestamp")
+                            if (
+                                isinstance(frame_path, str)
+                                and frame_path.strip()
+                                and os.path.isfile(frame_path)
+                            ):
+                                caption = (
+                                    f"Chart frame at {frame_time:.2f}s"
+                                    if isinstance(frame_time, (int, float))
+                                    and not isinstance(frame_time, bool)
+                                    and math.isfinite(frame_time)
+                                    and frame_time >= 0
+                                    else "Linked chart frame"
+                                )
+                                st.image(frame_path, caption=caption)
+    if learner_relationships:
+        st.subheader("Explicit teacher-linked relationships")
+        for relationship in learner_relationships:
+            with st.expander(
+                f"{relationship['relation_type'].replace('_', ' ').title()}: "
+                f"#{relationship['source_strategy_id']} → "
+                f"#{relationship['target_strategy_id']}"
+            ):
+                st.write(relationship["relationship_text"])
+                st.caption(
+                    f"Evidence lesson #{relationship['source_lesson_id']} · "
+                    f"{relationship['evidence']['start']}s–"
+                    f"{relationship['evidence']['end']}s"
+                )
+                st.write(relationship["evidence"]["transcript_excerpt"])
+
+    if learner_conflicts:
+        st.warning("Contradictory approved relationships are retained and require human review.")
+        for conflict in learner_conflicts:
+            st.write(
+                f"#{conflict['source_strategy_id']} → #{conflict['target_strategy_id']}: "
+                f"{conflict['relationship_text']}"
+            )
+            st.caption(
+                f"Source lesson #{conflict['source_lesson_id']} · "
+                f"{conflict['evidence']['start']}s–{conflict['evidence']['end']}s"
+            )
+    if learner_excluded:
+        with st.expander(f"Excluded records ({len(learner_excluded)})"):
+            st.write(learner_excluded)
+    st.info("Safety status: model training OFF · signals OFF · Forex only.")
+except (TypeError, ValueError, KeyError) as error:
+    st.error(f"Learner snapshot could not be safely prepared: {error}")
+
+st.divider()
+st.header("🔗 Strategy Relationship Mapping")
+st.caption(
+    "Create a relationship only when the teacher explicitly connects the two rules. "
+    "Shared keywords alone are not enough."
+)
+
+approved_strategy_records = get_approved_strategy_knowledge()
+if len(approved_strategy_records) < 2:
+    st.info("Approve at least two Forex strategy interpretations before linking them.")
+else:
+    strategy_by_id = {
+        item["id"]: item for item in approved_strategy_records
+    }
+    strategy_ids = list(strategy_by_id)
+    strategy_labels = {
+        item_id: (
+            f"#{item_id} — "
+            f"{strategy_by_id[item_id]['strategy']['source_rule_text'][:90]}"
+        )
+        for item_id in strategy_ids
+    }
+
+    relationship_lessons = get_all_lessons()
+    lesson_labels = {
+        lesson[0]: f"Lesson #{lesson[0]} — {lesson[1]}"
+        for lesson in relationship_lessons
+    }
+    with st.form("strategy_relationship_form"):
+        source_strategy_id = st.selectbox(
+            "First strategy",
+            strategy_ids,
+            format_func=lambda item_id: strategy_labels[item_id]
+        )
+        target_strategy_id = st.selectbox(
+            "Related strategy",
+            strategy_ids,
+            index=1 if len(strategy_ids) > 1 else 0,
+            format_func=lambda item_id: strategy_labels[item_id]
+        )
+        relation_type = st.selectbox(
+            "Relationship",
+            [
+                "prerequisite",
+                "confirmation",
+                "continuation",
+                "invalidation",
+                "alternative",
+                "contradicts"
+            ]
+        )
+        relationship_source_lesson_id = st.selectbox(
+            "Lesson containing the teacher's relationship explanation",
+            list(lesson_labels),
+            format_func=lambda lesson_id: lesson_labels[lesson_id]
+        )
+        relationship_start = st.number_input(
+            "Explanation start time (seconds)", min_value=0.0, value=0.0, step=1.0
+        )
+        relationship_end = st.number_input(
+            "Explanation end time (seconds)", min_value=0.0, value=1.0, step=1.0
+        )
+        relationship_text = st.text_area(
+            "Teacher's explicit explanation (transcript excerpt)"
+        )
+        relationship_evidence_confirmed = st.checkbox(
+            "I verified this excerpt and its timestamps against the source video."
+        )
+        submit_relationship = st.form_submit_button("Save relationship for review")
+
+    if submit_relationship:
+        if source_strategy_id == target_strategy_id:
+            st.error("Choose two different strategy records.")
+        elif not relationship_evidence_confirmed:
+            st.error("Confirm that the relationship excerpt and timestamps were checked.")
+        elif relationship_end <= relationship_start:
+            st.error("The explanation end time must be after its start time.")
+        else:
+            source_strategy = strategy_by_id[source_strategy_id]["strategy"]
+            target_strategy = strategy_by_id[target_strategy_id]["strategy"]
+            source_evidence = source_strategy.get("source_evidence", {})
+            target_evidence = target_strategy.get("source_evidence", {})
+            if not source_evidence or not target_evidence:
+                st.error("Both strategy records must have saved source evidence before linking.")
+            else:
+                evidence = {
+                    "start": relationship_start,
+                    "end": relationship_end,
+                    "transcript_excerpt": relationship_text,
+                    "evidence_checked": True,
+                    "source_strategy_evidence": source_evidence,
+                    "target_strategy_evidence": target_evidence,
+                }
+                try:
+                    relationship = build_relationship_candidate(
+                        source_strategy_id,
+                        target_strategy_id,
+                        relation_type,
+                        relationship_text,
+                        relationship_source_lesson_id,
+                        evidence,
+                    )
+                    relationship_id = save_strategy_relationship(relationship)
+                    st.success(f"Relationship #{relationship_id} saved for review.")
+                    st.rerun()
+                except (TypeError, ValueError) as error:
+                    st.error(f"Relationship was not saved: {error}")
+
+pending_relationships = get_pending_strategy_relationships()
+st.subheader("Pending Relationship Review")
+if not pending_relationships:
+    st.info("No strategy relationships are waiting for review.")
+else:
+    for relationship in pending_relationships:
+        st.write(
+            f"**{relationship['relation_type']}** — "
+            f"Strategy #{relationship['source_strategy_id']} → "
+            f"Strategy #{relationship['target_strategy_id']}"
+        )
+        st.write(relationship["relationship_text"])
+
+        relationship_evidence = relationship.get("evidence", {})
+        relation_start = (
+            relationship_evidence.get("start")
+            if isinstance(relationship_evidence, dict) else None
+        )
+        relation_end = (
+            relationship_evidence.get("end")
+            if isinstance(relationship_evidence, dict) else None
+        )
+        valid_relation_window = (
+            isinstance(relation_start, (int, float))
+            and not isinstance(relation_start, bool)
+            and math.isfinite(relation_start)
+            and isinstance(relation_end, (int, float))
+            and not isinstance(relation_end, bool)
+            and math.isfinite(relation_end)
+            and 0 <= relation_start < relation_end
+        )
+        if valid_relation_window:
+            st.caption(
+                f"Relationship source lesson #{relationship['source_lesson_id']} · "
+                f"{relation_start}s–{relation_end}s"
+            )
+            lesson_evidence = get_lesson_evidence(relationship["source_lesson_id"])
+            if lesson_evidence:
+                for segment in lesson_evidence["transcript"]:
+                    if not isinstance(segment, dict):
+                        continue
+                    segment_start = segment.get("start")
+                    segment_end = segment.get("end")
+                    if (
+                        isinstance(segment_start, (int, float))
+                        and not isinstance(segment_start, bool)
+                        and isinstance(segment_end, (int, float))
+                        and not isinstance(segment_end, bool)
+                        and segment_start <= relation_end
+                        and segment_end >= relation_start
+                    ):
+                        st.write(
+                            f"[{segment_start:.2f}s–{segment_end:.2f}s] "
+                            f"{segment.get('text', '')}"
+                        )
+                for frame in lesson_evidence["frames"]:
+                    if not isinstance(frame, dict):
+                        continue
+                    timestamp = frame.get("timestamp")
+                    frame_path = frame.get("path")
+                    if (
+                        isinstance(timestamp, (int, float))
+                        and not isinstance(timestamp, bool)
+                        and relation_start <= timestamp <= relation_end
+                        and isinstance(frame_path, str)
+                        and frame_path
+                        and os.path.isfile(frame_path)
+                    ):
+                        st.image(
+                            frame_path,
+                            caption=f"Relationship evidence chart at {timestamp}s"
+                        )
+
+        else:
+            st.warning("Relationship timestamps are missing or invalid. Verify the original lesson before approval.")
+
+        if isinstance(relationship_evidence, dict):
+            for evidence_label, evidence_key in (
+                ("First strategy source", "source_strategy_evidence"),
+                ("Related strategy source", "target_strategy_evidence"),
+            ):
+                source_evidence = relationship_evidence.get(evidence_key, {})
+                if not isinstance(source_evidence, dict):
+                    continue
+                start = source_evidence.get("start")
+                end = source_evidence.get("end")
+                if start is not None or end is not None:
+                    st.caption(
+                        f"{evidence_label}: "
+                        f"{start if start is not None else '?'}s – "
+                        f"{end if end is not None else '?'}s"
+                    )
+                for frame in source_evidence.get("related_frames", []):
+                    if not isinstance(frame, dict):
+                        continue
+                    frame_path = frame.get("path")
+                    if isinstance(frame_path, str) and frame_path and os.path.isfile(frame_path):
+                        st.image(
+                            frame_path,
+                            caption=f"{evidence_label} chart at {frame.get('timestamp', '?')}s"
+                        )
+
+        approve_col, reject_col = st.columns(2)
+        with approve_col:
+            if st.button(
+                "Approve relationship",
+                key=f"approve_relationship_{relationship['id']}",
+                disabled=not valid_relation_window
+            ):
+                if approve_strategy_relationship(relationship["id"]):
+                    st.success("Relationship approved.")
+                else:
+                    st.warning("Relationship could not be approved.")
+                st.rerun()
+        with reject_col:
+            if st.button(
+                "Reject relationship",
+                key=f"reject_relationship_{relationship['id']}"
+            ):
+                if reject_strategy_relationship(relationship["id"]):
+                    st.info("Relationship rejected; its evidence was retained.")
+                st.rerun()
+        st.divider()

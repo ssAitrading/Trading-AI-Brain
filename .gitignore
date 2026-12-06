@@ -16,6 +16,7 @@ venv/
 *.sqlite3
 
 # Media and lesson data
+lesson_review_artifacts_*/
 lesson_output/
 uploaded_lessons/
 uploaded_videos/

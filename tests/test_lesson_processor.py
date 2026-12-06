@@ -18,6 +18,7 @@ sys.modules.setdefault("moviepy", moviepy_stub)
 sys.modules.setdefault("faster_whisper", whisper_stub)
 
 import lesson_processor
+from rule_extractor import extract_rule_candidates
 
 
 class LessonProcessorTests(unittest.TestCase):
@@ -88,6 +89,75 @@ class LessonProcessorTests(unittest.TestCase):
         self.assertEqual(len(lesson_files), 2)
         self.assertNotEqual(os.path.dirname(lesson_files[0]), os.path.dirname(lesson_files[1]))
 
+    def test_rule_candidates_receive_linked_chart_frame_evidence(self):
+        patches = self._patch_pipeline()
+        with patches[0], patches[1], patches[2], patches[3], \
+                patch.object(lesson_processor, "extract_rule_candidates", return_value=[]) as extract_mock, \
+                patches[5], patches[6]:
+            success, message = lesson_processor.process_lesson(
+                self.video_path, "Frame Evidence Lesson"
+            )
+
+        self.assertTrue(success, message)
+        candidate_input = extract_mock.call_args.args[0]
+        self.assertEqual(len(candidate_input), 2)
+        self.assertEqual(
+            candidate_input[0]["related_frames"][0]["timestamp"], 0.0
+        )
+        self.assertEqual(
+            candidate_input[1]["related_frames"][0]["timestamp"], 10.0
+        )
+        self.assertEqual(
+            candidate_input[1]["related_frames"][0]["match_type"],
+            "within_segment"
+        )
+
+        # Confirm the real extractor receives the linked frames and carries
+        # them into the candidate record (the pipeline call itself is mocked).
+        real_candidates = extract_rule_candidates(candidate_input)
+        self.assertEqual(len(real_candidates), 1)
+        self.assertEqual(
+            real_candidates[0]["related_frames"],
+            candidate_input[0]["related_frames"]
+        )
+
+    def test_frame_linking_skips_malformed_frame_metadata(self):
+        linked = lesson_processor._link_transcript_to_frames(
+            [{"start": 1.0, "end": 2.0, "text": "Rule"}],
+            [
+                None,
+                {"path": "missing-time.jpg"},
+                {"path": "bad-time.jpg", "timestamp": "nan"},
+                {"path": "", "timestamp": 1.5},
+                {"path": "valid.jpg", "timestamp": 1.5}
+            ]
+        )
+
+        self.assertEqual(len(linked), 1)
+        self.assertEqual(linked[0]["related_frames"][0]["path"], "valid.jpg")
+
+    def test_frame_linking_preserves_indexes_for_malformed_transcript_segments(self):
+        linked = lesson_processor._link_transcript_to_frames(
+            [
+                None,
+                {"start": "invalid", "end": float("inf"), "text": "Bad time"},
+                {"start": 3.0, "end": 2.0, "text": "Reversed time"},
+                {"start": 4.0, "end": 5.0, "text": "Valid"}
+            ],
+            [{"path": "frame.jpg", "timestamp": 4.5}],
+            max_fallback_offset_seconds=0.5
+        )
+
+        self.assertEqual(len(linked), 4)
+        self.assertEqual(linked[0]["related_frames"], [])
+        self.assertEqual(linked[1]["related_frames"], [])
+        self.assertEqual(linked[2]["related_frames"], [])
+        self.assertEqual(linked[1]["start"], 0.0)
+        self.assertEqual(linked[1]["end"], 0.0)
+        self.assertEqual(linked[2]["start"], 3.0)
+        self.assertEqual(linked[2]["end"], 3.0)
+        self.assertEqual(linked[3]["related_frames"][0]["path"], "frame.jpg")
+
     def test_transcript_segments_are_linked_to_video_frames(self):
         linked = lesson_processor._link_transcript_to_frames(
             [{"start": 1.0, "end": 2.0, "text": "A rule"}],
@@ -106,6 +176,14 @@ class LessonProcessorTests(unittest.TestCase):
                 "offset_from_segment_midpoint_seconds": -1.5
             }]
         )
+
+    def test_distant_frame_is_not_attached_as_evidence(self):
+        linked = lesson_processor._link_transcript_to_frames(
+            [{"start": 1.0, "end": 2.0, "text": "A rule"}],
+            [{"path": "distant_frame.jpg", "timestamp": 30.0}]
+        )
+
+        self.assertEqual(linked[0]["related_frames"], [])
 
     def test_transcript_diagnostics_survive_frame_linking(self):
         transcript = [{
@@ -183,6 +261,45 @@ class LessonProcessorTests(unittest.TestCase):
         self.assertIn("No video frames", message)
         save_lesson.assert_not_called()
 
+    def test_explicit_market_type_is_passed_to_lesson_persistence(self):
+        patches = self._patch_pipeline()
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], \
+                patches[6] as save_lesson:
+            success, message = lesson_processor.process_lesson(
+                self.video_path, "Forex Lesson", "forex"
+            )
+
+        self.assertTrue(success, message)
+        self.assertEqual(save_lesson.call_args.args[-1], "forex")
+        self.assertEqual(
+            save_lesson.call_args.args[2]["transcription_review_status"],
+            "needs_audio_review"
+        )
+        import json
+        result_path = next(
+            os.path.join(root, name)
+            for root, _, files in os.walk("lesson_output")
+            for name in files
+            if name == "lesson_data.json"
+        )
+        with open(result_path, encoding="utf-8") as result_file:
+            result = json.load(result_file)
+        self.assertEqual(result["video_info"]["market_type"], "forex")
+        self.assertEqual(
+            result["video_info"]["transcription_review_status"],
+            "needs_audio_review"
+        )
+
+    def test_invalid_market_type_stops_before_database_initialization(self):
+        with patch.object(lesson_processor, "initialize_database") as initialize:
+            success, message = lesson_processor.process_lesson(
+                self.video_path, market_type="crypto"
+            )
+
+        self.assertFalse(success)
+        self.assertIn("Market type must be forex", message)
+        initialize.assert_not_called()
+
     def test_invalid_video_returns_failure_without_processing(self):
         with patch.object(lesson_processor, "initialize_database") as initialize:
             success, message = lesson_processor.process_lesson("missing.mp4")
@@ -199,6 +316,17 @@ class LessonProcessorTests(unittest.TestCase):
 
         self.assertFalse(success)
         self.assertIn("Audio extraction failed", message)
+
+
+    def test_json_export_failure_reports_database_save_as_success(self):
+        patches = self._patch_pipeline()
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], \
+             patch("builtins.open", side_effect=OSError("disk full")):
+            success, message = lesson_processor.process_lesson(self.video_path)
+
+        self.assertTrue(success)
+        self.assertIn("saved to database", message)
+        self.assertIn("JSON export failed", message)
 
 
 if __name__ == "__main__":

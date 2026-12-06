@@ -21,9 +21,11 @@ from `requirements-lesson-test.txt` so the full web application stack is not
 needed. MoviePy uses FFmpeg through its imageio-ffmpeg dependency.
 
 Use a short lesson clip (about 1–3 minutes) containing audible speech. Urdu-led
-lessons use Urdu as the configured transcription language; common English
-trading terms are included in the recognition prompt. Review the printed
-transcript manually to assess Urdu/English accuracy.
+lessons use Urdu as the configured transcription language. The trading-term
+recognition prompt is disabled by default because it reduced accuracy in a
+real-audio comparison; enable it only for a deliberate comparison with
+`TRADING_AI_WHISPER_USE_PROMPT=1`. Review the printed transcript manually to
+assess Urdu/English accuracy.
 
 The smoke test runs in a temporary working directory. Its test database,
 extracted audio, frames, and JSON artifacts are removed automatically when it
@@ -45,9 +47,11 @@ baseline transcript or change project defaults. The extra pass takes longer
 and needs more memory. Compare both against the actual audio, ideally with a
 fluent Urdu speaker. The script does not claim an accuracy score.
 
-You can also set `TRADING_AI_WHISPER_LANGUAGE=auto` and
-`TRADING_AI_WHISPER_MODEL=medium` to change the main pipeline settings for a
-separate run. The source video remains read-only and is never copied into the
+You can also set `TRADING_AI_WHISPER_LANGUAGE=auto`,
+`TRADING_AI_WHISPER_MODEL=medium`, and
+`TRADING_AI_WHISPER_BEAM_SIZE=5` to change the main pipeline settings for a
+separate run. The optional prompt setting accepts `1`/ `true` to enable and
+`0`/ `false` to disable; invalid values are rejected. The source video remains read-only and is never copied into the
 repository by this script.
 
 ### Transcript review diagnostics

@@ -1,3 +1,5 @@
+import math
+
 import cv2
 from moviepy import VideoFileClip
 
@@ -32,13 +34,29 @@ def get_video_info(video_path):
         return None
 
     try:
-        info = {
-            "fps": video.get(cv2.CAP_PROP_FPS),
-            "frames": video.get(cv2.CAP_PROP_FRAME_COUNT),
-            "width": video.get(cv2.CAP_PROP_FRAME_WIDTH),
-            "height": video.get(cv2.CAP_PROP_FRAME_HEIGHT),
+        raw_metadata = (
+            video.get(cv2.CAP_PROP_FPS),
+            video.get(cv2.CAP_PROP_FRAME_COUNT),
+            video.get(cv2.CAP_PROP_FRAME_WIDTH),
+            video.get(cv2.CAP_PROP_FRAME_HEIGHT),
+        )
+        try:
+            metadata = tuple(float(value) for value in raw_metadata)
+        except (TypeError, ValueError, OverflowError):
+            metadata = ()
+        if len(metadata) != 4 or any(
+            not math.isfinite(value) or value <= 0 for value in metadata
+        ):
+            print("Video has invalid frame rate, frame count, or dimensions.")
+            return None
+
+        fps, frame_count, width, height = metadata
+        return {
+            "fps": fps,
+            "frames": frame_count,
+            "width": width,
+            "height": height,
         }
-        return info
     finally:
         video.release()
 

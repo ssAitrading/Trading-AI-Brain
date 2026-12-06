@@ -81,3 +81,5 @@ Historical backtesting, performance claims, live alerts, broker integration, and
 
 
 - Human-review update (2026-12-06): the user confirmed listening to the entire available Lesson 2 recovered audio (303.5 seconds). Three focused excerpts previously reviewed by the user were added to the human reference benchmark with their original recovered-audio timestamps and chart-context notes. The missing final ~18 seconds remain intentionally out of scope. This update records listening and excerpt-level confirmation only; it does not claim a full word-for-word transcript correction or exact source-video timecode alignment. No database records or approval statuses were changed.
+
+- Benchmark integrity update (2026-12-06): added `tests/test_teacher_rule_benchmark.py` to check JSONL parseability, required annotation fields, allowed labels, timestamp validity/source-duration bounds, and duplicate spans. GitHub Actions run 628 passed on commit `d95efed4` (2026-12-06). These are data-integrity checks only; the three-example set is still too small and lacks a paired, scored ASR-hypothesis/reference evaluation, so the formal ASR benchmark exit gate remains open.

@@ -126,9 +126,13 @@ Complete and verify one point before marking the next point active. Keep impleme
 
 - [x] Baseline branch and Step 3 acceptance record inspected.
 - [x] Dedicated Step 4 working branch created from the accepted Step 3 base.
-- [x] Existing market-data and signal-engine prototypes inspected.\n- [x] Drafted engine design safeguards for chronological replay, candle availability, multi-timeframe alignment, OHLC ambiguity, auditability, and synthetic acceptance tests.
+- [x] Existing market-data and signal-engine prototypes inspected.
+- [x] Drafted engine design safeguards for chronological replay, candle availability, multi-timeframe alignment, OHLC ambiguity, auditability, and synthetic acceptance tests.
 - [ ] Point 1: select and validate the historical Forex data source (blocked pending written provider permission or paid-provider decision).
-- [ ] Point 2: data validation and preparation (not started; depends on an approved sample).\n- [ ] Point 3: strategy specification and eligibility (not started; executable rules remain incomplete).\n- [ ] Point 4: backtesting engine implementation (design specification drafted in `docs/STEP_4_BACKTEST_ENGINE_SPEC.md`; implementation blocked until Points 1–3 provide approved data/schema/rules).\n- [ ] Points 5–8: not started; depend on the preceding gates.
+- [ ] Point 2: data validation and preparation (not started; depends on an approved sample).
+- [ ] Point 3: strategy specification and eligibility (not started; executable rules remain incomplete).
+- [ ] Point 4: backtesting engine implementation (design specification drafted in `docs/STEP_4_BACKTEST_ENGINE_SPEC.md`; implementation blocked until Points 1–3 provide approved data/schema/rules).
+- [ ] Points 5–8: not started; depend on the preceding gates.
 
 
 ### LSE first-access validation protocol (no key stored in repository)

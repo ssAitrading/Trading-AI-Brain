@@ -90,3 +90,5 @@ Historical backtesting, performance claims, live alerts, broker integration, and
 
 
 - Final software/CI status update (2026-12-06): GitHub Actions run 635 passed module compilation and all 244 unit tests on branch `asr-provider-evaluation`, commit `2ebee7c1dd8832616820b385f48b99e00fd88530`. This confirms automated software checks only; it does not close the human-verified verbatim ASR, local integrated smoke-test, or live-database inspection gates listed in `docs/STEP_3_COMPLETION_READINESS.md`.
+
+- Final local review update (2026-12-06): The user approved Records 1–3 as reviewed Forex observations, not executable trading rules. Record 4 remains rejected. The latest focused strategy-understanding tests passed 46/46, and the integrated smoke test passed all 9 checks. No profitability claim is made.

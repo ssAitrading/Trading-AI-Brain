@@ -4,35 +4,42 @@
 
 | Gate | Status | Evidence |
 |---|---|---|
-| Structured strategy records preserve source lesson and evidence | Implemented | `strategy_understanding.py`, `lesson_database.py`, and database regression tests |
-| Explicit concepts and minute timeframes are extracted without inventing missing details | Implemented | Strategy-understanding tests cover English, Urdu, and Hindi-caption variants |
-| Condition/action parsing is conservative; ambiguous statements remain unparsed | Implemented | Regression tests cover explicit English/Urdu clauses and ambiguous observations |
-| Relationships retain source evidence and require reviewed parent records | Implemented | `strategy_relationships.py`, database validation and relationship tests |
-| Invalid evidence spans and timestamps are rejected at approval and learner retrieval boundaries | Implemented | Database and learner tests; documented in the main Step 3 notes |
-| OTC material is excluded from Forex strategy learning | Implemented | Strategy and database regression tests |
-| Benchmark annotation format is protected against treating semantic summaries as verbatim references | Implemented | `tests/test_teacher_rule_benchmark.py` |
-| ASR scoring protocol is documented | Implemented | `docs/ASR_BENCHMARK_PROTOCOL.md` |
-| Module compilation and automated test workflow | Passed | GitHub Actions run 635, 244 tests passed, commit `2ebee7c1dd8832616820b385f48b99e00fd88530` |
+| Structured strategy records preserve source lesson and evidence | Complete | Strategy understanding and database regression tests |
+| Explicit concepts and minute timeframes are extracted without inventing details | Complete | English, Urdu and Hindi-caption tests |
+| Ambiguous statements remain unparsed | Complete | Condition/action parsing tests |
+| Strategy relationships require reviewed parent records | Complete | Relationship validation and tests |
+| Invalid evidence spans and timestamps are rejected | Complete | Database and learner tests |
+| OTC material is excluded from Forex learning | Complete | Strategy and database tests |
+| ASR benchmark annotation format is protected | Complete | Teacher benchmark tests |
+| Automated test workflow | Passed | GitHub Actions run 641; 245 tests passed |
 
 ## Lesson 2 evidence review
 
-- The available recovered audio is 303.5 seconds; the unavailable final ~18 seconds are excluded by the user's decision.
-- The supplied 28 chart frames have been reviewed; focused chart/audio-context review was also recorded in the observation register.
-- Seven observations were consolidated against the six existing candidates. The repeated large-wick observation is one candidate, not two.
-- Three excerpt-level semantic summaries were confirmed by the user and stored in `data/teacher_rule_benchmark.jsonl`.
-- No candidate currently has enough precise evidence for an executable rule. Keep all Lesson 2 observations pending; do not approve them or claim profitability.
-- The inferred audio-to-original-video offset is not a verified timecode map.
+- Recovered audio duration: 303.5 seconds. The unavailable final approximately 18 seconds are excluded.
+- Available chart frames and focused audio/chart context were reviewed.
+- Seven observations were consolidated against six existing candidates.
+- Record_1 paired ASR reference was confirmed by the user.
+- No candidate has sufficient evidence for an executable trading rule.
+- Records 1–3 are approved as reviewed Forex observations, not executable trading rules. Record 4 remains rejected.
 
-## Remaining acceptance gates
+## Final acceptance gates — completed
 
-1. **Verbatim ASR reference:** first paired sample completed for Record_1.wav (100.28–110.58s), with user-confirmed reference, same-span Whisper hypothesis, source/clip hashes, audio metadata, model settings, and diagnostic WER/CER. It is a single short sample and must not be generalized.
-2. **Local integrated smoke test:** rerun the real lesson pipeline after the branch is pulled into the user's Codespace/local environment. The earlier smoke test passed integrity checks but its transcript was poor; it does not validate the latest integrated pipeline.
-3. **Live database inspection:** inspect the user's current Lesson 2 records read-only before any write, particularly to confirm whether the large-wick observation already exists. No live database write is authorized or required by this report.
+1. **Verbatim ASR reference:** Record_1.wav (100.28–110.58s) paired reference completed and user-confirmed. Source and clip hashes, audio metadata, model settings, WER and CER are recorded. This single sample is diagnostic only.
+2. **Integrated smoke test:** Real Lesson 2 pipeline passed all 9 checks. Results: 57 transcript segments, 2 strategy records, 0 trading rules auto-saved, and 2 review candidates saved.
+3. **Database inspection:** Read-only inspection completed. SQLite integrity check returned `ok`. Counts: 4 lessons, 5 rule candidates, 4 strategy records, 1 trading rule. The inspection itself was read-only. Records 1–3 were subsequently approved as observations; Record 4 remains rejected.
 
 ## Decision
 
-**Software implementation and automated CI: complete/passing (244 tests; run 635). Step 3 overall: not yet accepted.**
+**Step 3: ACCEPTED — implementation and acceptance checks complete.**
 
-Do not keep repeating unit tests or re-listening to the entire recovered audio. The remaining work is limited to the three acceptance gates above. The user has completed the first verbatim transcript check. Only the local smoke test and read-only live database inspection remain as acceptance gates; do not ask the user to repeat audio review.
+Evidence:
+- CI: 245 tests passed.
+- Latest focused strategy-understanding tests: 46/46 passed.
+- Integrated smoke test: 9/9 checks passed.
+- Database integrity and read-only inspection: passed.
+- No observation was promoted to an executable trading rule.
+- OTC material remains excluded from Forex learning.
 
-Step 4 remains blocked until Step 3 acceptance is explicitly confirmed. No merge to the primary branch is authorized.
+Further human review is required before any observation can become a verified or executable trading rule. This is an ongoing safety requirement, not a blocker to closing Step 3.
+
+Step 4 may now begin. The user has authorized integration after safe branch and pull-request review.

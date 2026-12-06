@@ -106,6 +106,7 @@ CONCEPT_PATTERNS = {
         r"(?<!\w)close\s+inside(?!\w)",
         r"کینڈل\s*کلوز",
         r"کندل\s*کلوز",
+        r"رینج\s*کے\s*اندر\s*بند",
         r"कैंडल\s*क्लोज",
         r"क्लोज\s*हुई",
     ),
@@ -183,6 +184,7 @@ CONCEPT_PATTERNS = {
         r"کمپیری?زن",
         r"کمپریزن",
         r"کمپیر",
+        r"کینڈلز?\s*کا\s*موازنہ",
         r"میزر",
         r"तुलना",
         r"कौन\s*सी\s*विक\s*बड़ी",
@@ -363,6 +365,10 @@ URDU_CONDITIONAL_PATTERN = re.compile(
     r"(?P<condition>.+?)\s*(?:،|,)?\s*تو(?=\s)\s*"
     r"(?P<action>.+?)\s*$"
 )
+URDU_OBSERVATION_CONDITIONAL_PATTERN = re.compile(
+    r"^\s*(?P<condition>.+?\s+نظر\s+آنے)\s+پر\s+"
+    r"(?P<action>.+?)\s*$"
+)
 URDU_UNTIL_THEN_PATTERN = re.compile(
     r"^\s*جب تک\s+(?P<condition>.+?)\s+(?:تب|سب) تک\s+"
     r"(?P<action>.+?)\s*$"
@@ -406,6 +412,8 @@ def extract_explicit_rule_structure(rule_text):
         if match:
             break
     parse_status = "explicit_conditional"
+    if match is None:
+        match = URDU_OBSERVATION_CONDITIONAL_PATTERN.match(text)
     if match is None:
         match = URDU_UNTIL_THEN_PATTERN.match(text)
         if match:

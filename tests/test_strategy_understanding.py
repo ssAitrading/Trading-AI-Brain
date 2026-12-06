@@ -180,6 +180,20 @@ class StrategyUnderstandingTests(unittest.TestCase):
         self.assertIsNone(structure["action"])
         self.assertEqual(structure["parse_status"], "unparsed")
 
+    def test_detects_urdu_candle_closing_inside_previous_wick_range(self):
+        concepts = detect_strategy_concepts(
+            "ریڈ کینڈل کی وِک بننے کے بعد اگلی کینڈل کا واپس اس کی رینج کے اندر بند ہونا۔"
+        )
+        self.assertIn("wick_body_behavior", concepts)
+        self.assertIn("candle_close", concepts)
+
+    def test_detects_urdu_candle_high_low_body_comparison(self):
+        concepts = detect_strategy_concepts(
+            "دو کینڈلز کا موازنہ کرتے وقت ان کی ہائی، لو اور باڈی کا الگ الگ جائزہ لینا۔"
+        )
+        self.assertIn("wick_body_behavior", concepts)
+        self.assertIn("wick_comparison", concepts)
+
     def test_unknown_or_empty_text_has_no_concepts(self):
         self.assertEqual(detect_strategy_concepts(""), [])
         self.assertEqual(detect_strategy_concepts(None), [])
@@ -248,6 +262,17 @@ class StrategyUnderstandingTests(unittest.TestCase):
         self.assertEqual(record["source_evidence"]["related_frames"], candidate["related_frames"])
         self.assertTrue(record["eligible_for_strategy_learning"])
         self.assertTrue(record["needs_human_review"])
+
+    def test_extracts_urdu_on_observation_rule_without_to(self):
+        result = extract_explicit_rule_structure(
+            "بڑی وِک نظر آنے پر چارٹ پر اس کے مطابق ایک لیول نشان زد کرنا۔"
+        )
+        self.assertEqual(result["condition"], "بڑی وِک نظر آنے")
+        self.assertEqual(
+            result["action"],
+            "چارٹ پر اس کے مطابق ایک لیول نشان زد کرنا",
+        )
+        self.assertEqual(result["parse_status"], "explicit_conditional")
 
     def test_extracts_explicit_english_condition_and_action(self):
         result = extract_explicit_rule_structure(

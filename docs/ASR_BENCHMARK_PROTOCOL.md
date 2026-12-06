@@ -36,9 +36,9 @@ A semantic summary, paraphrase, cleaned-up trading rule, chart interpretation, o
 
 ## Current status (2026-12-06)
 
-The three entries in `data/teacher_rule_benchmark.jsonl` are user-confirmed semantic summaries of selected excerpts. They are useful for strategy-review context but are explicitly marked `verbatim_transcript_reference: false`. They cannot be scored with WER/CER.
+The three semantic entries remain marked `verbatim_transcript_reference: false` and are not scored with WER/CER.
 
-The available Lesson 2 recovered audio has been listened to in full by the user, and three excerpts were individually reviewed. This does not establish a word-for-word reference transcript. Therefore the paired ASR benchmark remains **not yet available**, and the Step 3 ASR evidence gate remains open.
+A first paired diagnostic sample is recorded for Record_1.wav (source span 100.28–110.58 seconds). The user listened to this exact clip, supplied the Roman Urdu wording, and confirmed its Urdu-script rendering. The same clip was transcribed with faster-whisper 1.2.1, small, CPU int8, Urdu forced, beam size 5, no previous-text conditioning, no-speech threshold disabled, and no prompt. Source/clip SHA-256 and audio metadata are stored. After punctuation/diacritic removal and Urdu-script normalization, this one span scores WER 44.44% (20/45 word edits) and CER 27.59% (48/174 character edits). These scores are diagnostic for one short span only, not representative accuracy claims. Raw Roman Urdu reference and raw ASR hypothesis are preserved.
 
 ## Completion gate
 

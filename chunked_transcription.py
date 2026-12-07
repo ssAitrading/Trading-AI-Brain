@@ -101,6 +101,7 @@ def transcribe_audio_checkpointed(
     else:
         manifest = {
             "audio_duration": duration,
+            "audio_sha256": audio_sha256,
             "chunk_seconds": chunk_seconds,
             "overlap_seconds": float(overlap_seconds),
             "expected_chunks": len(ranges),

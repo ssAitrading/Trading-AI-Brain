@@ -39,6 +39,10 @@ PAGE = """
 let uploadedFilename = "";
 const CHUNK_SIZE = 1048576;
 function sessionKey(file){return "trading-ai-upload:"+[file.name,file.size,file.lastModified].join(":")}
+async function sha256Hex(blob){
+ const digest=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
+ return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+}
 async function apiError(response){let detail=await response.text();try{detail=JSON.parse(detail).detail||detail}catch(_){}throw new Error(detail||"Upload request failed")}
 async function uploadVideo(){
  const file=document.getElementById("video").files[0],status=document.getElementById("status"),progress=document.getElementById("progress");
@@ -58,6 +62,16 @@ async function uploadVideo(){
     body:JSON.stringify({filename:file.name,expected_size:file.size,chunk_size:CHUNK_SIZE})});
    if(!start.ok)await apiError(start);state=await start.json();uploadId=state.upload_id;localStorage.setItem(key,uploadId);
    state.expected_size=file.size;state.missing_chunks=Array.from({length:state.total_chunks},(_,i)=>i);
+  }
+  if(state.received_chunks&&state.received_chunks.length){
+   for(const i of state.received_chunks){
+    const chunk=file.slice(i*CHUNK_SIZE,Math.min((i+1)*CHUNK_SIZE,file.size));
+    const localHash=await sha256Hex(chunk);
+    if(localHash!==state.received_chunk_hashes[String(i)]){
+     localStorage.removeItem(key);
+     throw new Error("Selected file content differs from the saved upload. Press Upload / Resume again to start a fresh upload.");
+    }
+   }
   }
   if(state.status==="completed"){
    const finish=await fetch("/api/uploads/"+uploadId+"/finish",{method:"POST"});if(!finish.ok)await apiError(finish);

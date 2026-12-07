@@ -935,7 +935,12 @@ def get_pending_rule_candidates():
                     and isinstance(transcript[segment_index], dict)
                 ):
                     source_segment = transcript[segment_index]
-                    source_text = source_segment.get("text", "")
+                    # Preserve the context snapshot captured with the candidate.
+                    # Older candidates without a snapshot fall back to the saved
+                    # transcript segment for backward compatibility.
+                    source_text = occurrence.get("transcript_context")
+                    if not isinstance(source_text, str):
+                        source_text = source_segment.get("text", "")
                     occurrence["transcript_context"] = (
                         source_text if isinstance(source_text, str) else ""
                     )

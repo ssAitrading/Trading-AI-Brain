@@ -6,7 +6,7 @@ import uuid
 import streamlit as st
 
 from lesson_job_runner import process_lesson_resumable
-from processing_jobs import initialize_job_store, list_recoverable_jobs
+from processing_jobs import get_job, initialize_job_store, list_recoverable_jobs
 from lesson_processor import restore_lesson_artifacts
 from strategy_relationships import build_relationship_candidate
 from learner_pipeline import build_approved_learning_dataset
@@ -121,6 +121,33 @@ st.caption(
 )
 try:
     initialize_job_store()
+    if processing_job_id:
+        selected_job = get_job(processing_job_id)
+        if selected_job is None:
+            st.warning("The entered Processing Job ID was not found.")
+        else:
+            selected_stages = selected_job.get("stages", [])
+            completed_count = sum(
+                1 for stage in selected_stages if stage.get("status") == "completed"
+            )
+            total_count = len(selected_stages)
+            progress_fraction = (
+                completed_count / total_count if total_count else 0.0
+            )
+            st.write(
+                f"Selected job: {selected_job['status']} — "
+                f"{selected_job.get('current_stage') or 'no active stage'}"
+            )
+            st.progress(progress_fraction)
+            st.caption(f"Completed stages: {completed_count} / {total_count}")
+            if selected_job.get("error"):
+                st.warning(selected_job["error"])
+            for stage in selected_stages:
+                st.write(
+                    f"{stage['stage_order'] + 1}. {stage['stage_name']}: "
+                    f"{stage['status']} (attempts: {stage['attempts']})"
+                )
+
     recoverable_jobs = list_recoverable_jobs()
     if not recoverable_jobs:
         st.info("There are no interrupted or pending lesson jobs.")

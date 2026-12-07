@@ -382,7 +382,8 @@ class LessonDatabaseTests(unittest.TestCase):
             [
                 {"rule_text": "Wait for a confirmed breakout.", "confidence_level": "strong"},
                 {"rule_text": "Possible entry after pullback.", "confidence_level": "review"}
-            ]
+            ],
+            market_type="forex"
         )
 
         with database_connection(self.database_path) as connection:
@@ -519,7 +520,7 @@ class LessonDatabaseTests(unittest.TestCase):
     def test_duplicate_strong_rule_keeps_evidence_from_each_lesson(self):
         rule_text = "Wait for confirmation after a breakout."
         first_lesson = lesson_database.save_lesson_with_rules(
-            "First evidence lesson", [], {}, [],
+            "First evidence lesson", [], {"market_type": "forex"}, [],
             [{
                 "rule_text": rule_text,
                 "confidence_level": "strong",
@@ -529,7 +530,7 @@ class LessonDatabaseTests(unittest.TestCase):
             }]
         )
         second_lesson = lesson_database.save_lesson_with_rules(
-            "Second evidence lesson", [], {}, [],
+            "Second evidence lesson", [], {"market_type": "forex"}, [],
             [{
                 "rule_text": "  WAIT   FOR CONFIRMATION after a breakout. ",
                 "confidence_level": "strong",
@@ -908,7 +909,7 @@ class LessonDatabaseTests(unittest.TestCase):
     def test_duplicate_review_candidate_adds_supporting_evidence_to_existing_rule(self):
         rule_text = "Wait for a confirmed retest before entering."
         first_lesson = lesson_database.save_lesson_with_rules(
-            "Original rule lesson", [], {}, [],
+            "Original rule lesson", [], {"market_type": "forex"}, [],
             [{"rule_text": rule_text, "confidence_level": "strong"}]
         )
         second_lesson = lesson_database.save_lesson_with_rules(
@@ -950,7 +951,7 @@ class LessonDatabaseTests(unittest.TestCase):
     def test_rule_library_summarizes_evidence_without_double_counting_frames(self):
         rule_text = "Wait for a confirmed breakout before entering."
         lesson_id = lesson_database.save_lesson_with_rules(
-            "Rule library lesson", [], {}, [],
+            "Rule library lesson", [], {"market_type": "forex"}, [],
             [{
                 "rule_text": rule_text,
                 "confidence_level": "strong",
@@ -987,7 +988,7 @@ class LessonDatabaseTests(unittest.TestCase):
                 "language_probability": 0.95,
                 "avg_logprob": -0.2
             }],
-            {},
+            {"market_type": "forex"},
             [],
             [{
                 "rule_text": "Wait for the retest candle to close.",
@@ -1525,6 +1526,30 @@ class LessonDatabaseTests(unittest.TestCase):
         with database_connection(self.database_path) as connection:
             count = connection.execute("SELECT COUNT(*) FROM lessons").fetchone()[0]
         self.assertEqual(count, 0)
+
+    def test_unknown_market_does_not_auto_save_strong_rule_to_forex_library(self):
+        lesson_id = lesson_database.save_lesson_with_rules(
+            "Unknown market strong candidate",
+            [],
+            {},
+            [],
+            [{
+                "rule_text": "If price reaches support, wait for confirmation.",
+                "confidence_level": "strong"
+            }]
+        )
+
+        with database_connection(self.database_path) as connection:
+            trading_rule_count = connection.execute(
+                "SELECT COUNT(*) FROM trading_rules"
+            ).fetchone()[0]
+
+        self.assertEqual(trading_rule_count, 0)
+        pending = lesson_database.get_strategy_records("pending")
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["source_lesson_id"], lesson_id)
+        self.assertEqual(pending[0]["strategy"]["market_type"], "unknown")
+        self.assertIsNone(pending[0]["strategy"]["eligible_for_strategy_learning"])
 
     def test_lesson_ingestion_keeps_unspecified_market_context_pending(self):
         lesson_database.save_lesson_with_rules(

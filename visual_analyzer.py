@@ -81,7 +81,9 @@ def extract_frames(
         "total_frames": 0,
         "duration_seconds": 0.0,
         "expected_sample_count": 0,
+        "fixed_interval_sample_count": 0,
         "actual_sample_count": 0,
+        "coverage_basis": "fixed-interval samples across successfully decoded frames",
         "max_sample_gap_seconds": None,
         "coverage_complete": False,
         "limitations": (
@@ -105,6 +107,7 @@ def extract_frames(
         previous_frame = None
         last_saved_timestamp = None
         scene_sample_count = 0
+        fixed_sample_count = 0
         while True:
             success, frame = video.read()
             if not success:
@@ -122,6 +125,8 @@ def extract_frames(
                 scene_sample = score >= scene_threshold and enough_time
 
             if fixed_sample or scene_sample:
+                if fixed_sample:
+                    fixed_sample_count += 1
                 filename = os.path.join(output_folder, f"frame_{frame_number}.jpg")
                 if not cv2.imwrite(filename, frame):
                     raise OSError(f"Could not save extracted frame: {filename}")
@@ -161,10 +166,13 @@ def extract_frames(
             "total_frames": frame_number,
             "duration_seconds": round(duration, 3),
             "expected_sample_count": expected,
+            "fixed_interval_sample_count": fixed_sample_count,
             "actual_sample_count": len(saved_frames),
             "scene_change_sample_count": scene_sample_count,
             "max_sample_gap_seconds": round(max_gap, 3) if max_gap is not None else None,
-            "coverage_complete": bool(frame_number > 0 and saved_frames),
+            "coverage_complete": bool(
+                frame_number > 0 and fixed_sample_count >= expected
+            ),
         })
     finally:
         video.release()

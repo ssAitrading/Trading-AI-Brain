@@ -8,7 +8,12 @@ import os
 import subprocess
 from pathlib import Path
 
-from transcription import transcribe_audio
+
+
+def _transcribe(path):
+    # Lazy import keeps pure checkpoint tests independent of the Whisper runtime.
+    from transcription import transcribe_audio
+    return transcribe_audio(path)
 
 
 def _atomic_json(path, value):
@@ -117,7 +122,7 @@ def transcribe_audio_checkpointed(
                  "-t", str(length), "-vn", "-ac", "1", "-ar", "16000", str(chunk_audio)],
                 check=True, capture_output=True,
             )
-            local_segments = transcribe_audio(str(chunk_audio))
+            local_segments = _transcribe(str(chunk_audio))
             if not isinstance(local_segments, list):
                 raise RuntimeError(f"Transcription chunk {index} returned an invalid result.")
             owned = []

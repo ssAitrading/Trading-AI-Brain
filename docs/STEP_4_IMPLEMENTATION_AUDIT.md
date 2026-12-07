@@ -77,4 +77,4 @@ A further review of `lesson_job_runner.process_lesson_resumable()` found one rec
 
 Regression tests were added for the valid case, missing artifact, corrupt JSON, artifact belonging to another job, missing database lesson, and mismatched database lesson ID.
 
-**Review status:** code and regression tests committed; CI verification for these commits is pending. Runtime validation and the owner's one-video acceptance test remain outstanding.
+**Review status:** code and regression tests committed. GitHub Actions Run 761 passed on commit `5301b8b3e546a7b9cdff47dadcac57156f14692b`: Python compilation passed and all 300 unit tests passed, including the six completed-job integrity regressions. Runtime validation and the owner's one-video acceptance test remain outstanding.

@@ -49,34 +49,34 @@ class CompletedJobIntegrityTests(unittest.TestCase):
         self.assertEqual(verify_completed_job(self.job, self.job_id), self.lesson_id)
         lookup.assert_called_once_with(self.job_id)
 
-    @patch("lesson_job_runner.get_lesson_id_by_processing_job_id", return_value=17)
+    @patch("completed_job_integrity.get_lesson_id_by_processing_job_id", return_value=17)
     def test_missing_final_artifact_is_rejected(self, _lookup):
         self.artifact.unlink()
         with self.assertRaisesRegex(ProcessingJobError, "artifact is missing"):
-            _verify_completed_job(self.job, self.job_id)
+            verify_completed_job(self.job, self.job_id)
 
-    @patch("lesson_job_runner.get_lesson_id_by_processing_job_id", return_value=17)
+    @patch("completed_job_integrity.get_lesson_id_by_processing_job_id", return_value=17)
     def test_corrupt_final_artifact_is_rejected(self, _lookup):
         self.artifact.write_text("{broken", encoding="utf-8")
         with self.assertRaisesRegex(ProcessingJobError, "corrupt"):
-            _verify_completed_job(self.job, self.job_id)
+            verify_completed_job(self.job, self.job_id)
 
-    @patch("lesson_job_runner.get_lesson_id_by_processing_job_id", return_value=17)
+    @patch("completed_job_integrity.get_lesson_id_by_processing_job_id", return_value=17)
     def test_artifact_for_another_job_is_rejected(self, _lookup):
         self.lesson_data["processing_job_id"] = "b" * 32
         self.write_artifact()
         with self.assertRaisesRegex(ProcessingJobError, "does not match"):
-            _verify_completed_job(self.job, self.job_id)
+            verify_completed_job(self.job, self.job_id)
 
-    @patch("lesson_job_runner.get_lesson_id_by_processing_job_id", return_value=None)
+    @patch("completed_job_integrity.get_lesson_id_by_processing_job_id", return_value=None)
     def test_missing_database_lesson_is_rejected(self, _lookup):
         with self.assertRaisesRegex(ProcessingJobError, "database record is missing"):
-            _verify_completed_job(self.job, self.job_id)
+            verify_completed_job(self.job, self.job_id)
 
-    @patch("lesson_job_runner.get_lesson_id_by_processing_job_id", return_value=99)
+    @patch("completed_job_integrity.get_lesson_id_by_processing_job_id", return_value=99)
     def test_mismatched_database_lesson_id_is_rejected(self, _lookup):
         with self.assertRaisesRegex(ProcessingJobError, "database record is missing"):
-            _verify_completed_job(self.job, self.job_id)
+            verify_completed_job(self.job, self.job_id)
 
 
 if __name__ == "__main__":

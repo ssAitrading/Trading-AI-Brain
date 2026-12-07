@@ -4,17 +4,35 @@ import os
 import cv2
 
 
+def _scene_change_score(previous_frame, current_frame):
+    """Return mean grayscale change on a small image; failures are non-fatal."""
+    try:
+        previous = cv2.resize(previous_frame, (64, 36))
+        current = cv2.resize(current_frame, (64, 36))
+        previous = cv2.cvtColor(previous, cv2.COLOR_BGR2GRAY)
+        current = cv2.cvtColor(current, cv2.COLOR_BGR2GRAY)
+        difference = cv2.absdiff(previous, current)
+        return float(cv2.mean(difference)[0])
+    except (cv2.error, TypeError, ValueError, AttributeError, IndexError):
+        # Some codecs/frames cannot be compared. Fixed-interval sampling
+        # remains available and must not fail because adaptive scoring failed.
+        return 0.0
+
+
 def extract_frames(
     video_path,
     output_folder="video_frames",
     interval=5,
     include_metadata=False,
     include_diagnostics=False,
+    adaptive_scene_sampling=True,
+    scene_threshold=18.0,
+    min_scene_gap=1.0,
 ):
-    """Sample frames at a fixed interval and optionally report temporal coverage.
+    """Sample fixed intervals plus visually significant scene changes.
 
-    Diagnostics describe sampling coverage only; they do not claim that every
-    brief chart event or candle change has been visually understood.
+    Scene-change detection improves temporal capture but is not chart
+    interpretation and cannot guarantee that every brief event is captured.
     """
     if isinstance(interval, bool):
         raise ValueError("interval must be a finite number greater than zero")
@@ -24,6 +42,24 @@ def extract_frames(
         raise ValueError("interval must be a finite number greater than zero")
     if not math.isfinite(interval) or interval <= 0:
         raise ValueError("interval must be a finite number greater than zero")
+    if not isinstance(adaptive_scene_sampling, bool):
+        raise ValueError("adaptive_scene_sampling must be a boolean")
+    for value, name, allow_zero in (
+        (scene_threshold, "scene_threshold", False),
+        (min_scene_gap, "min_scene_gap", True),
+    ):
+        if isinstance(value, bool):
+            raise ValueError(f"{name} must be a finite valid number")
+        try:
+            numeric = float(value)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f"{name} must be a finite valid number")
+        if not math.isfinite(numeric) or numeric < 0 or (not allow_zero and numeric == 0):
+            raise ValueError(f"{name} must be a finite valid number")
+        if name == "scene_threshold":
+            scene_threshold = numeric
+        else:
+            min_scene_gap = numeric
 
     os.makedirs(output_folder, exist_ok=True)
     video = cv2.VideoCapture(video_path)
@@ -37,6 +73,10 @@ def extract_frames(
     diagnostics = {
         "status": "incomplete",
         "sampling_interval_seconds": interval,
+        "adaptive_scene_sampling": adaptive_scene_sampling,
+        "scene_threshold": scene_threshold,
+        "minimum_scene_gap_seconds": min_scene_gap,
+        "scene_change_sample_count": 0,
         "fps": None,
         "total_frames": 0,
         "duration_seconds": 0.0,
@@ -44,7 +84,10 @@ def extract_frames(
         "actual_sample_count": 0,
         "max_sample_gap_seconds": None,
         "coverage_complete": False,
-        "limitations": "Fixed-interval samples can miss brief chart events between frames.",
+        "limitations": (
+            "Fixed-interval and visual-change samples can still miss brief chart events; "
+            "scene changes are not proof of chart-event understanding."
+        ),
     }
     try:
         raw_fps = video.get(cv2.CAP_PROP_FPS)
@@ -59,26 +102,50 @@ def extract_frames(
         frame_interval = max(1, round(fps * interval))
         frame_number = 0
         timestamps = []
+        previous_frame = None
+        last_saved_timestamp = None
+        scene_sample_count = 0
         while True:
             success, frame = video.read()
             if not success:
                 break
 
-            if frame_number % frame_interval == 0:
-                timestamp = frame_number / fps
+            timestamp = frame_number / fps
+            fixed_sample = frame_number % frame_interval == 0
+            scene_sample = False
+            if adaptive_scene_sampling and previous_frame is not None:
+                score = _scene_change_score(previous_frame, frame)
+                enough_time = (
+                    last_saved_timestamp is None
+                    or timestamp - last_saved_timestamp >= min_scene_gap
+                )
+                scene_sample = score >= scene_threshold and enough_time
+
+            if fixed_sample or scene_sample:
                 filename = os.path.join(output_folder, f"frame_{frame_number}.jpg")
                 if not cv2.imwrite(filename, frame):
                     raise OSError(f"Could not save extracted frame: {filename}")
 
                 timestamps.append(round(timestamp, 3))
+                if scene_sample and not fixed_sample:
+                    scene_sample_count += 1
                 if include_metadata or include_diagnostics:
                     saved_frames.append({
                         "path": filename,
                         "frame_number": frame_number,
                         "timestamp": round(timestamp, 3),
+                        "sample_reason": (
+                            "fixed_interval_and_scene_change"
+                            if fixed_sample and scene_sample
+                            else "fixed_interval" if fixed_sample
+                            else "scene_change"
+                        ),
                     })
                 else:
                     saved_frames.append(filename)
+                last_saved_timestamp = timestamp
+
+            previous_frame = frame
             frame_number += 1
 
         duration = frame_number / fps
@@ -95,6 +162,7 @@ def extract_frames(
             "duration_seconds": round(duration, 3),
             "expected_sample_count": expected,
             "actual_sample_count": len(saved_frames),
+            "scene_change_sample_count": scene_sample_count,
             "max_sample_gap_seconds": round(max_gap, 3) if max_gap is not None else None,
             "coverage_complete": bool(frame_number > 0 and saved_frames),
         })

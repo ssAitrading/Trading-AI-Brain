@@ -1,3 +1,4 @@
+import hashlib
 import os
 import sys
 import tempfile
@@ -88,6 +89,55 @@ class LessonProcessorTests(unittest.TestCase):
 
         self.assertEqual(len(lesson_files), 2)
         self.assertNotEqual(os.path.dirname(lesson_files[0]), os.path.dirname(lesson_files[1]))
+
+    def test_restore_rejects_video_that_does_not_match_saved_source_fingerprint(self):
+        expected = hashlib.sha256(b"original source video").hexdigest()
+        with open(self.video_path, "wb") as video_file:
+            video_file.write(b"different video")
+        source_lesson = {
+            "video_info": {
+                "lesson_artifacts": {"source_video_sha256": expected}
+            }
+        }
+        with patch.object(lesson_processor, "initialize_database"), \\
+             patch.object(lesson_processor, "get_lesson_evidence", return_value=source_lesson), \\
+             patch.object(lesson_processor, "extract_audio") as extract_audio:
+            success, message = lesson_processor.restore_lesson_artifacts(1, self.video_path)
+        self.assertFalse(success)
+        self.assertIn("does not match", message)
+        extract_audio.assert_not_called()
+
+    def test_restore_fails_closed_for_legacy_lesson_without_source_fingerprint(self):
+        source_lesson = {"video_info": {"lesson_artifacts": {}}}
+        with patch.object(lesson_processor, "initialize_database"), \\
+             patch.object(lesson_processor, "get_lesson_evidence", return_value=source_lesson), \\
+             patch.object(lesson_processor, "extract_audio") as extract_audio:
+            success, message = lesson_processor.restore_lesson_artifacts(1, self.video_path)
+        self.assertFalse(success)
+        self.assertIn("no saved source-video fingerprint", message)
+        extract_audio.assert_not_called()
+
+    def test_restore_accepts_matching_source_video_fingerprint(self):
+        with open(self.video_path, "rb") as video_file:
+            expected = hashlib.sha256(video_file.read()).hexdigest()
+        source_lesson = {
+            "video_info": {
+                "lesson_artifacts": {"source_video_sha256": expected}
+            }
+        }
+        frames = [{"path": "restored/frame.jpg", "timestamp": 0.0}]
+        with patch.object(lesson_processor, "initialize_database"), \\
+             patch.object(lesson_processor, "get_lesson_evidence", return_value=source_lesson), \\
+             patch.object(lesson_processor, "get_video_info", return_value={"fps": 30.0}), \\
+             patch.object(lesson_processor, "extract_audio", return_value=True), \\
+             patch.object(lesson_processor, "extract_frames", return_value=frames), \\
+             patch.object(lesson_processor, "update_lesson_artifacts", return_value=True) as update:
+            success, message = lesson_processor.restore_lesson_artifacts(1, self.video_path)
+        self.assertTrue(success, message)
+        updates = update.call_args.args[1]
+        self.assertEqual(
+            updates["lesson_artifacts"]["source_video_sha256"], expected
+        )
 
     def test_rule_candidates_receive_linked_chart_frame_evidence(self):
         patches = self._patch_pipeline()

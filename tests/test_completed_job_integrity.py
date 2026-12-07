@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import tempfile
@@ -38,6 +39,12 @@ class CompletedJobIntegrityTests(unittest.TestCase):
             "frames": [{"timestamp": 1.0}],
         }
         self.write_artifact()
+        self.refresh_expected_sha256()
+
+    def refresh_expected_sha256(self):
+        self.job["stages"][0]["output"]["lesson_data_sha256"] = hashlib.sha256(
+            self.artifact.read_bytes()
+        ).hexdigest()
 
     def write_artifact(self):
         self.artifact.write_text(
@@ -48,6 +55,25 @@ class CompletedJobIntegrityTests(unittest.TestCase):
     def test_completed_job_requires_matching_artifact_and_database_record(self, lookup):
         self.assertEqual(verify_completed_job(self.job, self.job_id), self.lesson_id)
         lookup.assert_called_once_with(self.job_id)
+
+    @patch("completed_job_integrity.get_lesson_id_by_processing_job_id", return_value=17)
+    def test_valid_json_modified_after_completion_is_rejected_by_checksum(self, _lookup):
+        self.lesson_data["transcript"][0]["text"] = "tampered but valid JSON"
+        self.write_artifact()
+        with self.assertRaisesRegex(ProcessingJobError, "SHA-256 mismatch"):
+            verify_completed_job(self.job, self.job_id)
+
+    @patch("completed_job_integrity.get_lesson_id_by_processing_job_id", return_value=17)
+    def test_missing_artifact_checksum_is_rejected(self, _lookup):
+        self.job["stages"][0]["output"].pop("lesson_data_sha256")
+        with self.assertRaisesRegex(ProcessingJobError, "missing or invalid SHA-256"):
+            verify_completed_job(self.job, self.job_id)
+
+    @patch("completed_job_integrity.get_lesson_id_by_processing_job_id", return_value=17)
+    def test_malformed_artifact_checksum_is_rejected(self, _lookup):
+        self.job["stages"][0]["output"]["lesson_data_sha256"] = "not-a-sha256"
+        with self.assertRaisesRegex(ProcessingJobError, "missing or invalid SHA-256"):
+            verify_completed_job(self.job, self.job_id)
 
     @patch("completed_job_integrity.get_lesson_id_by_processing_job_id", return_value=17)
     def test_missing_final_artifact_is_rejected(self, _lookup):
@@ -65,6 +91,7 @@ class CompletedJobIntegrityTests(unittest.TestCase):
     def test_artifact_for_another_job_is_rejected(self, _lookup):
         self.lesson_data["processing_job_id"] = "b" * 32
         self.write_artifact()
+        self.refresh_expected_sha256()
         with self.assertRaisesRegex(ProcessingJobError, "does not match"):
             verify_completed_job(self.job, self.job_id)
 

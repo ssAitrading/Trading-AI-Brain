@@ -67,6 +67,50 @@ def _sha256_file(path):
     return digest.hexdigest()
 
 
+def summarize_evidence_alignment(linked_transcript):
+    """Summarize temporal links without implying that proximity proves relevance."""
+    counts = {
+        "segments_total": 0,
+        "segments_with_frames": 0,
+        "within_segment": 0,
+        "nearest_fallback": 0,
+        "segments_without_frames": 0,
+    }
+    fallback_offsets = []
+    for segment in linked_transcript if isinstance(linked_transcript, list) else []:
+        if not isinstance(segment, dict):
+            continue
+        counts["segments_total"] += 1
+        related = segment.get("related_frames")
+        if not isinstance(related, list) or not related:
+            counts["segments_without_frames"] += 1
+            continue
+        counts["segments_with_frames"] += 1
+        for frame in related:
+            if not isinstance(frame, dict):
+                continue
+            match_type = frame.get("match_type")
+            if match_type == "within_segment":
+                counts["within_segment"] += 1
+            elif match_type == "nearest_fallback":
+                counts["nearest_fallback"] += 1
+                offset = frame.get("offset_from_segment_midpoint_seconds")
+                if isinstance(offset, (int, float)) and not isinstance(offset, bool):
+                    fallback_offsets.append(abs(float(offset)))
+    counts["fallback_max_abs_offset_seconds"] = (
+        round(max(fallback_offsets), 3) if fallback_offsets else None
+    )
+    counts["fallback_mean_abs_offset_seconds"] = (
+        round(sum(fallback_offsets) / len(fallback_offsets), 3)
+        if fallback_offsets else None
+    )
+    counts["interpretation"] = (
+        "Temporal proximity only; a linked frame does not prove that it depicts "
+        "the chart event described in the speech."
+    )
+    return counts
+
+
 def process_lesson_resumable(
     video_path,
     lesson_name="Trading Lesson",
@@ -206,13 +250,23 @@ def process_lesson_resumable(
         # Persist frame coverage metadata alongside the frame manifest for audit.
         _write_json(output_dir / "frame_coverage.json", frames_result.get("frame_diagnostics", {}))
 
-        linked_result = _run_stage(
-            job_id, "link_evidence",
-            lambda: {"linked_path": _write_json(
-                linked_path, _link_transcript_to_frames(transcript, frames)
-            )}
-        )
+        def link_evidence():
+            linked_segments = _link_transcript_to_frames(transcript, frames)
+            diagnostics = summarize_evidence_alignment(linked_segments)
+            return {
+                "linked_path": _write_json(linked_path, linked_segments),
+                "alignment_diagnostics": diagnostics,
+                "diagnostics_path": _write_json(
+                    output_dir / "evidence_alignment.json", diagnostics
+                ),
+            }
+
+        linked_result = _run_stage(job_id, "link_evidence", link_evidence)
         linked = _read_json(linked_result["linked_path"])
+        alignment_diagnostics = linked_result.get("alignment_diagnostics")
+        if not isinstance(alignment_diagnostics, dict):
+            alignment_diagnostics = summarize_evidence_alignment(linked)
+            _write_json(output_dir / "evidence_alignment.json", alignment_diagnostics)
 
         rules_result = _run_stage(
             job_id, "extract_candidates",

@@ -42,17 +42,74 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _validate_manifest(manifest: dict, session_dir: Path) -> dict:
+    """Validate persisted upload metadata before any field is trusted."""
+    upload_id = manifest.get("upload_id")
+    if (
+        not isinstance(upload_id, str)
+        or not re.fullmatch(r"[a-f0-9]{32}", upload_id)
+        or upload_id != session_dir.name
+    ):
+        raise UploadError("Upload session metadata has an invalid session ID.")
+
+    filename = manifest.get("filename")
+    if not isinstance(filename, str) or _safe_filename(filename) != filename:
+        raise UploadError("Upload session metadata has an invalid filename.")
+
+    expected_size = manifest.get("expected_size")
+    chunk_size = manifest.get("chunk_size")
+    total_chunks = manifest.get("total_chunks")
+    if (
+        isinstance(expected_size, bool) or not isinstance(expected_size, int) or expected_size <= 0
+        or isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size <= 0
+        or isinstance(total_chunks, bool) or not isinstance(total_chunks, int)
+        or total_chunks != (expected_size + chunk_size - 1) // chunk_size
+    ):
+        raise UploadError("Upload session metadata has invalid size or chunk settings.")
+
+    expected_sha256 = manifest.get("expected_sha256")
+    if expected_sha256 is not None and (
+        not isinstance(expected_sha256, str)
+        or not re.fullmatch(r"[a-f0-9]{64}", expected_sha256)
+    ):
+        raise UploadError("Upload session metadata has an invalid expected SHA-256.")
+
+    received = manifest.get("received_chunks")
+    if not isinstance(received, dict):
+        raise UploadError("Upload session chunk metadata is invalid.")
+    for key, digest in received.items():
+        if (
+            not isinstance(key, str) or not key.isdigit()
+            or str(int(key)) != key or not 0 <= int(key) < total_chunks
+            or not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest)
+        ):
+            raise UploadError("Upload session contains invalid received-chunk metadata.")
+
+    status = manifest.get("status")
+    if status not in {"uploading", "completed"}:
+        raise UploadError("Upload session has an invalid status.")
+    if status == "completed":
+        if (
+            manifest.get("final_name") != f"{upload_id}_{filename}"
+            or not isinstance(manifest.get("actual_sha256"), str)
+            or not re.fullmatch(r"[a-f0-9]{64}", manifest["actual_sha256"])
+            or len(received) != total_chunks
+        ):
+            raise UploadError("Completed upload metadata is incomplete or invalid.")
+    return manifest
+
+
 def _read_manifest(session_dir: Path) -> dict:
     path = session_dir / "manifest.json"
     if not path.is_file():
         raise UploadError("Upload session does not exist.")
     try:
         manifest = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise UploadError("Upload session metadata is unreadable.") from exc
     if not isinstance(manifest, dict):
         raise UploadError("Upload session metadata is invalid.")
-    return manifest
+    return _validate_manifest(manifest, session_dir)
 
 
 def create_upload_session(

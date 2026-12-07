@@ -178,14 +178,14 @@ def process_lesson_resumable(
             _write_json(transcript_file, transcript)
 
         def sample_frames():
-            frames = extract_frames(
+            frame_result = extract_frames(
                 video_path, output_folder=str(frames_dir),
                 interval=5, include_metadata=True, include_diagnostics=True
             )
-            if not isinstance(frames_result, dict):
+            if not isinstance(frame_result, dict):
                 raise RuntimeError("Frame extraction did not return coverage diagnostics.")
-            frames = frames_result.get("frames")
-            diagnostics = frames_result.get("diagnostics")
+            frames = frame_result.get("frames")
+            diagnostics = frame_result.get("diagnostics")
             if not isinstance(frames, list) or not frames:
                 raise RuntimeError("No video frames could be extracted.")
             if not isinstance(diagnostics, dict) or diagnostics.get("coverage_complete") is not True:
@@ -203,7 +203,10 @@ def process_lesson_resumable(
         if not isinstance(frames, list) or not frames:
             raise RuntimeError("Saved frame checkpoint is invalid.")
 
-        # Persist frame coverage metadata alongside the frame manifest for audit.\n        _write_json(output_dir / "frame_coverage.json", frames_result.get("frame_diagnostics", {}))\n\n        linked_result = _run_stage(
+        # Persist frame coverage metadata alongside the frame manifest for audit.
+        _write_json(output_dir / "frame_coverage.json", frames_result.get("frame_diagnostics", {}))
+
+        linked_result = _run_stage(
             job_id, "link_evidence",
             lambda: {"linked_path": _write_json(
                 linked_path, _link_transcript_to_frames(transcript, frames)

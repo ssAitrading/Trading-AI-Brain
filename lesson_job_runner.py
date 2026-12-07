@@ -1,0 +1,211 @@
+"""Restartable orchestration for the real lesson-learning pipeline."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+from lesson_database import initialize_database, save_lesson_with_rules
+from lesson_processor import _link_transcript_to_frames
+from processing_jobs import (
+    STAGES, ProcessingJobError, begin_stage, complete_stage, create_job,
+    fail_stage, get_job, resume_job,
+)
+from rule_extractor import extract_rule_candidates
+from transcription import transcribe_audio
+from video_processor import extract_audio, get_video_info
+from visual_analyzer import extract_frames
+
+
+def _write_json(path, value):
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_suffix(target.suffix + ".tmp")
+    with temporary.open("w", encoding="utf-8") as stream:
+        json.dump(value, stream, ensure_ascii=False, indent=2, allow_nan=False)
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(temporary, target)
+    return str(target)
+
+
+def _read_json(path):
+    with open(path, "r", encoding="utf-8") as stream:
+        return json.load(stream)
+
+
+def _run_stage(job_id, stage, operation):
+    current = get_job(job_id)
+    record = next(item for item in current["stages"] if item["stage_name"] == stage)
+    if record["status"] == "completed":
+        output = record.get("output")
+        if not isinstance(output, dict):
+            raise ProcessingJobError(f"Saved output for {stage} is missing or invalid.")
+        return output
+
+    begin_stage(job_id, stage)
+    try:
+        output = operation()
+        if not isinstance(output, dict):
+            raise ProcessingJobError(f"Stage {stage} did not return a checkpoint object.")
+        complete_stage(job_id, stage, output)
+        return output
+    except Exception as error:
+        try:
+            fail_stage(job_id, stage, str(error))
+        except ProcessingJobError:
+            pass
+        raise
+
+
+def process_lesson_resumable(
+    video_path,
+    lesson_name="Trading Lesson",
+    market_type=None,
+    job_id=None,
+):
+    """Run or resume the actual lesson pipeline using durable stage checkpoints.
+
+    The caller may retain job_id and pass it again after an interruption.
+    Completed stages are reused only when their persisted artifacts still exist.
+    """
+    if not isinstance(video_path, str) or not os.path.isfile(video_path):
+        return False, "Video file does not exist.", None
+    if market_type is not None:
+        if not isinstance(market_type, str) or market_type.casefold().strip() not in ("forex", "otc"):
+            return False, "Market type must be forex, otc, or unspecified.", None
+        market_type = market_type.casefold().strip()
+
+    initialize_database()
+    try:
+        if job_id is None:
+            job = create_job(video_path, lesson_name)
+            job_id = job["job_id"]
+        else:
+            job = get_job(job_id)
+            if job is None:
+                return False, "Processing job was not found.", job_id
+            if os.path.abspath(video_path) != job["video_path"]:
+                return False, "Selected video does not match this processing job.", job_id
+            if job["status"] != "completed":
+                resume_job(job_id)
+
+        job = get_job(job_id)
+        if job["status"] == "completed":
+            last = job["stages"][-1].get("output") or {}
+            return True, f"Lesson already completed. Lesson ID: {last.get('lesson_id')}", job_id
+
+        output_dir = Path("lesson_output") / job_id
+        frames_dir = output_dir / "frames"
+        audio_path = output_dir / "lesson_audio.wav"
+        transcript_path = output_dir / "transcript.json"
+        frames_path = output_dir / "frames.json"
+        linked_path = output_dir / "linked_transcript.json"
+        rules_path = output_dir / "rule_candidates.json"
+        lesson_data_path = output_dir / "lesson_data.json"
+        output_dir.mkdir(parents=True, exist_ok=True)
+        frames_dir.mkdir(parents=True, exist_ok=True)
+
+        def inspect():
+            info = get_video_info(video_path)
+            if not isinstance(info, dict):
+                raise RuntimeError("Video could not be opened or metadata is invalid.")
+            return {"video_info": info}
+
+        info = _run_stage(job_id, "inspect_video", inspect)["video_info"]
+
+        def extract_sound():
+            if not extract_audio(video_path, str(audio_path)):
+                raise RuntimeError("Audio extraction failed or the video has no audio.")
+            return {"audio_path": str(audio_path)}
+
+        audio_result = _run_stage(job_id, "extract_audio", extract_sound)
+        audio_file = audio_result["audio_path"]
+        if not os.path.isfile(audio_file):
+            raise RuntimeError("Saved audio checkpoint is missing; refusing to skip extraction.")
+
+        def transcribe():
+            transcript = transcribe_audio(audio_file)
+            if not isinstance(transcript, list) or not transcript:
+                raise RuntimeError("Transcription returned no valid speech segments.")
+            return {"transcript_path": _write_json(transcript_path, transcript),
+                    "segment_count": len(transcript)}
+
+        transcript_result = _run_stage(job_id, "transcribe_audio", transcribe)
+        if not os.path.isfile(transcript_result["transcript_path"]):
+            raise RuntimeError("Saved transcript checkpoint is missing.")
+        transcript = _read_json(transcript_result["transcript_path"])
+        if not isinstance(transcript, list) or not transcript:
+            raise RuntimeError("Saved transcript checkpoint is invalid.")
+
+        def sample_frames():
+            frames = extract_frames(
+                video_path, output_folder=str(frames_dir),
+                interval=10, include_metadata=True
+            )
+            if not isinstance(frames, list) or not frames:
+                raise RuntimeError("No video frames could be extracted.")
+            return {"frames_path": _write_json(frames_path, frames),
+                    "frame_count": len(frames)}
+
+        frames_result = _run_stage(job_id, "extract_frames", sample_frames)
+        if not os.path.isfile(frames_result["frames_path"]):
+            raise RuntimeError("Saved frame checkpoint is missing.")
+        frames = _read_json(frames_result["frames_path"])
+        if not isinstance(frames, list) or not frames:
+            raise RuntimeError("Saved frame checkpoint is invalid.")
+
+        linked_result = _run_stage(
+            job_id, "link_evidence",
+            lambda: {"linked_path": _write_json(
+                linked_path, _link_transcript_to_frames(transcript, frames)
+            )}
+        )
+        linked = _read_json(linked_result["linked_path"])
+
+        rules_result = _run_stage(
+            job_id, "extract_candidates",
+            lambda: {"rules_path": _write_json(
+                rules_path, extract_rule_candidates(linked)
+            )}
+        )
+        rules = _read_json(rules_result["rules_path"])
+
+        video_metadata = dict(info)
+        video_metadata["market_type"] = market_type or "unknown"
+        video_metadata["transcription_review_status"] = "needs_audio_review"
+        video_metadata["lesson_artifacts"] = {
+            "artifact_directory": str(output_dir),
+            "audio_path": audio_file,
+            "lesson_data_path": str(lesson_data_path),
+            "processing_job_id": job_id,
+        }
+
+        def save():
+            lesson_id = save_lesson_with_rules(
+                lesson_name, linked, video_metadata, frames, rules,
+                market_type, processing_job_id=job_id
+            )
+            result = {
+                "lesson_id": lesson_id,
+                "processing_job_id": job_id,
+                "lesson_name": lesson_name,
+                "video": os.path.abspath(video_path),
+                "video_info": video_metadata,
+                "transcript": linked,
+                "frames": frames,
+                "rules": rules,
+                "artifacts": {
+                    "directory": str(output_dir),
+                    "audio": audio_file,
+                    "data": str(lesson_data_path),
+                },
+            }
+            _write_json(lesson_data_path, result)
+            return {"lesson_id": lesson_id, "lesson_data_path": str(lesson_data_path)}
+
+        saved = _run_stage(job_id, "save_lesson", save)
+        return True, f"Lesson processed successfully. Lesson ID: {saved['lesson_id']}", job_id
+
+    except Exception as error:
+        return False, f"Lesson processing paused/failed: {error} (Job ID: {job_id})", job_id

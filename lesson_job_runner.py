@@ -55,7 +55,19 @@ def _nested_json_file_paths(json_path):
             f"JSON stage artifact is unreadable: {json_path}."
         ) from error
 
-    artifact_root = Path(json_path).resolve().parent.parent
+    resolved_json_path = Path(json_path).resolve()
+    artifact_root = next(
+        (
+            parent for parent in resolved_json_path.parents
+            if len(parent.name) == 32
+            and all(character in "0123456789abcdef" for character in parent.name)
+        ),
+        None,
+    )
+    if artifact_root is None:
+        raise ProcessingJobError(
+            "JSON stage artifact is not located inside a recognized job directory."
+        )
     found = set()
 
     def visit(value):

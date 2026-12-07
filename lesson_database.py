@@ -796,6 +796,7 @@ def save_review_candidates(
                     "timestamp_precision": occurrence.get(
                         "timestamp_precision", "unknown"
                     ),
+                    "transcript_context": occurrence.get("transcript_context"),
                     "related_frames": [
                         frame for frame in occurrence.get("related_frames", [])
                         if isinstance(frame, dict)

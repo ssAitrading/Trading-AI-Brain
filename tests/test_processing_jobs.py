@@ -1,3 +1,5 @@
+import hashlib
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -28,6 +30,38 @@ class ProcessingJobTests(unittest.TestCase):
         self.assertEqual(self.job["next_stage"], STAGES[0])
         self.assertEqual(len(self.job["stages"]), len(STAGES))
         self.assertEqual(self.job["completed_stages"], [])
+
+    def test_job_persists_original_video_sha256(self):
+        source = Path(self.temp.name) / "source.mp4"
+        source.write_bytes(b"original video bytes")
+        job = create_job(str(source), "Fingerprint lesson", self.db)
+        expected = hashlib.sha256(b"original video bytes").hexdigest()
+        self.assertEqual(job["source_sha256"], expected)
+
+    def test_legacy_job_store_migrates_source_fingerprint_column(self):
+        legacy_db = str(Path(self.temp.name) / "legacy.sqlite3")
+        with sqlite3.connect(legacy_db) as connection:
+            connection.execute("""
+                CREATE TABLE processing_jobs (
+                    job_id TEXT PRIMARY KEY,
+                    lesson_name TEXT NOT NULL,
+                    video_path TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    current_stage TEXT,
+                    error TEXT,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+        from processing_jobs import initialize_job_store
+        initialize_job_store(legacy_db)
+        with sqlite3.connect(legacy_db) as connection:
+            columns = {
+                row[1] for row in connection.execute(
+                    "PRAGMA table_info(processing_jobs)"
+                ).fetchall()
+            }
+        self.assertIn("source_sha256", columns)
 
     def test_stages_must_run_in_order(self):
         with self.assertRaises(ProcessingJobError):

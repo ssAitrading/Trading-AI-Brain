@@ -37,6 +37,42 @@ def _read_json(path):
         return json.load(stream)
 
 
+def _seal_stage_artifacts(output):
+    """Attach SHA-256 digests to every file-backed stage checkpoint."""
+    sealed = dict(output)
+    digests = {}
+    for key, value in sealed.items():
+        if key.endswith("_path") and isinstance(value, str):
+            path = Path(value)
+            if not path.is_file():
+                raise ProcessingJobError(f"Stage artifact is missing: {key}.")
+            digests[key] = _sha256_file(path)
+    sealed["artifact_sha256"] = digests
+    return sealed
+
+
+def _verify_stage_artifacts(output, stage):
+    """Reject missing, changed, or unsealed files when reusing a completed stage."""
+    paths = {
+        key: value for key, value in output.items()
+        if key.endswith("_path") and isinstance(value, str)
+    }
+    if not paths:
+        return
+    digests = output.get("artifact_sha256")
+    if not isinstance(digests, dict):
+        raise ProcessingJobError(
+            f"Saved artifacts for completed stage {stage} have no integrity checkpoint; restart this job."
+        )
+    for key, path_value in paths.items():
+        expected = digests.get(key)
+        if not isinstance(expected, str) or len(expected) != 64:
+            raise ProcessingJobError(f"Saved artifact checksum for {stage}.{key} is missing or invalid.")
+        path = Path(path_value)
+        if not path.is_file() or _sha256_file(path) != expected:
+            raise ProcessingJobError(f"Saved artifact for completed stage {stage}.{key} is missing or changed.")
+
+
 def _run_stage(job_id, stage, operation):
     current = get_job(job_id)
     record = next(item for item in current["stages"] if item["stage_name"] == stage)
@@ -44,6 +80,7 @@ def _run_stage(job_id, stage, operation):
         output = record.get("output")
         if not isinstance(output, dict):
             raise ProcessingJobError(f"Saved output for {stage} is missing or invalid.")
+        _verify_stage_artifacts(output, stage)
         return output
 
     begin_stage(job_id, stage)
@@ -51,6 +88,7 @@ def _run_stage(job_id, stage, operation):
         output = operation()
         if not isinstance(output, dict):
             raise ProcessingJobError(f"Stage {stage} did not return a checkpoint object.")
+        output = _seal_stage_artifacts(output)
         complete_stage(job_id, stage, output)
         return output
     except Exception as error:

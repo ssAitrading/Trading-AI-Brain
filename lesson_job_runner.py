@@ -68,6 +68,31 @@ def _sha256_file(path):
     return digest.hexdigest()
 
 
+def _validate_resume_source(job, selected_video_path):
+    """Return the original path only when both files match the creation-time fingerprint."""
+    expected = job.get("source_sha256")
+    if not isinstance(expected, str) or len(expected) != 64:
+        raise ProcessingJobError(
+            "This job has no original video fingerprint; safe resume is not "
+            "possible. Start a new job with the original video."
+        )
+    saved_path = job["video_path"]
+    if not os.path.isfile(saved_path):
+        raise ProcessingJobError(
+            "Original video for this job is missing; safe resume is not possible."
+        )
+    if _sha256_file(saved_path) != expected:
+        raise ProcessingJobError(
+            "The original video stored for this job has changed; safe resume "
+            "is not possible."
+        )
+    if _sha256_file(selected_video_path) != expected:
+        raise ProcessingJobError(
+            "Selected video does not match the original source for this job."
+        )
+    return saved_path
+
+
 def _normalize_market_type(market_type):
     """Accept only normal Forex lessons; OTC is intentionally out of scope."""
     if market_type is None:
@@ -104,25 +129,10 @@ def process_lesson_resumable(
             job = get_job(job_id)
             if job is None:
                 return False, "Processing job was not found.", job_id
-            saved_video_path = job["video_path"]
-            expected_source_sha256 = job.get("source_sha256")
-            if not isinstance(expected_source_sha256, str) or len(expected_source_sha256) != 64:
-                return False, (
-                    "This job has no original video fingerprint; safe resume is not "
-                    "possible. Start a new job with the original video."
-                ), job_id
-            if not os.path.isfile(saved_video_path):
-                return False, "Original video for this job is missing; safe resume is not possible.", job_id
-            saved_source_sha256 = _sha256_file(saved_video_path)
-            selected_source_sha256 = _sha256_file(video_path)
-            if saved_source_sha256 != expected_source_sha256:
-                return False, (
-                    "The original video stored for this job has changed; safe resume "
-                    "is not possible."
-                ), job_id
-            if selected_source_sha256 != expected_source_sha256:
-                return False, "Selected video does not match the original source for this job.", job_id
-            video_path = saved_video_path
+            try:
+                video_path = _validate_resume_source(job, video_path)
+            except ProcessingJobError as error:
+                return False, str(error), job_id
             if job["status"] != "completed":
                 resume_job(job_id)
 

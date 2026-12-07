@@ -45,6 +45,30 @@ class StageArtifactIntegrityTests(unittest.TestCase):
                     {"linked_path": str(artifact)}, "link_evidence"
                 )
 
+    def test_transcription_manifest_is_sealed_and_verified(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = Path(directory) / "manifest.json"
+            manifest.write_text('{"completed_chunks":[0]}', encoding="utf-8")
+            sealed = _seal_stage_artifacts(
+                {"checkpoint_manifest": str(manifest)}
+            )
+            self.assertIn("checkpoint_manifest", sealed["artifact_sha256"])
+            _verify_stage_artifacts(sealed, "transcribe_audio")
+            manifest.write_text('{"completed_chunks":[1]}', encoding="utf-8")
+            with self.assertRaisesRegex(ProcessingJobError, "missing or changed"):
+                _verify_stage_artifacts(sealed, "transcribe_audio")
+
+    def test_missing_transcription_manifest_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = Path(directory) / "manifest.json"
+            manifest.write_text("{}", encoding="utf-8")
+            sealed = _seal_stage_artifacts(
+                {"checkpoint_manifest": str(manifest)}
+            )
+            manifest.unlink()
+            with self.assertRaisesRegex(ProcessingJobError, "missing or changed"):
+                _verify_stage_artifacts(sealed, "transcribe_audio")
+
     def test_non_file_checkpoint_needs_no_file_digest(self):
         _verify_stage_artifacts({"video_info": {"duration": 12}}, "inspect_video")
 

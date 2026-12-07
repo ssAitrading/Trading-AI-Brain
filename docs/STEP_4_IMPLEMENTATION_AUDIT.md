@@ -126,3 +126,9 @@ The stage checkpoint hash previously protected the frames/linked-transcript JSON
 Regression tests cover valid chart-image sealing, image modification after sealing, missing images, and path traversal outside the job directory.
 
 **Verification:** GitHub Actions Run 784 passed on commit 35a76ba98c4554e3b8f177d17f1e824d0d9be04b. Python compilation passed and all 318 unit tests passed.
+
+## Completed upload metadata consistency
+
+Completed upload manifests now require a safe deterministic final filename, a valid final SHA-256, all expected chunk records, and consistency between the actual digest and any caller-declared expected digest. Regression tests verify that a tampered final path and a mismatched completed digest are rejected as corrupt metadata.
+
+**Verification:** GitHub Actions Run 787 passed on commit 2b84286d51fd74065c02236cf71bf82adef00f9a. Python compilation passed and all 320 unit tests passed.

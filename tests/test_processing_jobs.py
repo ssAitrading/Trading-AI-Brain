@@ -86,11 +86,10 @@ class ProcessingJobTests(unittest.TestCase):
             validate_job_source(job, str(selected))
 
     def test_resume_source_rejects_legacy_job_without_fingerprint(self):
-        from lesson_job_runner import _validate_resume_source
         source = Path(self.temp.name) / "legacy.mp4"
         source.write_bytes(b"legacy video")
         with self.assertRaisesRegex(ProcessingJobError, "no original video fingerprint"):
-            _validate_resume_source({"video_path": str(source)}, str(source))
+            validate_job_source({"video_path": str(source)}, str(source))
 
     def test_stages_must_run_in_order(self):
         with self.assertRaises(ProcessingJobError):

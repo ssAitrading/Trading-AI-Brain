@@ -616,7 +616,8 @@ class LessonDatabaseTests(unittest.TestCase):
                 "occurrences": [{
                     "start": 4.0,
                     "end": 7.0,
-                    "source_segment_index": 1
+                    "source_segment_index": 1,
+                    "timestamp_precision": "source_segment"
                 }]
             }]
         )
@@ -625,6 +626,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
         self.assertEqual(len(pending), 1)
         occurrence = pending[0]["evidence"]["occurrences"][0]
+        self.assertEqual(occurrence["timestamp_precision"], "source_segment")
         self.assertEqual(
             occurrence["transcript_context"],
             "If price breaks the zone, wait for retest."

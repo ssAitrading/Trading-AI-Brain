@@ -86,3 +86,13 @@ A further integrity gap was identified: matching the job ID and lesson ID does n
 Regression coverage includes a valid JSON artifact modified after completion, missing and malformed digest values, alongside the existing valid, missing-file, corrupt-file, wrong-job, and database mismatch cases.
 
 **Verification:** GitHub Actions Run 766 passed on commit a9ebb3cb8287a97420589a63fcc2df8acab13795. Python compilation passed and all 303 unit tests passed. Runtime validation and the owner's one-video acceptance test remain outstanding.
+
+## File-backed stage checkpoint integrity
+
+A review found that a completed processing stage could be reused after its referenced transcript, frames, linked evidence, rule candidates, or extracted audio file had changed. The stage ledger previously retained file paths but did not bind those files to the completion checkpoint.
+
+The stage runner now records a SHA-256 digest for each file referenced by a returned *_path field when the stage completes. Before reusing a completed stage, it verifies that every referenced file still exists and matches its recorded digest. Missing, changed, or legacy file-backed checkpoints without digests fail closed with a recovery error rather than being silently consumed. Stages that return metadata only do not require file digests.
+
+Regression tests cover valid verification, changed files, missing files, legacy checkpoints without a digest, and metadata-only stages.
+
+**Verification:** GitHub Actions Run 769 passed on commit 1c7d51d723396589e0cb59699815d2cde0d67f75. Python compilation passed and all 308 unit tests passed. Runtime validation and the owner's one-video acceptance test remain outstanding.

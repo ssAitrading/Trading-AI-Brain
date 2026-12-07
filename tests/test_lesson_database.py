@@ -359,7 +359,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
         with self.assertRaises(KeyError):
             lesson_database.save_lesson_with_rules(
-                "Must roll back", [{"text": "Lesson"}], {}, [], invalid_rules
+                "Must roll back", [{"text": "Lesson"}], {}, [], invalid_rules, market_type="forex"
             )
 
         with database_connection(self.database_path) as connection:
@@ -527,7 +527,7 @@ class LessonDatabaseTests(unittest.TestCase):
                 "start": 10.0,
                 "end": 13.0,
                 "related_frames": [{"path": "frames/first.jpg", "timestamp": 11.0}]
-            }]
+            }], market_type="forex"
         )
         second_lesson = lesson_database.save_lesson_with_rules(
             "Second evidence lesson", [], {"market_type": "forex"}, [],
@@ -537,7 +537,7 @@ class LessonDatabaseTests(unittest.TestCase):
                 "start": 25.0,
                 "end": 28.0,
                 "related_frames": [{"path": "frames/second.jpg", "timestamp": 26.0}]
-            }]
+            }], market_type="forex"
         )
 
         with database_connection(self.database_path) as connection:
@@ -795,14 +795,14 @@ class LessonDatabaseTests(unittest.TestCase):
         rule_text = "Wait for a confirmed retest after breakout."
         lesson_database.save_lesson_with_rules(
             "Original duplicate rule", [], {"market_type": "forex"}, [],
-            [{"rule_text": rule_text, "confidence_level": "strong"}]
+            [{"rule_text": rule_text, "confidence_level": "strong"}], market_type="forex"
         )
         lesson_database.save_lesson_with_rules(
             "Duplicate history lesson", [], {
                 "market_type": "forex",
                 "transcription_review_status": "reviewed_against_audio"
             }, [],
-            [{"rule_text": rule_text, "confidence_level": "review"}]
+            [{"rule_text": rule_text, "confidence_level": "review"}], market_type="forex"
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
@@ -910,7 +910,7 @@ class LessonDatabaseTests(unittest.TestCase):
         rule_text = "Wait for a confirmed retest before entering."
         first_lesson = lesson_database.save_lesson_with_rules(
             "Original rule lesson", [], {"market_type": "forex"}, [],
-            [{"rule_text": rule_text, "confidence_level": "strong"}]
+            [{"rule_text": rule_text, "confidence_level": "strong"}], market_type="forex"
         )
         second_lesson = lesson_database.save_lesson_with_rules(
             "Supporting review lesson", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [],
@@ -920,7 +920,7 @@ class LessonDatabaseTests(unittest.TestCase):
                 "start": 30.0,
                 "end": 33.0,
                 "related_frames": [{"path": "frames/supporting.jpg", "timestamp": 31.0}]
-            }]
+            }], market_type="forex"
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
@@ -964,7 +964,7 @@ class LessonDatabaseTests(unittest.TestCase):
                         {"path": "frames/frame2.jpg", "timestamp": 9.0}
                     ]}
                 ]
-            }]
+            }], market_type="forex"
         )
 
         rules = lesson_database.get_trading_rules_with_evidence()
@@ -999,7 +999,7 @@ class LessonDatabaseTests(unittest.TestCase):
                     "source_segment_index": 0,
                     "transcript_context": "Original context snapshot saved with the rule."
                 }]
-            }]
+            }], market_type="forex"
         )
 
         rules = lesson_database.get_trading_rules_with_evidence()
@@ -1100,7 +1100,7 @@ class LessonDatabaseTests(unittest.TestCase):
         rule_text = "Wait for a confirmed retest before entering."
         first_lesson = lesson_database.save_lesson_with_rules(
             "Direct original lesson", [], {}, [],
-            [{"rule_text": rule_text, "confidence_level": "strong"}]
+            [{"rule_text": rule_text, "confidence_level": "strong"}], market_type="forex"
         )
         second_lesson = lesson_database.save_lesson(
             "Direct duplicate lesson", [], {
@@ -1266,7 +1266,7 @@ class LessonDatabaseTests(unittest.TestCase):
                     "confidence_level": "review",
                     "occurrences": [{"source_segment_index": 0}]
                 }
-            ]
+            ], market_type="forex"
         )
 
         saved_rules = lesson_database.get_trading_rules_with_evidence()
@@ -1333,7 +1333,7 @@ class LessonDatabaseTests(unittest.TestCase):
                         "transcription_diagnostics": ["invalid-diagnostics"]
                     }]
                 }
-            ]
+            ], market_type="forex"
         )
 
         saved_rules = lesson_database.get_trading_rules_with_evidence()
@@ -1364,7 +1364,7 @@ class LessonDatabaseTests(unittest.TestCase):
                     "confidence_level": "review",
                     "rule_text": "If price breaks resistance, watch momentum."
                 }
-            ]
+            ], market_type="forex"
         )
 
         with database_connection(self.database_path) as connection:

@@ -118,3 +118,11 @@ A further upload regression test tampers with an individual received chunk after
 Finalization now catches filesystem errors when a chunk recorded in the manifest is missing or unreadable and returns a controlled UploadError. It removes the partial assembly file and does not publish an incomplete video. Regression coverage verifies the failure is clean and leaves no final video or assembly artifact.
 
 **Verification:** GitHub Actions Run 781 passed on commit 6c2df65b2c667fa8e781ecaabe67b511fb7bdf27. Python compilation passed and all 315 unit tests passed.
+
+## Nested chart-image checkpoint integrity
+
+The stage checkpoint hash previously protected the frames/linked-transcript JSON but did not independently protect image files referenced from those JSON records. The stage integrity helper now walks nested JSON path references, requires each referenced file to exist inside the current job's artifact directory, and stores/verifies its SHA-256 digest as part of the stage checkpoint. This covers extracted chart images referenced by frame, transcript-link, and candidate artifacts without allowing a nested path to escape the job directory.
+
+Regression tests cover valid chart-image sealing, image modification after sealing, missing images, and path traversal outside the job directory.
+
+**Verification:** GitHub Actions Run 784 passed on commit 35a76ba98c4554e3b8f177d17f1e824d0d9be04b. Python compilation passed and all 318 unit tests passed.

@@ -158,11 +158,24 @@ def process_lesson_resumable(
         transcript_result = _run_stage(job_id, "transcribe_audio", transcribe)
         if transcript_result.get("coverage_complete") is not True:
             raise RuntimeError("Audio transcription coverage is not confirmed complete.")
-        if not os.path.isfile(transcript_result["transcript_path"]):
-            raise RuntimeError("Saved transcript checkpoint is missing.")
-        transcript = _read_json(transcript_result["transcript_path"])
+        transcript_file = transcript_result["transcript_path"]
+        transcript = None
+        if os.path.isfile(transcript_file):
+            try:
+                transcript = _read_json(transcript_file)
+            except (OSError, json.JSONDecodeError):
+                transcript = None
         if not isinstance(transcript, list) or not transcript:
-            raise RuntimeError("Saved transcript checkpoint is invalid.")
+            # The aggregate JSON can be rebuilt from individually completed
+            # audio chunks without running Whisper again.
+            rebuilt = transcribe_audio_checkpointed(
+                audio_file, output_dir / "transcription_checkpoints",
+                chunk_seconds=60, overlap_seconds=3
+            )
+            if rebuilt.get("coverage_complete") is not True or not rebuilt["transcript"]:
+                raise RuntimeError("Saved transcript is invalid and chunk checkpoints cannot rebuild it.")
+            transcript = rebuilt["transcript"]
+            _write_json(transcript_file, transcript)
 
         def sample_frames():
             frames = extract_frames(

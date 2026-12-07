@@ -102,6 +102,23 @@ class StageArtifactIntegrityTests(unittest.TestCase):
             with self.assertRaisesRegex(ProcessingJobError, "Nested stage artifact"):
                 _seal_stage_artifacts({"frames_path": str(frames_json)})
 
+    def test_nested_chart_image_cannot_reference_another_job_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "lesson_output"
+            job_dir = root / ("d" * 32)
+            other_job = root / ("e" * 32)
+            job_dir.mkdir(parents=True)
+            other_job.mkdir(parents=True)
+            foreign_frame = other_job / "frame.jpg"
+            foreign_frame.write_bytes(b"another job's chart")
+            frames_json = job_dir / "frames.json"
+            frames_json.write_text(
+                json.dumps([{"path": str(foreign_frame), "timestamp": 0.0}]),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ProcessingJobError, "escapes its job directory"):
+                _seal_stage_artifacts({"frames_path": str(frames_json)})
+
     def test_nested_chart_image_path_cannot_escape_job_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             job_dir = Path(directory) / "lesson_output" / ("c" * 32)

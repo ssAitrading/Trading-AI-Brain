@@ -72,6 +72,17 @@ class ResumableUploadTests(unittest.TestCase):
         with self.assertRaises(UploadError):
             finalize_upload(self.root, self.videos, session["upload_id"])
 
+    def test_finalize_rejects_tampered_received_chunk(self):
+        session, data = self.make_session()
+        receive_upload_chunk(self.root, session["upload_id"], 0, data[:4])
+        receive_upload_chunk(self.root, session["upload_id"], 1, data[4:8])
+        receive_upload_chunk(self.root, session["upload_id"], 2, data[8:])
+        chunk_path = self.root / session["upload_id"] / "chunk_00000001.bin"
+        chunk_path.write_bytes(b"XXXX")
+        with self.assertRaisesRegex(UploadError, "failed integrity verification"):
+            finalize_upload(self.root, self.videos, session["upload_id"])
+        self.assertFalse(list(self.videos.glob("*.mp4")) if self.videos.exists() else [])
+
     def test_finalize_rejects_wrong_expected_hash(self):
         session = create_upload_session(
             self.root, "teacher.mp4", 4, chunk_size=4, expected_sha256="0" * 64

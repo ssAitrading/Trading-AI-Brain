@@ -45,9 +45,13 @@
 - [x] Major gaps and implementation order recorded.
 - [x] Resumable upload primitives added and wired into the `upload_server.py` browser upload route, including resume/status/finalize endpoints.
 - [x] GitHub Actions passed after the upload API integration and syntax check (run 647).
-- [x] Durable processing job/stage ledger implemented and tested.\n- [x] Real lesson stages orchestrated through durable checkpoints; Streamlit accepts a Job ID for recovery.\n- [x] Final lesson database write keyed by processing job to prevent duplicate lesson rows on retry.
-- [x] Per-chunk audio transcription checkpoints, exact-audio fingerprinting, overlap ownership, and complete chunk-coverage gate implemented.\n- [ ] Runtime validation of long Urdu audio, boundary wording, and recovery after an interrupted transcription.
-- [x] Timestamped frame sampling diagnostics, denser 5-second baseline sampling, and coverage gate implemented.\n- [ ] Runtime validation and adaptive capture of brief chart changes/scene transitions.
+- [x] Durable processing job/stage ledger implemented and tested.
+- [x] Real lesson stages orchestrated through durable checkpoints; Streamlit accepts a Job ID for recovery.
+- [x] Final lesson database write keyed by processing job to prevent duplicate lesson rows on retry.
+- [x] Per-chunk audio transcription checkpoints, exact-audio fingerprinting, overlap ownership, and complete chunk-coverage gate implemented.
+- [ ] Runtime validation of long Urdu audio, boundary wording, and recovery after an interrupted transcription.
+- [x] Timestamped frame sampling diagnostics, denser 5-second baseline sampling, and coverage gate implemented.
+- [ ] Runtime validation and adaptive capture of brief chart changes/scene transitions.
 - [ ] Evidence-grounded multimodal candidate extraction.
 - [ ] Versioned candidate review and user-facing progress UI.
 - [ ] Internal regression and safety checks.

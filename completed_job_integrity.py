@@ -1,5 +1,7 @@
 """Integrity checks for jobs whose processing ledger says they completed."""
+import hashlib
 import json
+import re
 from pathlib import Path
 
 from lesson_database import get_lesson_id_by_processing_job_id
@@ -32,13 +34,21 @@ def verify_completed_job(job, job_id):
     if not expected_path.is_file():
         raise ProcessingJobError("Completed lesson artifact is missing; integrity check failed.")
 
+    expected_sha256 = output.get("lesson_data_sha256")
+    if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
+        raise ProcessingJobError("Completed lesson artifact has a missing or invalid SHA-256 checkpoint.")
+
     try:
         with expected_path.open("r", encoding="utf-8") as stream:
             lesson_data = json.load(stream)
+        digest = hashlib.sha256(expected_path.read_bytes()).hexdigest()
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ProcessingJobError(
             "Completed lesson artifact is unreadable or corrupt; integrity check failed."
         ) from error
+
+    if digest != expected_sha256:
+        raise ProcessingJobError("Completed lesson artifact SHA-256 mismatch; integrity check failed.")
 
     if (
         not isinstance(lesson_data, dict)

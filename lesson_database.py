@@ -439,6 +439,25 @@ def set_transcription_review_status(lesson_id, reviewed_against_audio):
         connection.close()
 
 
+
+def get_lesson_id_by_processing_job_id(processing_job_id):
+    """Return the persisted lesson ID for a processing job, or None."""
+    if not isinstance(processing_job_id, str) or not processing_job_id.strip():
+        raise ValueError("processing_job_id must be a non-empty string")
+
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            "SELECT id FROM lessons WHERE processing_job_id = ?",
+            (processing_job_id,),
+        )
+        row = cursor.fetchone()
+        return row[0] if row is not None else None
+    finally:
+        connection.close()
+
+
 def get_all_lessons():
     connection = connect_db()
     cursor = connection.cursor()

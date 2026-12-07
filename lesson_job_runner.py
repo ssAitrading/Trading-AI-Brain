@@ -37,26 +37,31 @@ def _read_json(path):
         return json.load(stream)
 
 
+def _stage_artifact_paths(output):
+    """Return all file-backed checkpoints, including the transcription manifest."""
+    return {
+        key: value for key, value in output.items()
+        if (key.endswith("_path") or key == "checkpoint_manifest")
+        and isinstance(value, str)
+    }
+
+
 def _seal_stage_artifacts(output):
     """Attach SHA-256 digests to every file-backed stage checkpoint."""
     sealed = dict(output)
     digests = {}
-    for key, value in sealed.items():
-        if key.endswith("_path") and isinstance(value, str):
-            path = Path(value)
-            if not path.is_file():
-                raise ProcessingJobError(f"Stage artifact is missing: {key}.")
-            digests[key] = _sha256_file(path)
+    for key, value in _stage_artifact_paths(sealed).items():
+        path = Path(value)
+        if not path.is_file():
+            raise ProcessingJobError(f"Stage artifact is missing: {key}.")
+        digests[key] = _sha256_file(path)
     sealed["artifact_sha256"] = digests
     return sealed
 
 
 def _verify_stage_artifacts(output, stage):
     """Reject missing, changed, or unsealed files when reusing a completed stage."""
-    paths = {
-        key: value for key, value in output.items()
-        if key.endswith("_path") and isinstance(value, str)
-    }
+    paths = _stage_artifact_paths(output)
     if not paths:
         return
     digests = output.get("artifact_sha256")

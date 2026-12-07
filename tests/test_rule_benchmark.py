@@ -67,8 +67,25 @@ class RuleBenchmarkTests(unittest.TestCase):
             "annotation_type": "semantic_rule_summary",
             "verbatim_transcript_reference": False,
         }
-        with self.assertRaisesRegex(ValueError, "not verbatim transcript text"):
+        with self.assertRaisesRegex(ValueError, "must explicitly be"):
             validate_record(record, 1)
+
+    def test_untyped_text_and_unverified_reference_are_rejected(self):
+        base = {
+            "source": "teacher-video",
+            "text": "If price reaches support, wait for confirmation.",
+            "label": "rule_candidate",
+        }
+        with self.assertRaisesRegex(ValueError, "must explicitly be"):
+            validate_record(base, 1)
+
+        unverified = {
+            **base,
+            "annotation_type": "verbatim_transcript_sample",
+            "verbatim_transcript_reference": False,
+        }
+        with self.assertRaisesRegex(ValueError, "must be true"):
+            validate_record(unverified, 2)
 
     def test_benchmark_with_only_summaries_and_diagnostics_fails_clearly(self):
         rows = [

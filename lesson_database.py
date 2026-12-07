@@ -774,6 +774,9 @@ def save_review_candidates(
                     "end": occurrence["end"],
                     "source_segment_index": segment_index,
                     "sentence_index": occurrence.get("sentence_index"),
+                    "timestamp_precision": occurrence.get(
+                        "timestamp_precision", "unknown"
+                    ),
                     "related_frames": [
                         frame for frame in occurrence.get("related_frames", [])
                         if isinstance(frame, dict)
@@ -787,6 +790,7 @@ def save_review_candidates(
                     "source_segment_index", clean_occurrences[0]["source_segment_index"]
                 ),
                 "sentence_index": candidate.get("sentence_index"),
+                "timestamp_precision": candidate.get("timestamp_precision", "unknown"),
                 "related_frames": candidate.get("related_frames", []),
                 "occurrences": clean_occurrences,
                 "review_only": True,

@@ -6,6 +6,7 @@ import uuid
 import streamlit as st
 
 from lesson_job_runner import process_lesson_resumable
+from processing_jobs import initialize_job_store, list_recoverable_jobs
 from lesson_processor import restore_lesson_artifacts
 from strategy_relationships import build_relationship_candidate
 from learner_pipeline import build_approved_learning_dataset
@@ -112,6 +113,44 @@ if uploaded_file is not None:
                 st.error(f"Could not process uploaded lesson: {error}")
 
 st.divider()
+st.divider()
+st.header("♻️ Processing Jobs & Recovery")
+st.caption(
+    "Check the saved progress of interrupted lessons. To resume, copy the Job ID "
+    "into the upload section above and select the exact same original video again."
+)
+try:
+    initialize_job_store()
+    recoverable_jobs = list_recoverable_jobs()
+    if not recoverable_jobs:
+        st.info("There are no interrupted or pending lesson jobs.")
+    else:
+        for job in recoverable_jobs:
+            with st.expander(
+                f"{job['lesson_name']} — {job['status']} — {job.get('current_stage') or 'waiting'}"
+            ):
+                st.code(job["job_id"])
+                completed = job.get("completed_stages", [])
+                st.write(
+                    f"Completed stages: {len(completed)} / "
+                    f"{len(job.get('stages', []))}"
+                )
+                if completed:
+                    st.caption("Completed: " + ", ".join(completed))
+                for stage in job.get("stages", []):
+                    st.write(
+                        f"{stage['stage_order'] + 1}. {stage['stage_name']}: "
+                        f"{stage['status']} (attempts: {stage['attempts']})"
+                    )
+                if job.get("error"):
+                    st.warning(job["error"])
+                st.caption(
+                    "Resume requires the identical source video; completed checkpoints "
+                    "are retained and incomplete stages are retried."
+                )
+except Exception as error:
+    st.warning(f"Could not load processing job status: {error}")
+
 st.header("🎧 Transcript Quality Review")
 st.caption(
     "A successful video-processing run confirms pipeline integrity, not transcript accuracy. "

@@ -46,16 +46,68 @@ def _stage_artifact_paths(output):
     }
 
 
+def _nested_json_file_paths(json_path):
+    """Find frame/image file references stored inside a JSON artifact."""
+    try:
+        payload = _read_json(json_path)
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise ProcessingJobError(
+            f"JSON stage artifact is unreadable: {json_path}."
+        ) from error
+
+    artifact_root = Path(json_path).resolve().parent.parent
+    found = set()
+
+    def visit(value):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if key == "path" and isinstance(child, str) and child.strip():
+                    candidate = Path(child).resolve()
+                    try:
+                        candidate.relative_to(artifact_root)
+                    except ValueError as error:
+                        raise ProcessingJobError(
+                            "Nested stage artifact path escapes its job directory."
+                        ) from error
+                    found.add(str(candidate))
+                else:
+                    visit(child)
+        elif isinstance(value, list):
+            for child in value:
+                visit(child)
+
+    visit(payload)
+    return sorted(found)
+
+
+def _collect_nested_artifact_digests(paths):
+    nested = {}
+    for key, value in paths.items():
+        artifact = Path(value)
+        if artifact.suffix.lower() != ".json":
+            continue
+        for nested_path in _nested_json_file_paths(artifact):
+            nested_file = Path(nested_path)
+            if not nested_file.is_file():
+                raise ProcessingJobError(
+                    f"Nested stage artifact referenced by {key} is missing."
+                )
+            nested[nested_path] = _sha256_file(nested_file)
+    return nested
+
+
 def _seal_stage_artifacts(output):
-    """Attach SHA-256 digests to every file-backed stage checkpoint."""
+    """Attach SHA-256 digests to stage files and nested chart-image artifacts."""
     sealed = dict(output)
+    paths = _stage_artifact_paths(sealed)
     digests = {}
-    for key, value in _stage_artifact_paths(sealed).items():
+    for key, value in paths.items():
         path = Path(value)
         if not path.is_file():
             raise ProcessingJobError(f"Stage artifact is missing: {key}.")
         digests[key] = _sha256_file(path)
     sealed["artifact_sha256"] = digests
+    sealed["nested_artifact_sha256"] = _collect_nested_artifact_digests(paths)
     return sealed
 
 
@@ -76,6 +128,17 @@ def _verify_stage_artifacts(output, stage):
         path = Path(path_value)
         if not path.is_file() or _sha256_file(path) != expected:
             raise ProcessingJobError(f"Saved artifact for completed stage {stage}.{key} is missing or changed.")
+
+    expected_nested = output.get("nested_artifact_sha256")
+    if not isinstance(expected_nested, dict):
+        raise ProcessingJobError(
+            f"Nested artifacts for completed stage {stage} have no integrity checkpoint; restart this job."
+        )
+    actual_nested = _collect_nested_artifact_digests(paths)
+    if actual_nested != expected_nested:
+        raise ProcessingJobError(
+            f"Nested chart/image artifacts for completed stage {stage} are missing or changed."
+        )
 
 
 def _run_stage(job_id, stage, operation):

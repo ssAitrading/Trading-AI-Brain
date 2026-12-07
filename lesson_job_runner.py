@@ -12,7 +12,7 @@ from lesson_database import initialize_database, save_lesson_with_rules
 from lesson_processor import _link_transcript_to_frames
 from processing_jobs import (
     STAGES, ProcessingJobError, begin_stage, complete_stage, create_job,
-    fail_stage, get_job, resume_job,
+    fail_stage, get_job, resume_job, validate_job_source,
 )
 from rule_extractor import extract_rule_candidates
 from video_processor import extract_audio, get_video_info
@@ -68,31 +68,6 @@ def _sha256_file(path):
     return digest.hexdigest()
 
 
-def _validate_resume_source(job, selected_video_path):
-    """Return the original path only when both files match the creation-time fingerprint."""
-    expected = job.get("source_sha256")
-    if not isinstance(expected, str) or len(expected) != 64:
-        raise ProcessingJobError(
-            "This job has no original video fingerprint; safe resume is not "
-            "possible. Start a new job with the original video."
-        )
-    saved_path = job["video_path"]
-    if not os.path.isfile(saved_path):
-        raise ProcessingJobError(
-            "Original video for this job is missing; safe resume is not possible."
-        )
-    if _sha256_file(saved_path) != expected:
-        raise ProcessingJobError(
-            "The original video stored for this job has changed; safe resume "
-            "is not possible."
-        )
-    if _sha256_file(selected_video_path) != expected:
-        raise ProcessingJobError(
-            "Selected video does not match the original source for this job."
-        )
-    return saved_path
-
-
 def _normalize_market_type(market_type):
     """Accept only normal Forex lessons; OTC is intentionally out of scope."""
     if market_type is None:
@@ -130,7 +105,7 @@ def process_lesson_resumable(
             if job is None:
                 return False, "Processing job was not found.", job_id
             try:
-                video_path = _validate_resume_source(job, video_path)
+                video_path = validate_job_source(job, video_path)
             except ProcessingJobError as error:
                 return False, str(error), job_id
             if job["status"] != "completed":

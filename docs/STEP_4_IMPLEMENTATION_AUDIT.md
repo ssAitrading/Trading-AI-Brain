@@ -132,3 +132,7 @@ Regression tests cover valid chart-image sealing, image modification after seali
 Completed upload manifests now require a safe deterministic final filename, a valid final SHA-256, all expected chunk records, and consistency between the actual digest and any caller-declared expected digest. Regression tests verify that a tampered final path and a mismatched completed digest are rejected as corrupt metadata.
 
 **Verification:** GitHub Actions Run 787 passed on commit 2b84286d51fd74065c02236cf71bf82adef00f9a. Python compilation passed and all 320 unit tests passed.
+
+A follow-up boundary review tightened nested artifact containment: referenced chart images must now resolve inside the exact 32-character processing-job directory, not merely somewhere under the shared `lesson_output` parent. This prevents one job from referencing another job's frame files. Regression coverage includes cross-job path isolation.
+
+**Verification:** GitHub Actions Run 792 passed on commit 3b42c91ade17464e35c4b53b3da6d77ceef7d79d. Python compilation passed and all 321 unit tests passed.

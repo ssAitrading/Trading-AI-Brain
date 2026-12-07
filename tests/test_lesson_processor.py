@@ -377,7 +377,7 @@ class LessonProcessorTests(unittest.TestCase):
     def test_json_export_failure_reports_database_save_as_success(self):
         patches = self._patch_pipeline()
         with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], \
-             patch("builtins.open", side_effect=OSError("disk full")):
+             patch("lesson_processor.json.dump", side_effect=OSError("disk full")):
             success, message = lesson_processor.process_lesson(self.video_path)
 
         self.assertTrue(success)

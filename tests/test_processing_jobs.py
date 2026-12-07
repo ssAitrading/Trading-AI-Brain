@@ -14,6 +14,7 @@ from processing_jobs import (
     get_job,
     list_recoverable_jobs,
     resume_job,
+    validate_job_source,
 )
 
 
@@ -64,14 +65,13 @@ class ProcessingJobTests(unittest.TestCase):
         self.assertIn("source_sha256", columns)
 
     def test_resume_source_rejects_changed_original_file(self):
-        from lesson_job_runner import _validate_resume_source
         source = Path(self.temp.name) / "source.mp4"
         source.write_bytes(b"original video")
         fingerprint = hashlib.sha256(b"original video").hexdigest()
         job = {"video_path": str(source), "source_sha256": fingerprint}
         source.write_bytes(b"replaced video!")
         with self.assertRaisesRegex(ProcessingJobError, "original video stored"):
-            _validate_resume_source(job, str(source))
+            validate_job_source(job, str(source))
 
     def test_resume_source_rejects_different_reselected_video(self):
         from lesson_job_runner import _validate_resume_source

@@ -1,3 +1,4 @@
+import json
 import math
 import os
 import uuid
@@ -173,6 +174,61 @@ else:
             st.audio(audio_path)
         else:
             st.warning("Original extracted audio is not available at its saved path.")
+
+        artifact_directory = (
+            artifact_info.get("artifact_directory")
+            if isinstance(artifact_info, dict)
+            else None
+        )
+        if isinstance(artifact_directory, str) and artifact_directory:
+            artifact_root = os.path.abspath(artifact_directory)
+            allowed_root = os.path.abspath("lesson_output")
+            if os.path.commonpath([artifact_root, allowed_root]) == allowed_root:
+                with st.expander("Video processing coverage and evidence alignment"):
+                    for report_name, title in (
+                        ("frame_coverage.json", "Chart-frame sampling"),
+                        ("evidence_alignment.json", "Speech/frame timestamp links"),
+                    ):
+                        report_path = os.path.join(artifact_root, report_name)
+                        if not os.path.isfile(report_path):
+                            st.info(f"{title}: report not available for this lesson.")
+                            continue
+                        try:
+                            with open(report_path, "r", encoding="utf-8") as report_file:
+                                report = json.load(report_file)
+                            if not isinstance(report, dict):
+                                raise ValueError("Report must contain a JSON object.")
+                        except (OSError, json.JSONDecodeError, ValueError):
+                            st.warning(f"{title}: report is unreadable.")
+                            continue
+
+                        st.markdown(f"**{title}**")
+                        if report_name == "frame_coverage.json":
+                            st.write(
+                                f"Status: {report.get('status', 'unknown')} | "
+                                f"Frames saved: {report.get('actual_sample_count', 'unknown')} | "
+                                f"Sampling interval: {report.get('sampling_interval_seconds', 'unknown')} sec | "
+                                f"Maximum gap: {report.get('max_sample_gap_seconds', 'unknown')} sec"
+                            )
+                            st.caption(report.get(
+                                "limitations",
+                                "Fixed-interval sampling may miss brief chart events."
+                            ))
+                        else:
+                            st.write(
+                                f"Speech segments: {report.get('segments_total', 0)} | "
+                                f"With frames: {report.get('segments_with_frames', 0)} | "
+                                f"Without frames: {report.get('segments_without_frames', 0)}"
+                            )
+                            st.write(
+                                f"Within speech interval: {report.get('within_segment', 0)} | "
+                                f"Nearest-frame fallback: {report.get('nearest_fallback', 0)} | "
+                                f"Maximum fallback offset: {report.get('fallback_max_abs_offset_seconds', 'unknown')} sec"
+                            )
+                            st.caption(report.get(
+                                "interpretation",
+                                "Timestamp proximity does not prove semantic chart relevance."
+                            ))
 
         transcript_segments = transcript_evidence.get("transcript", [])
         st.caption(f"Saved transcript segments: {len(transcript_segments)}")

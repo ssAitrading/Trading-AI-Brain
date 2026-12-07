@@ -99,9 +99,11 @@ class LessonProcessorTests(unittest.TestCase):
                 "lesson_artifacts": {"source_video_sha256": expected}
             }
         }
-        with patch.object(lesson_processor, "initialize_database"), \\
-             patch.object(lesson_processor, "get_lesson_evidence", return_value=source_lesson), \\
-             patch.object(lesson_processor, "extract_audio") as extract_audio:
+        with (
+            patch.object(lesson_processor, "initialize_database"),
+            patch.object(lesson_processor, "get_lesson_evidence", return_value=source_lesson),
+            patch.object(lesson_processor, "extract_audio") as extract_audio,
+        ):
             success, message = lesson_processor.restore_lesson_artifacts(1, self.video_path)
         self.assertFalse(success)
         self.assertIn("does not match", message)
@@ -109,9 +111,11 @@ class LessonProcessorTests(unittest.TestCase):
 
     def test_restore_fails_closed_for_legacy_lesson_without_source_fingerprint(self):
         source_lesson = {"video_info": {"lesson_artifacts": {}}}
-        with patch.object(lesson_processor, "initialize_database"), \\
-             patch.object(lesson_processor, "get_lesson_evidence", return_value=source_lesson), \\
-             patch.object(lesson_processor, "extract_audio") as extract_audio:
+        with (
+            patch.object(lesson_processor, "initialize_database"),
+            patch.object(lesson_processor, "get_lesson_evidence", return_value=source_lesson),
+            patch.object(lesson_processor, "extract_audio") as extract_audio,
+        ):
             success, message = lesson_processor.restore_lesson_artifacts(1, self.video_path)
         self.assertFalse(success)
         self.assertIn("no saved source-video fingerprint", message)
@@ -126,12 +130,14 @@ class LessonProcessorTests(unittest.TestCase):
             }
         }
         frames = [{"path": "restored/frame.jpg", "timestamp": 0.0}]
-        with patch.object(lesson_processor, "initialize_database"), \\
-             patch.object(lesson_processor, "get_lesson_evidence", return_value=source_lesson), \\
-             patch.object(lesson_processor, "get_video_info", return_value={"fps": 30.0}), \\
-             patch.object(lesson_processor, "extract_audio", return_value=True), \\
-             patch.object(lesson_processor, "extract_frames", return_value=frames), \\
-             patch.object(lesson_processor, "update_lesson_artifacts", return_value=True) as update:
+        with (
+            patch.object(lesson_processor, "initialize_database"),
+            patch.object(lesson_processor, "get_lesson_evidence", return_value=source_lesson),
+            patch.object(lesson_processor, "get_video_info", return_value={"fps": 30.0}),
+            patch.object(lesson_processor, "extract_audio", return_value=True),
+            patch.object(lesson_processor, "extract_frames", return_value=frames),
+            patch.object(lesson_processor, "update_lesson_artifacts", return_value=True) as update,
+        ):
             success, message = lesson_processor.restore_lesson_artifacts(1, self.video_path)
         self.assertTrue(success, message)
         updates = update.call_args.args[1]

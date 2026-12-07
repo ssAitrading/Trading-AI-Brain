@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from lesson_job_runner import _verify_completed_job
+from completed_job_integrity import verify_completed_job
 from processing_jobs import ProcessingJobError
 
 
@@ -44,9 +44,9 @@ class CompletedJobIntegrityTests(unittest.TestCase):
             json.dumps(self.lesson_data), encoding="utf-8"
         )
 
-    @patch("lesson_job_runner.get_lesson_id_by_processing_job_id", return_value=17)
+    @patch("completed_job_integrity.get_lesson_id_by_processing_job_id", return_value=17)
     def test_completed_job_requires_matching_artifact_and_database_record(self, lookup):
-        self.assertEqual(_verify_completed_job(self.job, self.job_id), self.lesson_id)
+        self.assertEqual(verify_completed_job(self.job, self.job_id), self.lesson_id)
         lookup.assert_called_once_with(self.job_id)
 
     @patch("lesson_job_runner.get_lesson_id_by_processing_job_id", return_value=17)

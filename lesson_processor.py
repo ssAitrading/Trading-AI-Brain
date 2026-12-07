@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import uuid
@@ -5,7 +6,10 @@ import uuid
 from video_processor import extract_audio, get_video_info
 from transcription import transcribe_audio
 from visual_analyzer import extract_frames
-from lesson_database import initialize_database, save_lesson_with_rules, update_lesson_artifacts
+from lesson_database import (
+    get_lesson_evidence, initialize_database, save_lesson_with_rules,
+    update_lesson_artifacts,
+)
 from rule_extractor import extract_rule_candidates
 
 
@@ -85,6 +89,14 @@ def _link_transcript_to_frames(transcript, frames, max_fallback_offset_seconds=5
 
 
 
+def _sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def restore_lesson_artifacts(lesson_id, video_path):
     """Recover audio and chart frames for an existing lesson without rerunning ASR."""
     try:
@@ -94,6 +106,33 @@ def restore_lesson_artifacts(lesson_id, video_path):
             return False, "Selected source video does not exist."
 
         initialize_database()
+        source_lesson = get_lesson_evidence(lesson_id)
+        if not isinstance(source_lesson, dict):
+            return False, "Existing lesson could not be found."
+        source_info = source_lesson.get("video_info")
+        artifacts = (
+            source_info.get("lesson_artifacts")
+            if isinstance(source_info, dict) else None
+        )
+        expected_digest = (
+            artifacts.get("source_video_sha256")
+            if isinstance(artifacts, dict) else None
+        )
+        if (
+            not isinstance(expected_digest, str)
+            or len(expected_digest) != 64
+            or any(character not in "0123456789abcdef" for character in expected_digest)
+        ):
+            return False, (
+                "This older lesson has no saved source-video fingerprint. "
+                "Its media cannot be safely restored; process it as a new lesson."
+            )
+        if _sha256_file(video_path) != expected_digest:
+            return False, (
+                "Selected video does not match this lesson's original source. "
+                "No audio or chart frames were attached."
+            )
+
         output_folder = os.path.join(
             "lesson_output", f"recovered_{lesson_id}_{uuid.uuid4().hex}"
         )
@@ -119,6 +158,7 @@ def restore_lesson_artifacts(lesson_id, video_path):
             "artifact_directory": output_folder,
             "audio_path": audio_path,
             "original_video_path": os.path.abspath(video_path),
+            "source_video_sha256": expected_digest,
             "recovered_without_retranscription": True,
         }
         if not update_lesson_artifacts(lesson_id, updates, frames):
@@ -205,7 +245,9 @@ def process_lesson(video_path, lesson_name="Trading Lesson", market_type=None):
         video_metadata["lesson_artifacts"] = {
             "artifact_directory": output_folder,
             "audio_path": audio_path,
-            "lesson_data_path": output_path
+            "lesson_data_path": output_path,
+            "original_video_path": os.path.abspath(video_path),
+            "source_video_sha256": _sha256_file(video_path),
         }
 
         lesson_id = save_lesson_with_rules(

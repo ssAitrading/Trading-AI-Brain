@@ -13,7 +13,7 @@ def _scene_change_score(previous_frame, current_frame):
         current = cv2.cvtColor(current, cv2.COLOR_BGR2GRAY)
         difference = cv2.absdiff(previous, current)
         return float(cv2.mean(difference)[0])
-    except (cv2.error, TypeError, ValueError, AttributeError, IndexError):
+    except Exception:
         # Some codecs/frames cannot be compared. Fixed-interval sampling
         # remains available and must not fail because adaptive scoring failed.
         return 0.0

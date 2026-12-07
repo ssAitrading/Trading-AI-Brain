@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 
+from chunked_transcription import transcribe_audio_checkpointed
 from lesson_database import initialize_database, save_lesson_with_rules
 from lesson_processor import _link_transcript_to_frames
 from processing_jobs import (
@@ -13,7 +14,6 @@ from processing_jobs import (
     fail_stage, get_job, resume_job,
 )
 from rule_extractor import extract_rule_candidates
-from transcription import transcribe_audio
 from video_processor import extract_audio, get_video_info
 from visual_analyzer import extract_frames
 
@@ -138,13 +138,26 @@ def process_lesson_resumable(
             raise RuntimeError("Saved audio checkpoint is missing; refusing to skip extraction.")
 
         def transcribe():
-            transcript = transcribe_audio(audio_file)
+            chunked = transcribe_audio_checkpointed(
+                audio_file, output_dir / "transcription_checkpoints",
+                chunk_seconds=60, overlap_seconds=3
+            )
+            transcript = chunked["transcript"]
             if not isinstance(transcript, list) or not transcript:
                 raise RuntimeError("Transcription returned no valid speech segments.")
-            return {"transcript_path": _write_json(transcript_path, transcript),
-                    "segment_count": len(transcript)}
+            return {
+                "transcript_path": _write_json(transcript_path, transcript),
+                "segment_count": len(transcript),
+                "audio_duration": chunked["audio_duration"],
+                "chunk_count": chunked["chunk_count"],
+                "completed_chunk_count": chunked["completed_chunk_count"],
+                "coverage_complete": chunked["coverage_complete"],
+                "checkpoint_manifest": chunked["checkpoint_manifest"],
+            }
 
         transcript_result = _run_stage(job_id, "transcribe_audio", transcribe)
+        if transcript_result.get("coverage_complete") is not True:
+            raise RuntimeError("Audio transcription coverage is not confirmed complete.")
         if not os.path.isfile(transcript_result["transcript_path"]):
             raise RuntimeError("Saved transcript checkpoint is missing.")
         transcript = _read_json(transcript_result["transcript_path"])

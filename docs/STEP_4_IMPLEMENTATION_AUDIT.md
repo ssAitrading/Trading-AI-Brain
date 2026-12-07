@@ -43,7 +43,7 @@
 
 - [x] Existing upload, media-processing, candidate-extraction, learner-snapshot, and review code inspected.
 - [x] Major gaps and implementation order recorded.
-- [ ] Resumable, integrity-checked upload implementation.
+- [x] Resumable upload primitives added in `resumable_upload.py` with integrity checks and unit tests in `tests/test_resumable_upload.py` (not yet wired into the browser upload route).
 - [ ] Durable processing jobs and restart checkpoints.
 - [ ] Complete audio coverage and recovery.
 - [ ] Coverage-aware chart-frame extraction.
@@ -52,4 +52,4 @@
 - [ ] Internal regression and safety checks.
 - [ ] Owner's one-video end-to-end acceptance test.
 
-**Current conclusion:** The repository contains useful foundations, but it is not yet a complete large-video learning bot. Do not call it complete until the acceptance criteria above are met.
+**Current conclusion:** The repository contains useful foundations and the first resumable-upload component, but the new upload component is not yet connected to the upload UI and the bot is not complete. Do not call it complete until the acceptance criteria above are met.

@@ -136,3 +136,11 @@ Completed upload manifests now require a safe deterministic final filename, a va
 A follow-up boundary review tightened nested artifact containment: referenced chart images must now resolve inside the exact 32-character processing-job directory, not merely somewhere under the shared `lesson_output` parent. This prevents one job from referencing another job's frame files. Regression coverage includes cross-job path isolation.
 
 **Verification:** GitHub Actions Run 792 passed on commit 3b42c91ade17464e35c4b53b3da6d77ceef7d79d. Python compilation passed and all 321 unit tests passed.
+
+## Source identity validation for recovered lesson media
+
+A static review found that the manual media-recovery path could attach extracted audio and chart frames from a different selected video to an existing lesson. The UI confirmation checkbox alone was not a source-identity check.
+
+New lessons now persist the original video SHA-256 in their lesson artifact metadata (both the resumable pipeline and the legacy lesson processor). Before recovery, the selected video is hashed and must match that stored fingerprint. Missing fingerprints on older lessons fail closed with a clear message; no audio or frames are attached. Successful recovery preserves the original fingerprint. Regression tests cover matching source, mismatched source, and legacy lessons without fingerprints.
+
+**Verification:** Pending GitHub Actions for the source-identity recovery changes.

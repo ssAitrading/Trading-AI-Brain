@@ -4,7 +4,8 @@ import uuid
 
 import streamlit as st
 
-from lesson_processor import process_lesson, restore_lesson_artifacts
+from lesson_job_runner import process_lesson_resumable
+from lesson_processor import restore_lesson_artifacts
 from strategy_relationships import build_relationship_candidate
 from learner_pipeline import build_approved_learning_dataset
 def _is_valid_nonnegative_timestamp(value):
@@ -58,6 +59,12 @@ lesson_name = st.text_input(
     "Trading Lesson"
 )
 
+processing_job_id = st.text_input(
+    "Existing Processing Job ID (leave blank for a new lesson)",
+    "",
+    help="If processing was interrupted, paste the Job ID shown in the previous error message to resume."
+).strip() or None
+
 market_type_label = st.selectbox(
     "Lesson Market Type",
     ["Choose market type", "Forex (normal market)", "OTC (excluded)"],
@@ -98,8 +105,8 @@ if uploaded_file is not None:
                         if market_type_label == "Forex (normal market)"
                         else "otc"
                     )
-                    success, message = process_lesson(
-                        video_path, lesson_name, market_type
+                    success, message, active_job_id = process_lesson_resumable(
+                        video_path, lesson_name, market_type, processing_job_id
                     )
 
                 if success:

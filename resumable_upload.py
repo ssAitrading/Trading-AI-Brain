@@ -269,6 +269,11 @@ def finalize_upload(
         if expected_sha256 and actual_sha256 != expected_sha256:
             raise UploadError("Assembled video SHA-256 does not match the expected digest.")
         os.replace(temp_path, final_path)
+    except OSError as error:
+        temp_path.unlink(missing_ok=True)
+        raise UploadError(
+            "A received upload chunk is missing or unreadable; start a fresh upload."
+        ) from error
     except Exception:
         temp_path.unlink(missing_ok=True)
         raise

@@ -20,6 +20,18 @@ def validate_record(record, line_number):
     if not isinstance(record, dict):
         raise ValueError(f"Line {line_number}: each JSONL row must be an object.")
 
+    annotation_type = record.get("annotation_type")
+    if annotation_type is not None and annotation_type != "verbatim_transcript_sample":
+        raise ValueError(
+            f"Line {line_number}: annotation_type '{annotation_type}' is not "
+            "verbatim transcript text and cannot be scored by the text classifier."
+        )
+    if record.get("verbatim_transcript_reference") is False:
+        raise ValueError(
+            f"Line {line_number}: semantic summaries are not valid classifier "
+            "inputs; provide the verbatim transcript excerpt instead."
+        )
+
     for field in ("source", "text", "label"):
         if not isinstance(record.get(field), str) or not record[field].strip():
             raise ValueError(f"Line {line_number}: '{field}' must be a non-empty string.")
@@ -48,6 +60,7 @@ def validate_record(record, line_number):
 
 def load_benchmark(path):
     records = []
+    skipped_non_text_rows = 0
     with Path(path).open("r", encoding="utf-8") as benchmark_file:
         for line_number, raw_line in enumerate(benchmark_file, start=1):
             if not raw_line.strip():
@@ -56,9 +69,29 @@ def load_benchmark(path):
                 record = json.loads(raw_line)
             except json.JSONDecodeError as error:
                 raise ValueError(f"Line {line_number}: invalid JSON: {error.msg}") from error
+
+            if isinstance(record, dict) and (
+                record.get("annotation_type") in {
+                    "semantic_rule_summary", "asr_paired_sample"
+                }
+                or record.get("verbatim_transcript_reference") is False
+            ):
+                skipped_non_text_rows += 1
+                continue
+
             records.append(validate_record(record, line_number))
+
     if not records:
-        raise ValueError("Benchmark contains no labeled records.")
+        detail = (
+            f" Found {skipped_non_text_rows} non-verbatim annotation/diagnostic rows."
+            if skipped_non_text_rows else ""
+        )
+        raise ValueError(
+            "Benchmark contains no verbatim transcript examples. "
+            "Add reviewed rows with source, text (exact spoken excerpt), and label; "
+            "semantic summaries and ASR diagnostic metadata cannot measure the "
+            "keyword classifier." + detail
+        )
     return records
 
 

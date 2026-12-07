@@ -78,3 +78,11 @@ A further review of `lesson_job_runner.process_lesson_resumable()` found one rec
 Regression tests were added for the valid case, missing artifact, corrupt JSON, artifact belonging to another job, missing database lesson, and mismatched database lesson ID.
 
 **Review status:** code and regression tests committed. GitHub Actions Run 761 passed on commit `5301b8b3e546a7b9cdff47dadcac57156f14692b`: Python compilation passed and all 300 unit tests passed, including the six completed-job integrity regressions. Runtime validation and the owner's one-video acceptance test remain outstanding.
+
+## Completed lesson artifact checksum
+
+A further integrity gap was identified: matching the job ID and lesson ID does not detect later edits to an otherwise valid lesson_data.json. The save stage now records the artifact's SHA-256 digest in its durable stage output. Completed-job verification requires a lowercase 64-character digest, hashes the artifact in streaming 1 MiB blocks, and rejects missing, malformed, or mismatched checksums. This intentionally fails closed for older completed jobs that do not have a recorded digest.
+
+Regression coverage includes a valid JSON artifact modified after completion, missing and malformed digest values, alongside the existing valid, missing-file, corrupt-file, wrong-job, and database mismatch cases.
+
+**Verification:** GitHub Actions Run 766 passed on commit a9ebb3cb8287a97420589a63fcc2df8acab13795. Python compilation passed and all 303 unit tests passed. Runtime validation and the owner's one-video acceptance test remain outstanding.

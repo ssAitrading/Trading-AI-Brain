@@ -81,7 +81,7 @@ class RuleBenchmarkTests(unittest.TestCase):
             mode="w", encoding="utf-8", suffix=".jsonl"
         ) as benchmark:
             for row in rows:
-                benchmark.write(json.dumps(row, ensure_ascii=False) + "\\n")
+                benchmark.write(json.dumps(row, ensure_ascii=False) + "\n")
             benchmark.flush()
             with self.assertRaisesRegex(
                 ValueError, "contains no verbatim transcript examples"

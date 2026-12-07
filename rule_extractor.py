@@ -185,6 +185,7 @@ def extract_rule_candidates(transcript):
                 "source_segment_index": segment_index,
                 "sentence_index": sentence_index,
                 "timestamp_precision": "source_segment",
+                "transcript_context": text,
                 "related_frames": related_frames
             }
 

@@ -5,6 +5,7 @@ until its caller has safely persisted the stage output and calls complete_stage.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -41,6 +42,14 @@ def _connect(db_path):
     return connection
 
 
+def _sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def initialize_job_store(db_path=DEFAULT_DB_PATH):
     with _connect(db_path) as connection:
         connection.execute("""
@@ -55,6 +64,15 @@ def initialize_job_store(db_path=DEFAULT_DB_PATH):
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        columns = {
+            row["name"] for row in connection.execute(
+                "PRAGMA table_info(processing_jobs)"
+            ).fetchall()
+        }
+        if "source_sha256" not in columns:
+            connection.execute(
+                "ALTER TABLE processing_jobs ADD COLUMN source_sha256 TEXT"
+            )
         connection.execute("""
             CREATE TABLE IF NOT EXISTS processing_job_stages (
                 job_id TEXT NOT NULL,
@@ -84,10 +102,17 @@ def create_job(video_path, lesson_name="Trading Lesson", db_path=DEFAULT_DB_PATH
         raise ProcessingJobError("lesson_name is required.")
     initialize_job_store(db_path)
     job_id = uuid.uuid4().hex
+    absolute_video_path = os.path.abspath(video_path)
+    source_sha256 = (
+        _sha256_file(absolute_video_path)
+        if os.path.isfile(absolute_video_path) else None
+    )
     with _connect(db_path) as connection:
         connection.execute(
-            "INSERT INTO processing_jobs(job_id, lesson_name, video_path, status) VALUES (?, ?, ?, 'queued')",
-            (job_id, lesson_name.strip(), os.path.abspath(video_path)),
+            """INSERT INTO processing_jobs
+               (job_id, lesson_name, video_path, source_sha256, status)
+               VALUES (?, ?, ?, ?, 'queued')""",
+            (job_id, lesson_name.strip(), absolute_video_path, source_sha256),
         )
         connection.executemany(
             """INSERT INTO processing_job_stages

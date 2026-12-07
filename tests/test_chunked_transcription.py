@@ -49,6 +49,24 @@ class ChunkedTranscriptionTests(unittest.TestCase):
         self.assertEqual(run.call_count, 3)
 
     @patch("chunked_transcription._probe_duration", return_value=125.0)
+    @patch("chunked_transcription._transcribe", return_value=[])
+    @patch("chunked_transcription.subprocess.run")
+    def test_corrupt_chunk_checkpoint_is_reprocessed(
+        self, run, transcribe, probe
+    ):
+        chunked_transcription.transcribe_audio_checkpointed(
+            str(self.audio), self.checkpoints, chunk_seconds=60, overlap_seconds=3
+        )
+        chunk_file = self.checkpoints / "chunks" / "chunk_000001.json"
+        chunk_file.write_text("corrupted", encoding="utf-8")
+        result = chunked_transcription.transcribe_audio_checkpointed(
+            str(self.audio), self.checkpoints, chunk_seconds=60, overlap_seconds=3
+        )
+        self.assertTrue(result["coverage_complete"])
+        self.assertEqual(transcribe.call_count, 4)
+        self.assertEqual(run.call_count, 4)
+
+    @patch("chunked_transcription._probe_duration", return_value=125.0)
     @patch("chunked_transcription.subprocess.run")
     def test_changed_chunk_settings_reject_old_checkpoint(self, run, probe):
         self.checkpoints.mkdir()

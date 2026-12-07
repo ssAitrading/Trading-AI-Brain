@@ -982,7 +982,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "start": 8.0,
                 "end": 11.0,
-                "text": "Wait for the retest candle to close.",
+                "text": "Current corrected transcript text.",
                 "detected_language": "ur",
                 "language_probability": 0.95,
                 "avg_logprob": -0.2
@@ -995,7 +995,8 @@ class LessonDatabaseTests(unittest.TestCase):
                 "occurrences": [{
                     "start": 8.0,
                     "end": 11.0,
-                    "source_segment_index": 0
+                    "source_segment_index": 0,
+                    "transcript_context": "Original context snapshot saved with the rule."
                 }]
             }]
         )
@@ -1006,7 +1007,7 @@ class LessonDatabaseTests(unittest.TestCase):
         occurrence = rules[0]["evidence"][0]["evidence"]["occurrences"][0]
         self.assertEqual(
             occurrence["transcript_context"],
-            "Wait for the retest candle to close."
+            "Original context snapshot saved with the rule."
         )
         self.assertEqual(
             occurrence["transcription_diagnostics"],

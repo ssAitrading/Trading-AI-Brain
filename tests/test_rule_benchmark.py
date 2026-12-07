@@ -12,6 +12,8 @@ class RuleBenchmarkTests(unittest.TestCase):
         records = [
             {
                 "source": "teacher-video-1",
+                "annotation_type": "verbatim_transcript_sample",
+                "verbatim_transcript_reference": True,
                 "start": 10.0,
                 "end": 12.0,
                 "text": "If price reaches support, wait for confirmation.",
@@ -19,6 +21,8 @@ class RuleBenchmarkTests(unittest.TestCase):
             },
             {
                 "source": "teacher-video-1",
+                "annotation_type": "verbatim_transcript_sample",
+                "verbatim_transcript_reference": True,
                 "start": 13.0,
                 "end": 15.0,
                 "text": "If price reaches support, take a look at the chart.",
@@ -26,6 +30,8 @@ class RuleBenchmarkTests(unittest.TestCase):
             },
             {
                 "source": "teacher-video-1",
+                "annotation_type": "verbatim_transcript_sample",
+                "verbatim_transcript_reference": True,
                 "start": 16.0,
                 "end": 18.0,
                 "text": "The market is moving sideways today.",
@@ -33,6 +39,8 @@ class RuleBenchmarkTests(unittest.TestCase):
             },
             {
                 "source": "teacher-video-1",
+                "annotation_type": "verbatim_transcript_sample",
+                "verbatim_transcript_reference": True,
                 "start": 19.0,
                 "end": 21.0,
                 "text": "If price reaches resistance, wait for confirmation.",
@@ -101,7 +109,9 @@ class RuleBenchmarkTests(unittest.TestCase):
     def test_invalid_label_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "label must be one of"):
             validate_record(
-                {"source": "video", "text": "some text", "label": "maybe"},
+                {"source": "video", "text": "some text", "label": "maybe",
+                 "annotation_type": "verbatim_transcript_sample",
+                 "verbatim_transcript_reference": True},
                 4
             )
 
@@ -110,7 +120,9 @@ class RuleBenchmarkTests(unittest.TestCase):
             validate_record(
                 {
                     "source": "video", "text": "some text",
-                    "label": "not_rule", "start": 5, "end": 4
+                    "label": "not_rule", "start": 5, "end": 4,
+                    "annotation_type": "verbatim_transcript_sample",
+                    "verbatim_transcript_reference": True
                 },
                 2
             )

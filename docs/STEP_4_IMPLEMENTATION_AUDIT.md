@@ -8,9 +8,9 @@
 
 | Area | Existing implementation | Gap to close |
 |---|---|---|
-| Primary user upload UI | `main.py` is the current Streamlit entrypoint (`.replit` runs it) and still uses Streamlit's single-file uploader. | The resumable FastAPI page in `upload_server.py` is implemented but is not yet part of the deployed Streamlit entrypoint; deployment/routing integration remains required before users receive resumable uploads in the main app. |
+| Primary user upload UI | `main.py` is the current Streamlit entrypoint and now calls the restartable lesson job runner. | Streamlit's upload widget still buffers a selected file before processing. The separate resumable FastAPI page is not yet routed into the deployed Streamlit entrypoint; true resumable large-file upload requires deployment integration. |
 | Chunked upload | `resumable_upload.py` now provides opaque sessions, idempotent chunk retries, chunk hashes, missing-part status, exact size checks, optional whole-file SHA-256, and atomic assembly. `upload_server.py` and its browser page now use these APIs; the page retains the session ID in browser storage and resumes missing chunks when the same file is reselected. | Upload expiry and authenticated per-user ownership are not implemented; deployment must use trusted access controls and persistent writable storage. The app still needs end-to-end runtime validation on the target host. |
-| Processing lifecycle | `processing_jobs.py` now provides a durable SQLite job/stage ledger, ordered checkpoints, JSON-safe stage outputs, attempt counts, failure state, and recovery of interrupted stages while retaining completed checkpoints. | The ledger is not yet orchestrated by `lesson_processor.process_lesson()` or shown in the Streamlit UI. Stages are tracking primitives until wired to actual processing work. |
+| Processing lifecycle | `lesson_job_runner.py` now runs the real pipeline through the durable SQLite stage ledger: inspect, audio extraction, transcription, frame extraction, evidence linking, candidate extraction, and lesson persistence. Stage outputs are stored as files/checkpoints; a displayed Job ID can be entered in the Streamlit UI to resume after reselecting the identical source video. Final database persistence uses a unique processing-job key to avoid duplicate lesson rows after interruption. | Needs runtime validation on the target host. Missing/corrupt completed-stage artifacts currently stop safely rather than silently skipping work; recovery/repair UX can be improved further. |
 | Audio transcription | `transcription.py` produces timestamped Whisper segments and diagnostics. | Long audio is not yet managed by a durable job/checkpoint layer that records completed chunks and verifies complete time coverage before finalization. |
 | Visual evidence | `visual_analyzer.extract_frames()` samples at a fixed interval (currently 10 seconds in the lesson processor). | Fixed sparse sampling can miss brief chart changes and teacher demonstrations. Need configurable, coverage-aware sampling and explicit frame extraction diagnostics; do not claim full visual understanding from sparse frames. |
 | Speech/frame linking | `_link_transcript_to_frames()` links frames within transcript spans or uses a nearest-frame fallback. | Fallback links must remain visibly labelled as approximate; the system needs explicit alignment-quality diagnostics and must not imply that a nearby frame proves the spoken claim. |
@@ -45,7 +45,7 @@
 - [x] Major gaps and implementation order recorded.
 - [x] Resumable upload primitives added and wired into the `upload_server.py` browser upload route, including resume/status/finalize endpoints.
 - [x] GitHub Actions passed after the upload API integration and syntax check (run 647).
-- [ ] Durable processing jobs and restart checkpoints.
+- [x] Durable processing job/stage ledger implemented and tested.\n- [x] Real lesson stages orchestrated through durable checkpoints; Streamlit accepts a Job ID for recovery.\n- [x] Final lesson database write keyed by processing job to prevent duplicate lesson rows on retry.
 - [ ] Complete audio coverage and recovery.
 - [ ] Coverage-aware chart-frame extraction.
 - [ ] Evidence-grounded multimodal candidate extraction.
@@ -53,4 +53,4 @@
 - [ ] Internal regression and safety checks.
 - [ ] Owner's one-video end-to-end acceptance test.
 
-**Current conclusion:** Resumable upload primitives and a FastAPI upload page are implemented, but the primary Streamlit app is still the deployed entrypoint and has not yet been switched/routed to that upload service. Durable job checkpoints are implemented as a tested ledger but are not yet driving the real processing stages. The bot is not complete; do not call it complete until the acceptance criteria above are met.
+**Current conclusion:** The actual Streamlit lesson pipeline now runs through durable stage checkpoints and can resume using a Job ID plus the identical source video. Final lesson persistence is idempotent by job ID. The separate resumable FastAPI upload page still requires deployment routing; the main Streamlit uploader still buffers the selected file. Runtime validation and remaining audio/visual evidence improvements are still required. The bot is not complete; do not call it complete until the acceptance criteria above are met.

@@ -683,6 +683,87 @@ class LessonDatabaseTests(unittest.TestCase):
             "Wait for confirmation."
         )
 
+    def test_approved_review_candidate_creates_immutable_history_snapshot(self):
+        lesson_database.save_lesson_with_rules(
+            "History approve lesson", [], {
+                "market_type": "forex",
+                "transcription_review_status": "reviewed_against_audio"
+            }, [],
+            [{
+                "rule_text": "Wait for a confirmed breakout retest.",
+                "confidence_level": "review",
+                "related_frames": [{"path": "frames/history.jpg", "timestamp": 4.0}]
+            }]
+        )
+        candidate = lesson_database.get_pending_rule_candidates()[0]
+
+        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"]))
+        history = lesson_database.get_candidate_review_history(candidate["id"])
+
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["decision"], "approved")
+        self.assertEqual(history[0]["rule_text"], "Wait for a confirmed breakout retest.")
+        self.assertEqual(
+            history[0]["evidence"]["related_frames"][0]["path"],
+            "frames/history.jpg"
+        )
+        self.assertIsInstance(history[0]["trading_rule_id"], int)
+
+    def test_duplicate_candidate_approval_is_recorded_as_duplicate(self):
+        rule_text = "Wait for a confirmed retest after breakout."
+        lesson_database.save_lesson_with_rules(
+            "Original duplicate rule", [], {"market_type": "forex"}, [],
+            [{"rule_text": rule_text, "confidence_level": "strong"}]
+        )
+        lesson_database.save_lesson_with_rules(
+            "Duplicate history lesson", [], {
+                "market_type": "forex",
+                "transcription_review_status": "reviewed_against_audio"
+            }, [],
+            [{"rule_text": rule_text, "confidence_level": "review"}]
+        )
+        candidate = lesson_database.get_pending_rule_candidates()[0]
+
+        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"]))
+        history = lesson_database.get_candidate_review_history(candidate["id"])
+
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["decision"], "duplicate")
+        self.assertIsInstance(history[0]["trading_rule_id"], int)
+
+    def test_rejected_candidate_creates_history_without_trading_rule(self):
+        lesson_database.save_lesson_with_rules(
+            "History reject lesson", [], {}, [],
+            [{"rule_text": "Avoid weak candles after a breakout.",
+              "confidence_level": "review"}]
+        )
+        candidate = lesson_database.get_pending_rule_candidates()[0]
+
+        self.assertTrue(lesson_database.reject_review_candidate(candidate["id"]))
+        history = lesson_database.get_candidate_review_history(candidate["id"])
+
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["decision"], "rejected")
+        self.assertIsNone(history[0]["trading_rule_id"])
+        with database_connection(self.database_path) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM trading_rules").fetchone()[0],
+                0
+            )
+
+    def test_failed_or_repeated_review_decisions_do_not_create_history(self):
+        lesson_database.save_lesson_with_rules(
+            "History repeat lesson", [], {}, [],
+            [{"rule_text": "Avoid weak candles after a breakout.",
+              "confidence_level": "review"}]
+        )
+        candidate = lesson_database.get_pending_rule_candidates()[0]
+
+        self.assertFalse(lesson_database.reject_review_candidate(99999))
+        self.assertTrue(lesson_database.reject_review_candidate(candidate["id"]))
+        self.assertFalse(lesson_database.reject_review_candidate(candidate["id"]))
+        self.assertEqual(len(lesson_database.get_candidate_review_history()), 1)
+
     def test_approving_pending_candidate_saves_verified_rule(self):
         lesson_id = lesson_database.save_lesson_with_rules(
             "Approve queue lesson", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [],

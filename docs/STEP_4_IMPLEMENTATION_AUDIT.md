@@ -58,7 +58,8 @@
 - [x] Candidate decision history trail with immutable wording/evidence snapshots and saved-rule links.
 - [ ] Full candidate version comparison and evidence-grounded multimodal candidate extraction.
 - [x] User-facing processing progress and recoverable-job UI.
-- [ ] Internal regression and safety checks.
+- [x] Focused unit tests added for adaptive frame sampling and candidate review-history decisions.
+- [ ] Full internal regression and safety checks (latest CI attempt exposed a test-file syntax issue; corrected, rerun still pending).
 - [ ] Owner's one-video end-to-end acceptance test.
 
 **Current conclusion:** The actual Streamlit lesson pipeline now runs through durable stage checkpoints and can resume using a Job ID plus the identical source video. Final lesson persistence is idempotent by job ID. Audio transcription now resumes at completed 60-second chunks and refuses to proceed if any expected chunk is missing; this guarantees processing coverage, not transcript accuracy. The separate resumable FastAPI upload page is not yet unified with the main Streamlit uploader, which still buffers the selected file. Runtime validation and remaining visual evidence improvements are still required. The bot is not complete; do not call it complete until the acceptance criteria above are met.

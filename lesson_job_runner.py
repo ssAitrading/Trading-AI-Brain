@@ -1,6 +1,7 @@
 """Restartable orchestration for the real lesson-learning pipeline."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -58,6 +59,14 @@ def _run_stage(job_id, stage, operation):
         raise
 
 
+def _sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def process_lesson_resumable(
     video_path,
     lesson_name="Trading Lesson",
@@ -85,8 +94,12 @@ def process_lesson_resumable(
             job = get_job(job_id)
             if job is None:
                 return False, "Processing job was not found.", job_id
-            if os.path.abspath(video_path) != job["video_path"]:
+            saved_video_path = job["video_path"]
+            if not os.path.isfile(saved_video_path):
+                return False, "Original video for this job is missing; safe resume is not possible.", job_id
+            if _sha256_file(video_path) != _sha256_file(saved_video_path):
                 return False, "Selected video does not match this processing job.", job_id
+            video_path = saved_video_path
             if job["status"] != "completed":
                 resume_job(job_id)
 

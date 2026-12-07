@@ -128,6 +128,34 @@ class ResumableUploadTests(unittest.TestCase):
         with self.assertRaises(UploadError):
             finalize_upload(self.root, self.videos, session["upload_id"])
 
+    def test_completed_manifest_rejects_tampered_final_name(self):
+        session, data = self.make_session()
+        for index, start in enumerate(range(0, len(data), 4)):
+            receive_upload_chunk(
+                self.root, session["upload_id"], index, data[start:start + 4]
+            )
+        finalize_upload(self.root, self.videos, session["upload_id"])
+        manifest_path = self.root / session["upload_id"] / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["final_name"] = "../outside.mp4"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(UploadError, "incomplete or invalid"):
+            get_upload_status(self.root, session["upload_id"])
+
+    def test_completed_manifest_rejects_digest_mismatch_with_expected_hash(self):
+        session, data = self.make_session()
+        for index, start in enumerate(range(0, len(data), 4)):
+            receive_upload_chunk(
+                self.root, session["upload_id"], index, data[start:start + 4]
+            )
+        finalize_upload(self.root, self.videos, session["upload_id"])
+        manifest_path = self.root / session["upload_id"] / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["actual_sha256"] = "0" * 64
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(UploadError, "incomplete or invalid"):
+            get_upload_status(self.root, session["upload_id"])
+
     def test_corrupt_manifest_chunk_count_is_rejected_cleanly(self):
         session, _ = self.make_session()
         manifest_path = self.root / session["upload_id"] / "manifest.json"

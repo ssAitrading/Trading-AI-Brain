@@ -143,4 +143,4 @@ A static review found that the manual media-recovery path could attach extracted
 
 New lessons now persist the original video SHA-256 in their lesson artifact metadata (both the resumable pipeline and the legacy lesson processor). Before recovery, the selected video is hashed and must match that stored fingerprint. Missing fingerprints on older lessons fail closed with a clear message; no audio or frames are attached. Successful recovery preserves the original fingerprint. Regression tests cover matching source, mismatched source, and legacy lessons without fingerprints.
 
-**Verification:** Pending GitHub Actions for the source-identity recovery changes.
+**Verification:** GitHub Actions Run 799 passed on commit `b080a8576ba82ebbd318b83c7498cbf22ec166f0`. Python compilation passed and all 324 unit tests passed.

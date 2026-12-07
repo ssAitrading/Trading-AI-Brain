@@ -31,7 +31,7 @@ jobs:
           rule_extractor.py transcription.py video_processor.py visual_analyzer.py
           scripts/smoke_test_lesson.py scripts/evaluate_rule_benchmark.py
           strategy_understanding.py strategy_relationships.py learner_pipeline.py
-          resumable_upload.py tests/test_resumable_upload.py
+          resumable_upload.py upload_server.py tests/test_resumable_upload.py
 
       - name: Run lesson learning unit tests
         run: python -m unittest discover -s tests -v

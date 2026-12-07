@@ -476,6 +476,11 @@ else:
                 f"{start if start is not None else '?'}s – "
                 f"{end if end is not None else '?'}s"
             )
+            if occurrence.get("timestamp_precision") == "source_segment":
+                st.caption(
+                    "Timing is the full Whisper transcript segment, not an exact "
+                    "sentence-level timestamp. Check the original audio before approval."
+                )
             transcript_context = occurrence.get("transcript_context")
             if transcript_context and transcript_context.strip() != candidate["rule_text"].strip():
                 st.caption("Original transcript segment:")

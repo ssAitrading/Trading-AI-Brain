@@ -68,7 +68,7 @@ processing_job_id = st.text_input(
 
 market_type_label = st.selectbox(
     "Lesson Market Type",
-    ["Choose market type", "Forex (normal market)", "OTC (excluded)"],
+    ["Forex (normal market)"],
     index=0
 )
 
@@ -81,8 +81,7 @@ if uploaded_file is not None:
     st.video(uploaded_file)
 
     if st.button(
-        "Process Lesson Video",
-        disabled=market_type_label == "Choose market type"
+        "Process Lesson Video"
     ):
         os.makedirs("uploaded_lessons", exist_ok=True)
 
@@ -101,13 +100,8 @@ if uploaded_file is not None:
                     file.write(uploaded_file.getbuffer())
 
                 with st.spinner("AI is learning from the lesson..."):
-                    market_type = (
-                        "forex"
-                        if market_type_label == "Forex (normal market)"
-                        else "otc"
-                    )
                     success, message, active_job_id = process_lesson_resumable(
-                        video_path, lesson_name, market_type, processing_job_id
+                        video_path, lesson_name, "forex", processing_job_id
                     )
 
                 if success:

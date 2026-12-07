@@ -642,6 +642,45 @@ class LessonDatabaseTests(unittest.TestCase):
             }
         )
 
+    def test_pending_candidate_preserves_captured_transcript_context_snapshot(self):
+        lesson_id = lesson_database.save_lesson(
+            "Transcript snapshot lesson",
+            [{
+                "start": 4.0,
+                "end": 7.0,
+                "text": "Current transcript text after later correction."
+            }],
+            {
+                "market_type": "forex",
+                "transcription_review_status": "reviewed_against_audio"
+            },
+            []
+        )
+        lesson_database.save_review_candidates(
+            [{
+                "rule_text": "If price breaks the zone, wait for retest.",
+                "confidence_level": "review",
+                "start": 4.0,
+                "end": 7.0,
+                "source_segment_index": 0,
+                "occurrences": [{
+                    "start": 4.0,
+                    "end": 7.0,
+                    "source_segment_index": 0,
+                    "transcript_context": "Original transcript context captured with this candidate."
+                }]
+            }],
+            lesson_id,
+            expected_transcript_segment_count=1
+        )
+
+        pending = lesson_database.get_pending_rule_candidates()
+        occurrence = pending[0]["evidence"]["occurrences"][0]
+        self.assertEqual(
+            occurrence["transcript_context"],
+            "Original transcript context captured with this candidate."
+        )
+
     def test_resumable_pipeline_preserves_timestamp_precision_in_candidate_evidence(self):
         transcript = [{
             "start": 4.0,

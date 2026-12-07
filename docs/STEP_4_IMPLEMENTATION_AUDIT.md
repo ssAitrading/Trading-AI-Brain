@@ -112,3 +112,9 @@ Regression tests cover inconsistent chunk counts, malformed chunk digests, and a
 **Verification:** GitHub Actions Run 776 passed on commit 6eb03ad907d794885948cfb6f2fb3718c21a54b8. Python compilation passed and all 313 unit tests passed. Runtime validation and the owner's one-video acceptance test remain outstanding.
 
 A further upload regression test tampers with an individual received chunk after upload and confirms finalization rejects it before publishing the assembled video. **Verification:** GitHub Actions Run 778 passed on commit 494f0981a450ab999e800d13f7ccbfd07d21915a; all 314 unit tests passed.
+
+## Missing upload chunk recovery
+
+Finalization now catches filesystem errors when a chunk recorded in the manifest is missing or unreadable and returns a controlled UploadError. It removes the partial assembly file and does not publish an incomplete video. Regression coverage verifies the failure is clean and leaves no final video or assembly artifact.
+
+**Verification:** GitHub Actions Run 781 passed on commit 6c2df65b2c667fa8e781ecaabe67b511fb7bdf27. Python compilation passed and all 315 unit tests passed.

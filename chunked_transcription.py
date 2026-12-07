@@ -86,7 +86,12 @@ def transcribe_audio_checkpointed(
 
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if (manifest.get("audio_duration") != duration\n                or manifest.get("audio_sha256") != audio_sha256\n                or manifest.get("chunk_seconds") != chunk_seconds\n                or manifest.get("overlap_seconds") != float(overlap_seconds)):
+        if (
+            manifest.get("audio_duration") != duration
+            or manifest.get("audio_sha256") != audio_sha256
+            or manifest.get("chunk_seconds") != chunk_seconds
+            or manifest.get("overlap_seconds") != float(overlap_seconds)
+        ):
             raise RuntimeError("Audio checkpoint settings/source duration changed; refusing unsafe reuse.")
     else:
         manifest = {

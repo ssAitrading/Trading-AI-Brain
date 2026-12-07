@@ -21,15 +21,16 @@ def validate_record(record, line_number):
         raise ValueError(f"Line {line_number}: each JSONL row must be an object.")
 
     annotation_type = record.get("annotation_type")
-    if annotation_type is not None and annotation_type != "verbatim_transcript_sample":
+    if annotation_type != "verbatim_transcript_sample":
         raise ValueError(
-            f"Line {line_number}: annotation_type '{annotation_type}' is not "
-            "verbatim transcript text and cannot be scored by the text classifier."
+            f"Line {line_number}: annotation_type must explicitly be "
+            "'verbatim_transcript_sample'; summaries and untyped text are not "
+            "valid classifier inputs."
         )
-    if record.get("verbatim_transcript_reference") is False:
+    if record.get("verbatim_transcript_reference") is not True:
         raise ValueError(
-            f"Line {line_number}: semantic summaries are not valid classifier "
-            "inputs; provide the verbatim transcript excerpt instead."
+            f"Line {line_number}: verbatim_transcript_reference must be true "
+            "for a reviewed exact spoken excerpt."
         )
 
     for field in ("source", "text", "label"):

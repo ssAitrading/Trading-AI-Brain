@@ -8,6 +8,14 @@ from lesson_database import get_lesson_id_by_processing_job_id
 from processing_jobs import ProcessingJobError
 
 
+def _sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def verify_completed_job(job, job_id):
     """Fail closed unless the final artifact and database lesson both verify."""
     stages = job.get("stages")
@@ -41,7 +49,7 @@ def verify_completed_job(job, job_id):
     try:
         with expected_path.open("r", encoding="utf-8") as stream:
             lesson_data = json.load(stream)
-        digest = hashlib.sha256(expected_path.read_bytes()).hexdigest()
+        digest = _sha256_file(expected_path)
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ProcessingJobError(
             "Completed lesson artifact is unreadable or corrupt; integrity check failed."

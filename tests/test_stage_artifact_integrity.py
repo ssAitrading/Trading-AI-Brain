@@ -11,9 +11,15 @@ from processing_jobs import ProcessingJobError
 
 
 class StageArtifactIntegrityTests(unittest.TestCase):
+    @staticmethod
+    def _job_dir(directory):
+        job_dir = Path(directory) / ("f" * 32)
+        job_dir.mkdir()
+        return job_dir
+
     def test_seal_and_verify_file_backed_checkpoint(self):
         with tempfile.TemporaryDirectory() as directory:
-            artifact = Path(directory) / "transcript.json"
+            artifact = self._job_dir(directory) / "transcript.json"
             artifact.write_text('[{"text":"teacher"}]', encoding="utf-8")
             sealed = _seal_stage_artifacts({"transcript_path": str(artifact)})
             self.assertEqual(len(sealed["artifact_sha256"]["transcript_path"]), 64)
@@ -30,7 +36,7 @@ class StageArtifactIntegrityTests(unittest.TestCase):
 
     def test_missing_file_backed_checkpoint_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
-            artifact = Path(directory) / "frames.json"
+            artifact = self._job_dir(directory) / "frames.json"
             artifact.write_text("[]", encoding="utf-8")
             sealed = _seal_stage_artifacts({"frames_path": str(artifact)})
             artifact.unlink()
@@ -48,7 +54,7 @@ class StageArtifactIntegrityTests(unittest.TestCase):
 
     def test_transcription_manifest_is_sealed_and_verified(self):
         with tempfile.TemporaryDirectory() as directory:
-            manifest = Path(directory) / "manifest.json"
+            manifest = self._job_dir(directory) / "manifest.json"
             manifest.write_text('{"completed_chunks":[0]}', encoding="utf-8")
             sealed = _seal_stage_artifacts(
                 {"checkpoint_manifest": str(manifest)}

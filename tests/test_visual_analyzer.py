@@ -86,6 +86,52 @@ class VisualAnalyzerTests(unittest.TestCase):
         self.assertEqual(len(result), 2)
         self.assertTrue(capture.released)
 
+    def test_adaptive_sampling_adds_significant_scene_changes(self):
+        capture = FakeCapture(fps=1, frames=["f0", "f1", "f2", "f3", "f4"])
+        scores = iter([25.0, 2.0, 30.0, 3.0])
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture), \\
+                 patch.object(visual_analyzer.cv2, "imwrite", return_value=True), \\
+                 patch.object(visual_analyzer, "_scene_change_score", side_effect=lambda *_: next(scores)):
+                result = visual_analyzer.extract_frames(
+                    "lesson.mp4", folder, interval=3, include_metadata=True,
+                    include_diagnostics=True, adaptive_scene_sampling=True,
+                    min_scene_gap=1
+                )
+
+        self.assertEqual([item["frame_number"] for item in result["frames"]], [0, 1, 3])
+        self.assertEqual(result["diagnostics"]["scene_change_sample_count"], 1)
+        self.assertEqual(result["frames"][1]["sample_reason"], "scene_change")
+        self.assertEqual(result["frames"][2]["sample_reason"], "fixed_interval")
+        self.assertTrue(capture.released)
+
+    def test_adaptive_sampling_can_be_disabled_for_legacy_fixed_intervals(self):
+        capture = FakeCapture(fps=1, frames=["f0", "f1", "f2", "f3"])
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture), \\
+                 patch.object(visual_analyzer.cv2, "imwrite", return_value=True), \\
+                 patch.object(visual_analyzer, "_scene_change_score", side_effect=AssertionError("must not score")):
+                result = visual_analyzer.extract_frames(
+                    "lesson.mp4", folder, interval=2, include_metadata=True,
+                    adaptive_scene_sampling=False
+                )
+
+        self.assertEqual([item["frame_number"] for item in result], [0, 2])
+
+    def test_invalid_scene_sampling_settings_are_rejected_before_opening_video(self):
+        invalid = (
+            {"scene_threshold": 0},
+            {"scene_threshold": float("nan")},
+            {"min_scene_gap": -1},
+            {"adaptive_scene_sampling": "yes"},
+        )
+        for settings in invalid:
+            with self.subTest(settings=settings):
+                with patch.object(visual_analyzer.cv2, "VideoCapture") as capture:
+                    with self.assertRaises(ValueError):
+                        visual_analyzer.extract_frames("lesson.mp4", **settings)
+                capture.assert_not_called()
+
     def test_invalid_interval_is_rejected(self):
         with self.assertRaises(ValueError):
             visual_analyzer.extract_frames("lesson.mp4", interval=0)

@@ -9,7 +9,7 @@
 | Area | Existing implementation | Gap to close |
 |---|---|---|
 | User upload UI | `app.py` uses Streamlit's single-file uploader and writes the complete uploaded buffer to disk. | This is not a resumable large-file upload workflow; effective limits depend on the hosting/runtime configuration. |
-| Chunked upload | `upload_server.py` sends 1 MiB chunks and assembles them into a file. | No resume/status endpoint, chunk manifest, total-size/hash verification, upload expiry, per-upload ownership, collision-safe final naming, or robust retry protocol. A failed upload must not be reported as complete. |
+| Chunked upload | `resumable_upload.py` now provides opaque sessions, idempotent chunk retries, chunk hashes, missing-part status, exact size checks, optional whole-file SHA-256, and atomic assembly. `upload_server.py` and its browser page now use these APIs; the page retains the session ID in browser storage and resumes missing chunks when the same file is reselected. | Upload expiry and authenticated per-user ownership are not implemented; deployment must use trusted access controls and persistent writable storage. The app still needs end-to-end runtime validation on the target host. |
 | Processing lifecycle | `lesson_processor.process_lesson()` runs extraction, transcription, frame sampling, linking, rule extraction and persistence in one synchronous call. | No durable job state, stage checkpoints, restart/resume, per-stage progress, or controlled retry. A process interruption can force the full pipeline to run again. |
 | Audio transcription | `transcription.py` produces timestamped Whisper segments and diagnostics. | Long audio is not yet managed by a durable job/checkpoint layer that records completed chunks and verifies complete time coverage before finalization. |
 | Visual evidence | `visual_analyzer.extract_frames()` samples at a fixed interval (currently 10 seconds in the lesson processor). | Fixed sparse sampling can miss brief chart changes and teacher demonstrations. Need configurable, coverage-aware sampling and explicit frame extraction diagnostics; do not claim full visual understanding from sparse frames. |
@@ -43,7 +43,8 @@
 
 - [x] Existing upload, media-processing, candidate-extraction, learner-snapshot, and review code inspected.
 - [x] Major gaps and implementation order recorded.
-- [x] Resumable upload primitives added in `resumable_upload.py` with integrity checks and unit tests in `tests/test_resumable_upload.py` (not yet wired into the browser upload route).
+- [x] Resumable upload primitives added and wired into the `upload_server.py` browser upload route, including resume/status/finalize endpoints.
+- [x] GitHub Actions passed after the upload API integration and syntax check (run 647).
 - [ ] Durable processing jobs and restart checkpoints.
 - [ ] Complete audio coverage and recovery.
 - [ ] Coverage-aware chart-frame extraction.

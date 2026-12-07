@@ -62,10 +62,10 @@ class VisualAnalyzerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture):
                 with patch.object(visual_analyzer.cv2, "imwrite", return_value=True):
-                result = visual_analyzer.extract_frames(
-                    "lesson.mp4", folder, interval=1,
-                    include_metadata=True, include_diagnostics=True
-                )
+                    result = visual_analyzer.extract_frames(
+                        "lesson.mp4", folder, interval=1,
+                        include_metadata=True, include_diagnostics=True
+                    )
 
         self.assertEqual(len(result["frames"]), 3)
         self.assertTrue(result["diagnostics"]["coverage_complete"])

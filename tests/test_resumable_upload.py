@@ -72,6 +72,18 @@ class ResumableUploadTests(unittest.TestCase):
         with self.assertRaises(UploadError):
             finalize_upload(self.root, self.videos, session["upload_id"])
 
+    def test_finalize_returns_upload_error_when_received_chunk_file_is_missing(self):
+        session, data = self.make_session()
+        receive_upload_chunk(self.root, session["upload_id"], 0, data[:4])
+        receive_upload_chunk(self.root, session["upload_id"], 1, data[4:8])
+        receive_upload_chunk(self.root, session["upload_id"], 2, data[8:])
+        chunk_path = self.root / session["upload_id"] / "chunk_00000001.bin"
+        chunk_path.unlink()
+        with self.assertRaisesRegex(UploadError, "chunk is missing or unreadable"):
+            finalize_upload(self.root, self.videos, session["upload_id"])
+        self.assertFalse(list(self.videos.glob("*.mp4")) if self.videos.exists() else [])
+        self.assertFalse((self.videos / f".{session['upload_id']}.assembling").exists())
+
     def test_finalize_rejects_tampered_received_chunk(self):
         session, data = self.make_session()
         receive_upload_chunk(self.root, session["upload_id"], 0, data[:4])

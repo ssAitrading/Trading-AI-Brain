@@ -86,7 +86,7 @@ def _validate_manifest(manifest: dict, session_dir: Path) -> dict:
             raise UploadError("Upload session contains invalid received-chunk metadata.")
 
     status = manifest.get("status")
-    if status not in {"uploading", "completed"}:
+    if not isinstance(status, str) or status not in {"uploading", "completed"}:
         raise UploadError("Upload session has an invalid status.")
     if status == "completed":
         if (

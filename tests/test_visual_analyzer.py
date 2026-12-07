@@ -60,8 +60,8 @@ class VisualAnalyzerTests(unittest.TestCase):
     def test_reports_frame_sampling_coverage_diagnostics(self):
         capture = FakeCapture(fps=2, frames=["f0", "f1", "f2", "f3", "f4", "f5"])
         with tempfile.TemporaryDirectory() as folder:
-            with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture), \\
-                 patch.object(visual_analyzer.cv2, "imwrite", return_value=True):
+            with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture):
+                with patch.object(visual_analyzer.cv2, "imwrite", return_value=True):
                 result = visual_analyzer.extract_frames(
                     "lesson.mp4", folder, interval=1,
                     include_metadata=True, include_diagnostics=True

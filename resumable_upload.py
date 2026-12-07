@@ -154,6 +154,7 @@ def get_upload_status(root: str | Path, upload_id: str) -> dict:
         "status": manifest["status"],
         "total_chunks": manifest["total_chunks"],
         "received_chunks": received,
+        "received_chunk_hashes": dict(manifest["received_chunks"]),
         "missing_chunks": missing,
         "received_bytes": sum(
             min(manifest["chunk_size"], manifest["expected_size"] - index * manifest["chunk_size"])

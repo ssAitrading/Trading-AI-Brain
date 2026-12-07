@@ -1,0 +1,94 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from processing_jobs import (
+    STAGES,
+    ProcessingJobError,
+    begin_stage,
+    complete_stage,
+    create_job,
+    fail_stage,
+    get_job,
+    list_recoverable_jobs,
+    resume_job,
+)
+
+
+class ProcessingJobTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.db = str(Path(self.temp.name) / "jobs.sqlite3")
+        self.job = create_job("/tmp/sample-lesson.mp4", "Test lesson", self.db)
+        self.job_id = self.job["job_id"]
+
+    def test_new_job_has_all_pending_stages(self):
+        self.assertEqual(self.job["status"], "queued")
+        self.assertEqual(self.job["next_stage"], STAGES[0])
+        self.assertEqual(len(self.job["stages"]), len(STAGES))
+        self.assertEqual(self.job["completed_stages"], [])
+
+    def test_stages_must_run_in_order(self):
+        with self.assertRaises(ProcessingJobError):
+            begin_stage(self.job_id, STAGES[1], self.db)
+
+    def test_completed_stage_output_is_durable(self):
+        begin_stage(self.job_id, STAGES[0], self.db)
+        result = complete_stage(self.job_id, STAGES[0], {"duration": 123.5}, self.db)
+        self.assertEqual(result["completed_stages"], [STAGES[0]])
+        reopened = get_job(self.job_id, self.db)
+        self.assertEqual(reopened["stages"][0]["output"], {"duration": 123.5})
+        self.assertEqual(reopened["next_stage"], STAGES[1])
+
+    def test_interrupted_running_stage_can_resume_without_losing_prior_checkpoints(self):
+        begin_stage(self.job_id, STAGES[0], self.db)
+        complete_stage(self.job_id, STAGES[0], {"ok": True}, self.db)
+        begin_stage(self.job_id, STAGES[1], self.db)
+        resumed = resume_job(self.job_id, self.db)
+        self.assertEqual(resumed["status"], "queued")
+        self.assertEqual(resumed["completed_stages"], [STAGES[0]])
+        self.assertEqual(resumed["stages"][1]["status"], "pending")
+        self.assertEqual(resumed["next_stage"], STAGES[1])
+
+    def test_failed_stage_can_be_retried(self):
+        begin_stage(self.job_id, STAGES[0], self.db)
+        fail_stage(self.job_id, STAGES[0], "temporary issue", self.db)
+        resumed = resume_job(self.job_id, self.db)
+        self.assertEqual(resumed["status"], "queued")
+        self.assertEqual(resumed["stages"][0]["status"], "pending")
+        begin_stage(self.job_id, STAGES[0], self.db)
+        result = complete_stage(self.job_id, STAGES[0], {"retried": True}, self.db)
+        self.assertEqual(result["stages"][0]["attempts"], 2)
+
+    def test_all_stages_complete_marks_job_completed(self):
+        for stage in STAGES:
+            begin_stage(self.job_id, stage, self.db)
+            result = complete_stage(self.job_id, stage, {"stage": stage}, self.db)
+        self.assertEqual(result["status"], "completed")
+        self.assertIsNone(result["next_stage"])
+        self.assertEqual(result["completed_stages"], list(STAGES))
+
+    def test_non_json_output_is_rejected(self):
+        begin_stage(self.job_id, STAGES[0], self.db)
+        with self.assertRaises(ProcessingJobError):
+            complete_stage(self.job_id, STAGES[0], {"not_json": object()}, self.db)
+
+    def test_only_running_stages_can_fail(self):
+        with self.assertRaises(ProcessingJobError):
+            fail_stage(self.job_id, STAGES[0], "no stage running", self.db)
+
+    def test_invalid_job_id_is_rejected(self):
+        with self.assertRaises(ProcessingJobError):
+            get_job("../not-a-job", self.db)
+
+    def test_recoverable_jobs_excludes_completed(self):
+        self.assertEqual(len(list_recoverable_jobs(self.db)), 1)
+        for stage in STAGES:
+            begin_stage(self.job_id, stage, self.db)
+            result = complete_stage(self.job_id, stage, {}, self.db)
+        self.assertEqual(list_recoverable_jobs(self.db), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -68,6 +68,15 @@ def _sha256_file(path):
     return digest.hexdigest()
 
 
+def _normalize_market_type(market_type):
+    """Accept only normal Forex lessons; OTC is intentionally out of scope."""
+    if market_type is None:
+        return None
+    if not isinstance(market_type, str) or market_type.casefold().strip() != "forex":
+        raise ValueError("Only normal Forex lessons are supported; OTC is disabled.")
+    return "forex"
+
+
 def process_lesson_resumable(
     video_path,
     lesson_name="Trading Lesson",
@@ -81,10 +90,10 @@ def process_lesson_resumable(
     """
     if not isinstance(video_path, str) or not os.path.isfile(video_path):
         return False, "Video file does not exist.", None
-    if market_type is not None:
-        if not isinstance(market_type, str) or market_type.casefold().strip() not in ("forex", "otc"):
-            return False, "Market type must be forex, otc, or unspecified.", None
-        market_type = market_type.casefold().strip()
+    try:
+        market_type = _normalize_market_type(market_type)
+    except ValueError as error:
+        return False, str(error), None
 
     initialize_database()
     try:

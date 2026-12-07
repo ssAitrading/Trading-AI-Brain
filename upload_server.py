@@ -28,6 +28,9 @@ PAGE = """
 <h1>🧠 Trading AI Brain</h1><h2>Teacher Lesson Video Upload</h2>
 <label>Lesson Name</label><br><br>
 <input id="lesson" value="Trading Lesson" style="width:100%;padding:10px"><br><br>
+<label>Existing Processing Job ID (leave blank for a new lesson)</label><br><br>
+<input id="jobid" placeholder="Paste Job ID to resume" style="width:100%;padding:10px"><br><br>
+<label>Market</label><br><br><select id="market"><option value="forex">Normal Forex only</option></select><br><br>
 <input type="file" id="video" accept=".mp4,.mov,.avi,.mkv,.webm"><br><br>
 <button id="upload" onclick="uploadVideo()">Upload / Resume Video</button>
 <p id="status">Choose a video to begin.</p><progress id="progress" value="0" max="100"></progress><br><br>
@@ -75,12 +78,16 @@ async function uploadVideo(){
  finally{uploadButton.disabled=false}
 }
 async function processVideo(){
- const lesson=document.getElementById("lesson").value;if(!uploadedFilename)return;
+ const lesson=document.getElementById("lesson").value;
+ const jobId=document.getElementById("jobid").value.trim();
+ const market=document.getElementById("market").value;
+ if(!uploadedFilename)return;
  document.getElementById("process").disabled=true;document.getElementById("status").textContent="Processing lesson. Please wait...";
- try{const url="/process?filename="+encodeURIComponent(uploadedFilename)+"&lesson_name="+encodeURIComponent(lesson);
+ try{const url="/process?filename="+encodeURIComponent(uploadedFilename)+"&lesson_name="+encodeURIComponent(lesson)+"&market_type="+encodeURIComponent(market)+"&job_id="+encodeURIComponent(jobId);
   const response=await fetch(url,{method:"POST"}),result=await response.json();
   if(!response.ok)throw new Error(result.detail||"Processing failed");
-  document.getElementById("status").textContent="Lesson processing completed!";
+  if(result.job_id)document.getElementById("jobid").value=result.job_id;
+  document.getElementById("status").textContent=result.message||"Lesson processing completed!";
  }catch(error){document.getElementById("status").textContent="Processing error: "+error.message;document.getElementById("process").disabled=false}
 }
 </script></body></html>
@@ -123,17 +130,26 @@ async def finish_resumable_upload(upload_id: str):
         raise HTTPException(400, str(error))
 
 @app.post("/process")
-async def process_video(filename: str, lesson_name: str):
+async def process_video(
+    filename: str,
+    lesson_name: str,
+    market_type: str = "forex",
+    job_id: str = "",
+):
     safe_name = os.path.basename(filename)
     video_path = VIDEO_DIR / safe_name
     if not video_path.is_file():
         raise HTTPException(404, "Video not found")
-    from lesson_processor import process_lesson
+    if market_type.casefold().strip() != "forex":
+        raise HTTPException(400, "Only normal Forex lessons are enabled in this workflow.")
+    from lesson_job_runner import process_lesson_resumable
     try:
-        success, message = process_lesson(str(video_path), lesson_name)
+        success, message, active_job_id = process_lesson_resumable(
+            str(video_path), lesson_name, "forex", job_id.strip() or None
+        )
         if not success:
             raise HTTPException(400, message)
-        return {"status": "completed", "message": message}
+        return {"status": "completed", "message": message, "job_id": active_job_id}
     except HTTPException:
         raise
     except Exception as error:

@@ -278,7 +278,12 @@ def process_lesson_resumable(
                 },
             }
             _write_json(lesson_data_path, result)
-            return {"lesson_id": lesson_id, "lesson_data_path": str(lesson_data_path)}
+            lesson_data_sha256 = _sha256_file(lesson_data_path)
+            return {
+                "lesson_id": lesson_id,
+                "lesson_data_path": str(lesson_data_path),
+                "lesson_data_sha256": lesson_data_sha256,
+            }
 
         saved = _run_stage(job_id, "save_lesson", save)
         return True, f"Lesson processed successfully. Lesson ID: {saved['lesson_id']}", job_id

@@ -102,3 +102,11 @@ Regression tests cover valid verification, changed files, missing files, legacy 
 The completed-stage file seal originally covered keys ending in _path but missed the transcription stage's checkpoint_manifest field. The stage artifact collector now includes that manifest explicitly, so completed transcription reuse verifies both the aggregate transcript and its manifest. Regression tests cover a modified manifest and a missing manifest.
 
 **Verification:** GitHub Actions Run 772 passed on commit 243fe20fa7336b73f9b545186c0571abc92d6ade. Python compilation passed and all 310 unit tests passed. Runtime validation and the owner's one-video acceptance test remain outstanding.
+
+## Resumable upload manifest validation
+
+The upload service now validates persisted session metadata before using it: session ID, sanitized filename, positive size and chunk size, mathematically consistent chunk count, optional expected SHA-256, received-chunk indices and digests, and status/completion metadata. Corrupt metadata now raises a controlled UploadError instead of leaking malformed values into upload status or finalization logic.
+
+Regression tests cover inconsistent chunk counts, malformed chunk digests, and an invalid status type.
+
+**Verification:** GitHub Actions Run 776 passed on commit 6eb03ad907d794885948cfb6f2fb3718c21a54b8. Python compilation passed and all 313 unit tests passed. Runtime validation and the owner's one-video acceptance test remain outstanding.

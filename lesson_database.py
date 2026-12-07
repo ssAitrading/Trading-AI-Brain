@@ -1363,7 +1363,10 @@ def get_trading_rules_with_evidence():
                     and isinstance(transcript[segment_index], dict)
                 ):
                     source_segment = transcript[segment_index]
-                    source_text = source_segment.get("text", "")
+                    # Keep the captured context snapshot for saved-rule evidence too.
+                    source_text = occurrence.get("transcript_context")
+                    if not isinstance(source_text, str):
+                        source_text = source_segment.get("text", "")
                     occurrence["transcript_context"] = (
                         source_text if isinstance(source_text, str) else ""
                     )

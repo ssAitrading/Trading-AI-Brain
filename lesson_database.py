@@ -48,8 +48,21 @@ def initialize_database():
             transcript TEXT,
             video_info TEXT,
             frames TEXT,
+            processing_job_id TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
+    """)
+
+    # Add a stable job key to make final lesson persistence safe to retry.
+    lesson_columns = {
+        row[1] for row in cursor.execute("PRAGMA table_info(lessons)").fetchall()
+    }
+    if "processing_job_id" not in lesson_columns:
+        cursor.execute("ALTER TABLE lessons ADD COLUMN processing_job_id TEXT")
+    cursor.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_lessons_processing_job
+        ON lessons(processing_job_id)
+        WHERE processing_job_id IS NOT NULL
     """)
 
     cursor.execute("""
@@ -493,7 +506,7 @@ def save_trading_rules(rules, lesson_id):
     print(f"Strong Trading Rules Saved: {saved_count}")
     print(f"Duplicate Rules Skipped: {duplicate_count}")
 
-def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, market_type=None):
+def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, market_type=None, processing_job_id=None):
     """Atomically save a lesson, rule candidates, and structured strategy records.
 
     market_type is explicit lesson metadata: forex, otc, or None when unknown.
@@ -511,15 +524,27 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
 
     try:
         cursor = connection.cursor()
+        if processing_job_id is not None:
+            if not isinstance(processing_job_id, str) or not processing_job_id.strip():
+                raise ValueError("processing_job_id must be a non-empty string")
+            cursor.execute(
+                "SELECT id FROM lessons WHERE processing_job_id = ?",
+                (processing_job_id,),
+            )
+            existing_lesson = cursor.fetchone()
+            if existing_lesson is not None:
+                connection.commit()
+                return existing_lesson[0]
         cursor.execute("""
             INSERT INTO lessons
-            (lesson_name, transcript, video_info, frames)
-            VALUES (?, ?, ?, ?)
+            (lesson_name, transcript, video_info, frames, processing_job_id)
+            VALUES (?, ?, ?, ?, ?)
         """, (
             lesson_name,
             json.dumps(transcript, ensure_ascii=False),
             json.dumps(video_info, ensure_ascii=False),
-            json.dumps(frames, ensure_ascii=False)
+            json.dumps(frames, ensure_ascii=False),
+            processing_job_id
         ))
         lesson_id = cursor.lastrowid
 

@@ -102,7 +102,7 @@ class VisualAnalyzerTests(unittest.TestCase):
         self.assertEqual([item["frame_number"] for item in result["frames"]], [0, 1, 3])
         self.assertEqual(result["diagnostics"]["scene_change_sample_count"], 1)
         self.assertEqual(result["frames"][1]["sample_reason"], "scene_change")
-        self.assertEqual(result["frames"][2]["sample_reason"], "fixed_interval")
+        self.assertEqual(result["frames"][2]["sample_reason"], "fixed_interval_and_scene_change")
         self.assertTrue(capture.released)
 
     def test_adaptive_sampling_can_be_disabled_for_legacy_fixed_intervals(self):

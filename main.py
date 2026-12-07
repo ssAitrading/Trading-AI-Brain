@@ -122,9 +122,12 @@ st.caption(
 try:
     initialize_job_store()
     if processing_job_id:
-        selected_job = get_job(processing_job_id)
+        try:
+            selected_job = get_job(processing_job_id)
+        except ValueError:
+            selected_job = None
         if selected_job is None:
-            st.warning("The entered Processing Job ID was not found.")
+            st.warning("The entered Processing Job ID is invalid or was not found.")
         else:
             selected_stages = selected_job.get("stages", [])
             completed_count = sum(

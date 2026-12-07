@@ -118,6 +118,11 @@ class RuleExtractorTests(unittest.TestCase):
         self.assertEqual(len(candidates), 1)
         self.assertEqual(candidates[0]["source_segment_index"], 0)
         self.assertEqual(candidates[0]["sentence_index"], 0)
+        self.assertEqual(candidates[0]["timestamp_precision"], "source_segment")
+        self.assertEqual(
+            candidates[0]["occurrences"][0]["timestamp_precision"],
+            "source_segment"
+        )
         self.assertEqual(
             candidates[0]["related_frames"],
             transcript[0]["related_frames"]

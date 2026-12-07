@@ -110,6 +110,28 @@ def initialize_database():
     """)
 
     cursor.execute("""
+        CREATE TABLE IF NOT EXISTS rule_candidate_review_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            candidate_id INTEGER NOT NULL,
+            source_lesson_id INTEGER NOT NULL,
+            decision TEXT NOT NULL CHECK(
+                decision IN ('approved', 'duplicate', 'rejected')
+            ),
+            rule_text_snapshot TEXT NOT NULL,
+            evidence_snapshot_json TEXT NOT NULL,
+            trading_rule_id INTEGER,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(candidate_id) REFERENCES rule_candidates(id),
+            FOREIGN KEY(source_lesson_id) REFERENCES lessons(id),
+            FOREIGN KEY(trading_rule_id) REFERENCES trading_rules(id)
+        )
+    """)
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_candidate_review_events_candidate
+        ON rule_candidate_review_events(candidate_id, id)
+    """)
+
+    cursor.execute("""
         CREATE TABLE IF NOT EXISTS strategy_records (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             source_rule_id INTEGER,
@@ -999,7 +1021,19 @@ def approve_review_candidate(candidate_id):
                 UPDATE rule_candidates SET status = ?
                 WHERE id = ? AND status = 'pending'
             """, (status, candidate_id))
-            return cursor.rowcount == 1
+            if cursor.rowcount != 1:
+                return False
+            cursor.execute("""
+                INSERT INTO rule_candidate_review_events
+                (candidate_id, source_lesson_id, decision, rule_text_snapshot,
+                 evidence_snapshot_json, trading_rule_id)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                candidate_id, lesson_id, status, rule_text,
+                json.dumps(evidence, ensure_ascii=False, allow_nan=False),
+                rule_id,
+            ))
+            return True
     finally:
         connection.close()
 
@@ -1011,13 +1045,78 @@ def reject_review_candidate(candidate_id):
         with connection:
             cursor = connection.cursor()
             cursor.execute("""
+                SELECT source_lesson_id, rule_text, evidence_json
+                FROM rule_candidates
+                WHERE id = ? AND status = 'pending'
+            """, (candidate_id,))
+            candidate = cursor.fetchone()
+            if candidate is None:
+                return False
+            lesson_id, rule_text, evidence_json = candidate
+            cursor.execute("""
                 UPDATE rule_candidates SET status = 'rejected'
                 WHERE id = ? AND status = 'pending'
             """, (candidate_id,))
-            return cursor.rowcount == 1
+            if cursor.rowcount != 1:
+                return False
+            cursor.execute("""
+                INSERT INTO rule_candidate_review_events
+                (candidate_id, source_lesson_id, decision, rule_text_snapshot,
+                 evidence_snapshot_json)
+                VALUES (?, ?, 'rejected', ?, ?)
+            """, (candidate_id, lesson_id, rule_text, evidence_json))
+            return True
     finally:
         connection.close()
 
+
+
+
+def get_candidate_review_history(candidate_id=None):
+    """Return immutable decision snapshots for one candidate or all candidates."""
+    if candidate_id is not None and (
+        isinstance(candidate_id, bool)
+        or not isinstance(candidate_id, int)
+        or candidate_id <= 0
+    ):
+        return []
+
+    connection = connect_db()
+    try:
+        cursor = connection.cursor()
+        query = """
+            SELECT id, candidate_id, source_lesson_id, decision,
+                   rule_text_snapshot, evidence_snapshot_json,
+                   trading_rule_id, created_at
+            FROM rule_candidate_review_events
+        """
+        params = ()
+        if candidate_id is not None:
+            query += " WHERE candidate_id = ?"
+            params = (candidate_id,)
+        query += " ORDER BY id"
+        cursor.execute(query, params)
+        results = []
+        for row in cursor.fetchall():
+            try:
+                evidence = json.loads(row[5]) if row[5] else {}
+            except (TypeError, json.JSONDecodeError):
+                evidence = {}
+            if not isinstance(evidence, dict):
+                evidence = {}
+            results.append({
+                "id": row[0],
+                "candidate_id": row[1],
+                "source_lesson_id": row[2],
+                "decision": row[3],
+                "rule_text": row[4],
+                "evidence": evidence,
+                "trading_rule_id": row[6],
+                "created_at": row[7],
+            })
+        return results
+    finally:
+        connection.close()
 
 def approve_review_rule(rule, lesson_id):
     """Legacy approval entry point with the same fail-closed gate as the review queue."""

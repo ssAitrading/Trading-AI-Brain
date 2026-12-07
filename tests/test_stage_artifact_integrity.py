@@ -27,7 +27,7 @@ class StageArtifactIntegrityTests(unittest.TestCase):
 
     def test_modified_file_backed_checkpoint_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
-            artifact = Path(directory) / "transcript.json"
+            artifact = self._job_dir(directory) / "transcript.json"
             artifact.write_text('[{"text":"teacher"}]', encoding="utf-8")
             sealed = _seal_stage_artifacts({"transcript_path": str(artifact)})
             artifact.write_text('[{"text":"changed"}]', encoding="utf-8")
@@ -67,7 +67,7 @@ class StageArtifactIntegrityTests(unittest.TestCase):
 
     def test_missing_transcription_manifest_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
-            manifest = Path(directory) / "manifest.json"
+            manifest = self._job_dir(directory) / "manifest.json"
             manifest.write_text("{}", encoding="utf-8")
             sealed = _seal_stage_artifacts(
                 {"checkpoint_manifest": str(manifest)}

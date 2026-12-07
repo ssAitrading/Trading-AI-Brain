@@ -24,6 +24,7 @@ from lesson_database import (
     approve_strategy_record,
     approve_strategy_relationship,
     get_pending_rule_candidates,
+    get_candidate_review_history,
     get_pending_strategy_relationships,
     get_all_lessons,
     get_lesson_evidence,
@@ -604,6 +605,42 @@ else:
                     st.info("Candidate rejected; it was not added to trading rules.")
                 st.rerun()
         st.divider()
+
+
+review_history = get_candidate_review_history()
+with st.expander("🕘 Candidate Review History", expanded=False):
+    if not review_history:
+        st.caption("No review decisions have been recorded yet.")
+    else:
+        st.caption(
+            "Decision snapshots preserve the candidate wording and evidence as they "
+            "appeared when the decision was made."
+        )
+        for event in reversed(review_history[-20:]):
+            st.markdown(
+                f"**Candidate #{event['candidate_id']} · "
+                f"{event['decision'].replace('_', ' ').title()}**"
+            )
+            st.write(event["rule_text"])
+            st.caption(
+                f"Lesson #{event['source_lesson_id']} · {event['created_at']}"
+                + (
+                    f" · Saved rule #{event['trading_rule_id']}"
+                    if event["trading_rule_id"] is not None else ""
+                )
+            )
+            related_frames = event["evidence"].get("related_frames", [])
+            if isinstance(related_frames, list) and related_frames:
+                frame_times = [
+                    frame.get("timestamp")
+                    for frame in related_frames
+                    if isinstance(frame, dict) and frame.get("timestamp") is not None
+                ]
+                if frame_times:
+                    st.caption("Evidence frame timestamps: " + ", ".join(
+                        f"{value}s" for value in frame_times[:10]
+                    ))
+            st.divider()
 
 st.divider()
 st.header("📚 Saved Trading Rule Library")

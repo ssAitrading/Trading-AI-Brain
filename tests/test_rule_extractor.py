@@ -128,6 +128,10 @@ class RuleExtractorTests(unittest.TestCase):
             transcript[0]["related_frames"]
         )
         self.assertEqual(candidates[0]["rule_text"], transcript[0]["text"])
+        self.assertEqual(
+            candidates[0]["occurrences"][0]["transcript_context"],
+            transcript[0]["text"],
+        )
 
     def test_duplicate_rule_preserves_each_occurrence_and_its_chart_frames(self):
         transcript = [

@@ -8,7 +8,9 @@ from pathlib import Path
 
 from chunked_transcription import transcribe_audio_checkpointed
 from evidence_alignment import summarize_evidence_alignment
-from lesson_database import (\n    get_lesson_id_by_processing_job_id, initialize_database, save_lesson_with_rules,\n)
+from lesson_database import (
+    get_lesson_id_by_processing_job_id, initialize_database, save_lesson_with_rules,
+)
 from lesson_processor import _link_transcript_to_frames
 from processing_jobs import (
     STAGES, ProcessingJobError, begin_stage, complete_stage, create_job,

@@ -34,6 +34,13 @@ class ResumableUploadTests(unittest.TestCase):
         receive_upload_chunk(self.root, session["upload_id"], 0, data[:4])
         status = get_upload_status(self.root, session["upload_id"])
         self.assertEqual(status["received_chunks"], [0, 2])
+        self.assertEqual(
+            status["received_chunk_hashes"],
+            {
+                "0": hashlib.sha256(data[:4]).hexdigest(),
+                "2": hashlib.sha256(data[8:]).hexdigest(),
+            },
+        )
         self.assertEqual(status["missing_chunks"], [1])
         receive_upload_chunk(self.root, session["upload_id"], 1, data[4:8])
         result = finalize_upload(self.root, self.videos, session["upload_id"])

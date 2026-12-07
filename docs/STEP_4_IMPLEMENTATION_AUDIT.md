@@ -96,3 +96,9 @@ The stage runner now records a SHA-256 digest for each file referenced by a retu
 Regression tests cover valid verification, changed files, missing files, legacy checkpoints without a digest, and metadata-only stages.
 
 **Verification:** GitHub Actions Run 769 passed on commit 1c7d51d723396589e0cb59699815d2cde0d67f75. Python compilation passed and all 308 unit tests passed. Runtime validation and the owner's one-video acceptance test remain outstanding.
+
+## Transcription manifest integrity
+
+The completed-stage file seal originally covered keys ending in _path but missed the transcription stage's checkpoint_manifest field. The stage artifact collector now includes that manifest explicitly, so completed transcription reuse verifies both the aggregate transcript and its manifest. Regression tests cover a modified manifest and a missing manifest.
+
+**Verification:** GitHub Actions Run 772 passed on commit 243fe20fa7336b73f9b545186c0571abc92d6ade. Python compilation passed and all 310 unit tests passed. Runtime validation and the owner's one-video acceptance test remain outstanding.

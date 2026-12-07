@@ -100,6 +100,10 @@ def process_lesson_resumable(
         if job_id is None:
             job = create_job(video_path, lesson_name)
             job_id = job["job_id"]
+            try:
+                video_path = validate_job_source(job, video_path)
+            except ProcessingJobError as error:
+                return False, str(error), job_id
         else:
             job = get_job(job_id)
             if job is None:

@@ -6,6 +6,11 @@
 
 ## Findings from the current branch
 
+## Deployment integration decision
+
+The current repository starts Streamlit from `.replit` on port 5000 and the separate FastAPI upload service on port 8000. Replit's documented port guidance distinguishes workspace multi-port preview from published deployments: Autoscale deployments expose only the default public port, so a second public FastAPI port must not be assumed. The upload UI therefore cannot be considered integrated merely by starting both processes. Before changing the entrypoint, choose and validate a single-public-port design (for example, a same-origin reverse proxy that routes the existing Streamlit app and upload API) or a deployment target that explicitly supports the required routing. Preserve the current Streamlit app and its features; do not replace its entrypoint or alter deployment settings until the target deployment type and routing are confirmed.
+
+
 | Area | Existing implementation | Gap to close |
 |---|---|---|
 | Primary user upload UI | `main.py` is the current Streamlit entrypoint and now calls the restartable lesson job runner. | Streamlit's upload widget still buffers a selected file before processing. The separate resumable FastAPI page is not yet routed into the deployed Streamlit entrypoint; true resumable large-file upload requires deployment integration. |

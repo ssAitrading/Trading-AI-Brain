@@ -184,6 +184,7 @@ def extract_rule_candidates(transcript):
                 "end": segment.get("end"),
                 "source_segment_index": segment_index,
                 "sentence_index": sentence_index,
+                "timestamp_precision": "source_segment",
                 "related_frames": related_frames
             }
 
@@ -201,6 +202,7 @@ def extract_rule_candidates(transcript):
                 "verified": False,
                 "source_segment_index": segment_index,
                 "sentence_index": sentence_index,
+                "timestamp_precision": "source_segment",
                 "related_frames": occurrence["related_frames"],
                 "occurrences": [occurrence]
             })

@@ -1,4 +1,5 @@
 import hashlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -103,6 +104,34 @@ class ResumableUploadTests(unittest.TestCase):
         output.write_bytes(b"XXXXXXXXXX")  # Same size, different content.
         with self.assertRaises(UploadError):
             finalize_upload(self.root, self.videos, session["upload_id"])
+
+    def test_corrupt_manifest_chunk_count_is_rejected_cleanly(self):
+        session, _ = self.make_session()
+        manifest_path = self.root / session["upload_id"] / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["total_chunks"] = 999
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(UploadError, "invalid size or chunk settings"):
+            get_upload_status(self.root, session["upload_id"])
+
+    def test_corrupt_manifest_chunk_digest_is_rejected_cleanly(self):
+        session, data = self.make_session()
+        receive_upload_chunk(self.root, session["upload_id"], 0, data[:4])
+        manifest_path = self.root / session["upload_id"] / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["received_chunks"]["0"] = "not-a-digest"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(UploadError, "invalid received-chunk metadata"):
+            get_upload_status(self.root, session["upload_id"])
+
+    def test_corrupt_manifest_status_type_is_rejected_cleanly(self):
+        session, _ = self.make_session()
+        manifest_path = self.root / session["upload_id"] / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["status"] = []
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(UploadError, "invalid status"):
+            get_upload_status(self.root, session["upload_id"])
 
     def test_completed_finalize_is_idempotent(self):
         session, data = self.make_session()

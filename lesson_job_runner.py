@@ -373,6 +373,8 @@ def process_lesson_resumable(
             "audio_path": audio_file,
             "lesson_data_path": str(lesson_data_path),
             "processing_job_id": job_id,
+            "original_video_path": os.path.abspath(video_path),
+            "source_video_sha256": _sha256_file(video_path),
         }
 
         def save():

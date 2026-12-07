@@ -110,3 +110,5 @@ The upload service now validates persisted session metadata before using it: ses
 Regression tests cover inconsistent chunk counts, malformed chunk digests, and an invalid status type.
 
 **Verification:** GitHub Actions Run 776 passed on commit 6eb03ad907d794885948cfb6f2fb3718c21a54b8. Python compilation passed and all 313 unit tests passed. Runtime validation and the owner's one-video acceptance test remain outstanding.
+
+A further upload regression test tampers with an individual received chunk after upload and confirms finalization rejects it before publishing the assembled video. **Verification:** GitHub Actions Run 778 passed on commit 494f0981a450ab999e800d13f7ccbfd07d21915a; all 314 unit tests passed.

@@ -1,6 +1,7 @@
 """Chunked, checkpointed audio transcription for long lesson recordings."""
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -19,6 +20,14 @@ def _atomic_json(path, value):
         stream.flush()
         os.fsync(stream.fileno())
     os.replace(temporary, path)
+
+
+def _file_sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def _probe_duration(audio_path):
@@ -71,12 +80,13 @@ def transcribe_audio_checkpointed(
     chunks_dir = root / "chunks"
     chunks_dir.mkdir(parents=True, exist_ok=True)
     duration = _probe_duration(audio_path)
+    audio_sha256 = _file_sha256(audio_path)
     ranges = _chunk_ranges(duration, chunk_seconds, float(overlap_seconds))
     manifest_path = root / "manifest.json"
 
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if manifest.get("audio_duration") != duration or manifest.get("chunk_seconds") != chunk_seconds or manifest.get("overlap_seconds") != float(overlap_seconds):
+        if (manifest.get("audio_duration") != duration\n                or manifest.get("audio_sha256") != audio_sha256\n                or manifest.get("chunk_seconds") != chunk_seconds\n                or manifest.get("overlap_seconds") != float(overlap_seconds)):
             raise RuntimeError("Audio checkpoint settings/source duration changed; refusing unsafe reuse.")
     else:
         manifest = {

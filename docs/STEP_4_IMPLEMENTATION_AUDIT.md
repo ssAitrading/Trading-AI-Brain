@@ -73,8 +73,8 @@
 
 A further review of `lesson_job_runner.process_lesson_resumable()` found one recovery-integrity gap: when the job ledger says `completed`, the function returns success immediately after source-video fingerprint validation. It does not verify that the final `lesson_data.json` artifact still exists and is readable, nor that the referenced lesson record remains available in the lesson database. Therefore, deletion/corruption of final outputs after completion can produce a misleading “already completed” response. This does not cause a new lesson to be silently saved, but it weakens the reliability of the completion status.
 
-**Required before acceptance:** add a focused completed-job verification path and regression tests for missing/corrupt final artifact and missing lesson record. A completed job must either verify its persisted result or return a clear integrity error; it must not report success solely from the stage-ledger flag.
+**Fix implemented:** the completed-job fast path now requires a valid completed `save_lesson` stage, a deterministic job-scoped `lesson_data.json` artifact whose job and lesson IDs match the checkpoint, and a matching lesson row retrieved by `processing_job_id` from the lesson database. Missing, unreadable, corrupt, mismatched, or absent database results raise a clear integrity error instead of reporting success.
 
-The same review confirms that most intermediate stages fail closed when their expected files are missing or invalid (audio, transcript, frames, linked transcript, and candidate JSON). The completed-job fast path is the notable exception identified in this pass.
+Regression tests were added for the valid case, missing artifact, corrupt JSON, artifact belonging to another job, missing database lesson, and mismatched database lesson ID.
 
-**Review status:** static finding recorded; no code behavior changed in this documentation-only update. Runtime validation and the owner's one-video acceptance test remain outstanding.
+**Review status:** code and regression tests committed; CI verification for these commits is pending. Runtime validation and the owner's one-video acceptance test remain outstanding.

@@ -85,6 +85,18 @@ class ResumableUploadTests(unittest.TestCase):
         with self.assertRaises(UploadError):
             get_upload_status(self.root, "../escape")
 
+    def test_completed_finalize_detects_same_size_output_tampering(self):
+        session, data = self.make_session()
+        for index, start in enumerate(range(0, len(data), 4)):
+            receive_upload_chunk(
+                self.root, session["upload_id"], index, data[start:start + 4]
+            )
+        result = finalize_upload(self.root, self.videos, session["upload_id"])
+        output = self.videos / result["filename"]
+        output.write_bytes(b"XXXXXXXXXX")  # Same size, different content.
+        with self.assertRaises(UploadError):
+            finalize_upload(self.root, self.videos, session["upload_id"])
+
     def test_completed_finalize_is_idempotent(self):
         session, data = self.make_session()
         for index, start in enumerate(range(0, len(data), 4)):

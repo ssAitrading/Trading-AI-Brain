@@ -105,10 +105,23 @@ def process_lesson_resumable(
             if job is None:
                 return False, "Processing job was not found.", job_id
             saved_video_path = job["video_path"]
+            expected_source_sha256 = job.get("source_sha256")
+            if not isinstance(expected_source_sha256, str) or len(expected_source_sha256) != 64:
+                return False, (
+                    "This job has no original video fingerprint; safe resume is not "
+                    "possible. Start a new job with the original video."
+                ), job_id
             if not os.path.isfile(saved_video_path):
                 return False, "Original video for this job is missing; safe resume is not possible.", job_id
-            if _sha256_file(video_path) != _sha256_file(saved_video_path):
-                return False, "Selected video does not match this processing job.", job_id
+            saved_source_sha256 = _sha256_file(saved_video_path)
+            selected_source_sha256 = _sha256_file(video_path)
+            if saved_source_sha256 != expected_source_sha256:
+                return False, (
+                    "The original video stored for this job has changed; safe resume "
+                    "is not possible."
+                ), job_id
+            if selected_source_sha256 != expected_source_sha256:
+                return False, "Selected video does not match the original source for this job.", job_id
             video_path = saved_video_path
             if job["status"] != "completed":
                 resume_job(job_id)

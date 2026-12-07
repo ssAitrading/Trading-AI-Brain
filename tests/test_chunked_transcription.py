@@ -17,12 +17,12 @@ class ChunkedTranscriptionTests(unittest.TestCase):
         self.checkpoints = self.root / "checkpoints"
 
     @patch("chunked_transcription._probe_duration", return_value=125.0)
-    @patch("chunked_transcription.transcribe_audio", return_value=[])
+    @patch("chunked_transcription._transcribe", return_value=[])
     @patch("chunked_transcription.subprocess.run")
     def test_all_chunks_are_checkpointed_and_coverage_is_complete(
         self, run, transcribe, probe
     ):
-        result = chunked_transcription.transcribe_audio_checkpointed(
+        result = chunked_transcription._transcribe_checkpointed(
             str(self.audio), self.checkpoints, chunk_seconds=60, overlap_seconds=3
         )
         self.assertTrue(result["coverage_complete"])
@@ -33,15 +33,15 @@ class ChunkedTranscriptionTests(unittest.TestCase):
         self.assertEqual(manifest["completed_chunks"], [0, 1, 2])
 
     @patch("chunked_transcription._probe_duration", return_value=125.0)
-    @patch("chunked_transcription.transcribe_audio", return_value=[])
+    @patch("chunked_transcription._transcribe", return_value=[])
     @patch("chunked_transcription.subprocess.run")
     def test_retry_reuses_completed_chunk_outputs(
         self, run, transcribe, probe
     ):
-        first = chunked_transcription.transcribe_audio_checkpointed(
+        first = chunked_transcription._transcribe_checkpointed(
             str(self.audio), self.checkpoints, chunk_seconds=60, overlap_seconds=3
         )
-        second = chunked_transcription.transcribe_audio_checkpointed(
+        second = chunked_transcription._transcribe_checkpointed(
             str(self.audio), self.checkpoints, chunk_seconds=60, overlap_seconds=3
         )
         self.assertEqual(first["transcript"], second["transcript"])
@@ -60,7 +60,7 @@ class ChunkedTranscriptionTests(unittest.TestCase):
             "completed_chunks": [],
         }))
         with self.assertRaisesRegex(RuntimeError, "settings/source duration changed"):
-            chunked_transcription.transcribe_audio_checkpointed(
+            chunked_transcription._transcribe_checkpointed(
                 str(self.audio), self.checkpoints, chunk_seconds=60, overlap_seconds=3
             )
         run.assert_not_called()
@@ -69,7 +69,7 @@ class ChunkedTranscriptionTests(unittest.TestCase):
         for seconds, overlap in ((5, 1), (60, 30), (60, -1), (True, 1)):
             with self.subTest(seconds=seconds, overlap=overlap):
                 with self.assertRaises(ValueError):
-                    chunked_transcription.transcribe_audio_checkpointed(
+                    chunked_transcription._transcribe_checkpointed(
                         str(self.audio), self.checkpoints,
                         chunk_seconds=seconds, overlap_seconds=overlap
                     )

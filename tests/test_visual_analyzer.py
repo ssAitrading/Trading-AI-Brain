@@ -57,6 +57,24 @@ class VisualAnalyzerTests(unittest.TestCase):
         self.assertTrue(all(os.path.dirname(item["path"]) == folder for item in result))
         self.assertTrue(capture.released)
 
+    def test_reports_frame_sampling_coverage_diagnostics(self):
+        capture = FakeCapture(fps=2, frames=["f0", "f1", "f2", "f3", "f4", "f5"])
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture), \\
+                 patch.object(visual_analyzer.cv2, "imwrite", return_value=True):
+                result = visual_analyzer.extract_frames(
+                    "lesson.mp4", folder, interval=1,
+                    include_metadata=True, include_diagnostics=True
+                )
+
+        self.assertEqual(len(result["frames"]), 3)
+        self.assertTrue(result["diagnostics"]["coverage_complete"])
+        self.assertEqual(result["diagnostics"]["expected_sample_count"], 3)
+        self.assertEqual(result["diagnostics"]["actual_sample_count"], 3)
+        self.assertEqual(result["diagnostics"]["max_sample_gap_seconds"], 1.0)
+        self.assertIn("miss brief chart events", result["diagnostics"]["limitations"])
+        self.assertTrue(capture.released)
+
     def test_preserves_legacy_list_of_paths_return(self):
         capture = FakeCapture(fps=1, frames=["f0", "f1"])
         with tempfile.TemporaryDirectory() as folder:

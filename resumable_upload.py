@@ -93,6 +93,10 @@ def _validate_manifest(manifest: dict, session_dir: Path) -> dict:
             manifest.get("final_name") != f"{upload_id}_{filename}"
             or not isinstance(manifest.get("actual_sha256"), str)
             or not re.fullmatch(r"[a-f0-9]{64}", manifest["actual_sha256"])
+            or (
+                expected_sha256 is not None
+                and manifest["actual_sha256"] != expected_sha256
+            )
             or len(received) != total_chunks
         ):
             raise UploadError("Completed upload metadata is incomplete or invalid.")

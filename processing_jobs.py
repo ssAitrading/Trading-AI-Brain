@@ -162,6 +162,31 @@ def get_job(job_id, db_path=DEFAULT_DB_PATH):
     return result
 
 
+def validate_job_source(job, selected_video_path):
+    """Return the original path only when both files match the creation-time fingerprint."""
+    expected = job.get("source_sha256")
+    if not isinstance(expected, str) or len(expected) != 64:
+        raise ProcessingJobError(
+            "This job has no original video fingerprint; safe resume is not "
+            "possible. Start a new job with the original video."
+        )
+    saved_path = job["video_path"]
+    if not os.path.isfile(saved_path):
+        raise ProcessingJobError(
+            "Original video for this job is missing; safe resume is not possible."
+        )
+    if _sha256_file(saved_path) != expected:
+        raise ProcessingJobError(
+            "The original video stored for this job has changed; safe resume "
+            "is not possible."
+        )
+    if _sha256_file(selected_video_path) != expected:
+        raise ProcessingJobError(
+            "Selected video does not match the original source for this job."
+        )
+    return saved_path
+
+
 def begin_stage(job_id, stage_name, db_path=DEFAULT_DB_PATH):
     if stage_name not in STAGES:
         raise ProcessingJobError("Unknown processing stage.")

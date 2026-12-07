@@ -106,6 +106,7 @@ def transcribe_audio_checkpointed(
             "overlap_seconds": float(overlap_seconds),
             "expected_chunks": len(ranges),
             "completed_chunks": [],
+            "chunk_hashes": {},
         }
         _atomic_json(manifest_path, manifest)
 
@@ -115,7 +116,13 @@ def transcribe_audio_checkpointed(
         index = item["index"]
         chunk_json = chunks_dir / f"chunk_{index:06d}.json"
         chunk_audio = chunks_dir / f"chunk_{index:06d}.wav"
-        if index not in completed or not chunk_json.is_file():
+        expected_chunk_hash = manifest.get("chunk_hashes", {}).get(str(index))
+        if index in completed and chunk_json.is_file() and expected_chunk_hash and _file_sha256(chunk_json) == expected_chunk_hash:
+            pass
+        else:
+            completed.discard(index)
+            if chunk_json.exists():
+                chunk_json.unlink()
             start = item["extract_start"]
             length = item["extract_end"] - start
             subprocess.run(
@@ -152,6 +159,7 @@ def transcribe_audio_checkpointed(
             _atomic_json(chunk_json, owned)
             completed.add(index)
             manifest["completed_chunks"] = sorted(completed)
+            manifest.setdefault("chunk_hashes", {})[str(index)] = _file_sha256(chunk_json)
             _atomic_json(manifest_path, manifest)
             try:
                 chunk_audio.unlink()

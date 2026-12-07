@@ -595,7 +595,10 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
             for row in cursor.fetchall()
         }
 
-        for rule in rules if isinstance(rules, list) and market_type != "otc" else []:
+        # Strong candidates may enter the rule library only when the source
+        # market is explicitly confirmed as normal Forex. Unknown market context
+        # stays pending in strategy_records and must never be auto-promoted.
+        for rule in rules if isinstance(rules, list) and market_type == "forex" else []:
             if not isinstance(rule, dict) or rule.get("confidence_level") != "strong":
                 continue
 

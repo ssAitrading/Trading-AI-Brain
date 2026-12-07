@@ -1,6 +1,6 @@
 import unittest
 
-from lesson_job_runner import summarize_evidence_alignment
+from evidence_alignment import summarize_evidence_alignment
 
 
 class EvidenceAlignmentDiagnosticsTests(unittest.TestCase):

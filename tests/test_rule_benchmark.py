@@ -1,6 +1,10 @@
+import json
+import tempfile
 import unittest
 
-from scripts.evaluate_rule_benchmark import evaluate_records, validate_record
+from scripts.evaluate_rule_benchmark import (
+    evaluate_records, load_benchmark, validate_record
+)
 
 
 class RuleBenchmarkTests(unittest.TestCase):
@@ -46,6 +50,53 @@ class RuleBenchmarkTests(unittest.TestCase):
         self.assertEqual(report["strong_on_negative_examples"], 0)
         self.assertEqual(report["precision"], 0.5)
         self.assertEqual(report["recall"], 1.0)
+
+    def test_semantic_summary_cannot_be_scored_as_verbatim_transcript(self):
+        record = {
+            "source": "teacher-video",
+            "label": "rule_candidate",
+            "rule_summary": "بڑی وِک پر لیول نشان زد کرنا۔",
+            "annotation_type": "semantic_rule_summary",
+            "verbatim_transcript_reference": False,
+        }
+        with self.assertRaisesRegex(ValueError, "not verbatim transcript text"):
+            validate_record(record, 1)
+
+    def test_benchmark_with_only_summaries_and_diagnostics_fails_clearly(self):
+        rows = [
+            {
+                "source": "teacher-video",
+                "label": "rule_candidate",
+                "rule_summary": "Teacher's rule summary",
+                "annotation_type": "semantic_rule_summary",
+                "verbatim_transcript_reference": False,
+            },
+            {
+                "annotation_type": "asr_paired_sample",
+                "reference_urdu_script": "اصل بولے گئے الفاظ",
+                "wer": 0.4,
+            },
+        ]
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", suffix=".jsonl"
+        ) as benchmark:
+            for row in rows:
+                benchmark.write(json.dumps(row, ensure_ascii=False) + "\\n")
+            benchmark.flush()
+            with self.assertRaisesRegex(
+                ValueError, "contains no verbatim transcript examples"
+            ):
+                load_benchmark(benchmark.name)
+
+    def test_explicit_verbatim_transcript_sample_is_accepted(self):
+        record = {
+            "source": "teacher-video",
+            "text": "If price reaches support, wait for confirmation.",
+            "label": "rule_candidate",
+            "annotation_type": "verbatim_transcript_sample",
+            "verbatim_transcript_reference": True,
+        }
+        self.assertEqual(validate_record(record, 1), record)
 
     def test_invalid_label_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "label must be one of"):

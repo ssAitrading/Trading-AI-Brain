@@ -642,6 +642,48 @@ class LessonDatabaseTests(unittest.TestCase):
             }
         )
 
+    def test_resumable_pipeline_preserves_timestamp_precision_in_candidate_evidence(self):
+        transcript = [{
+            "start": 4.0,
+            "end": 7.0,
+            "text": "If price breaks the zone, wait for retest."
+        }]
+        lesson_id = lesson_database.save_lesson(
+            "Pipeline timestamp precision",
+            transcript,
+            {
+                "market_type": "forex",
+                "transcription_review_status": "reviewed_against_audio"
+            },
+            []
+        )
+        lesson_database.save_review_candidates(
+            [{
+                "rule_text": "If price breaks the zone, wait for retest.",
+                "confidence_level": "review",
+                "start": 4.0,
+                "end": 7.0,
+                "source_segment_index": 0,
+                "sentence_index": 0,
+                "timestamp_precision": "source_segment",
+                "occurrences": [{
+                    "start": 4.0,
+                    "end": 7.0,
+                    "source_segment_index": 0,
+                    "sentence_index": 0,
+                    "timestamp_precision": "source_segment"
+                }]
+            }],
+            lesson_id,
+            expected_transcript_segment_count=1
+        )
+
+        pending = lesson_database.get_pending_rule_candidates()
+        occurrence = pending[0]["evidence"]["occurrences"][0]
+
+        self.assertEqual(pending[0]["evidence"]["timestamp_precision"], "source_segment")
+        self.assertEqual(occurrence["timestamp_precision"], "source_segment")
+
     def test_pending_queue_handles_malformed_evidence_and_transcript_shapes(self):
         lesson_id = lesson_database.save_lesson(
             "Malformed evidence lesson",

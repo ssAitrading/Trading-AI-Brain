@@ -34,6 +34,14 @@ def _safe_filename(filename: str) -> str:
     return name
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def _read_manifest(session_dir: Path) -> dict:
     path = session_dir / "manifest.json"
     if not path.is_file():
@@ -167,7 +175,9 @@ def finalize_upload(
         final_name = manifest.get("final_name")
         final_path = Path(video_dir) / final_name
         if final_path.is_file() and final_path.stat().st_size == manifest["expected_size"]:
-            return {"filename": final_name, "size": manifest["expected_size"], "sha256": manifest["actual_sha256"], "already_completed": True}
+            actual_sha256 = _sha256_file(final_path)
+            if actual_sha256 == manifest.get("actual_sha256"):
+                return {"filename": final_name, "size": manifest["expected_size"], "sha256": actual_sha256, "already_completed": True}
         raise UploadError("Completed upload output is missing or has changed.")
 
     status = get_upload_status(root, upload_id)

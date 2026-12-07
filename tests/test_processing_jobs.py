@@ -1,4 +1,5 @@
 import hashlib
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -62,6 +63,36 @@ class ProcessingJobTests(unittest.TestCase):
                 ).fetchall()
             }
         self.assertIn("source_sha256", columns)
+
+    def test_resume_source_rejects_changed_original_file(self):
+        from lesson_job_runner import _validate_resume_source
+        source = Path(self.temp.name) / "source.mp4"
+        source.write_bytes(b"original video")
+        fingerprint = hashlib.sha256(b"original video").hexdigest()
+        job = {"video_path": str(source), "source_sha256": fingerprint}
+        source.write_bytes(b"replaced video!")
+        with self.assertRaisesRegex(ProcessingJobError, "original video stored"):
+            _validate_resume_source(job, str(source))
+
+    def test_resume_source_rejects_different_reselected_video(self):
+        from lesson_job_runner import _validate_resume_source
+        original = Path(self.temp.name) / "original.mp4"
+        selected = Path(self.temp.name) / "selected.mp4"
+        original.write_bytes(b"original video")
+        selected.write_bytes(b"different video")
+        job = {
+            "video_path": str(original),
+            "source_sha256": hashlib.sha256(b"original video").hexdigest(),
+        }
+        with self.assertRaisesRegex(ProcessingJobError, "Selected video"):
+            _validate_resume_source(job, str(selected))
+
+    def test_resume_source_rejects_legacy_job_without_fingerprint(self):
+        from lesson_job_runner import _validate_resume_source
+        source = Path(self.temp.name) / "legacy.mp4"
+        source.write_bytes(b"legacy video")
+        with self.assertRaisesRegex(ProcessingJobError, "no original video fingerprint"):
+            _validate_resume_source({"video_path": str(source)}, str(source))
 
     def test_stages_must_run_in_order(self):
         with self.assertRaises(ProcessingJobError):

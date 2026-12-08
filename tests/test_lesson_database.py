@@ -70,6 +70,42 @@ class LessonDatabaseTests(unittest.TestCase):
             "lesson_output/recovered/audio.wav",
         )
 
+    def test_artifact_recovery_cannot_reclassify_market_or_forge_confirmation(self):
+        forex_id = lesson_database.save_lesson_with_rules(
+            "Confirmed Forex",
+            [],
+            {"market_type": "forex"},
+            [],
+            [],
+            market_type="forex",
+        )
+        unknown_id = lesson_database.save_lesson(
+            "Unknown market", [], {"market_type": "unknown"}, []
+        )
+        frames = [{"path": "recovered/frame.jpg", "timestamp": 0.0}]
+
+        with self.assertRaisesRegex(ValueError, "market_type is immutable"):
+            lesson_database.update_lesson_artifacts(
+                forex_id, {"market_type": "otc"}, frames
+            )
+        with self.assertRaisesRegex(ValueError, "market_type is immutable"):
+            lesson_database.update_lesson_artifacts(
+                unknown_id, {"market_type": "forex"}, frames
+            )
+
+        # A caller-supplied reserved marker is ignored during recovery.
+        self.assertTrue(lesson_database.update_lesson_artifacts(
+            unknown_id,
+            {"market_type_explicitly_confirmed": True},
+            frames,
+        ))
+        forex = lesson_database.get_lesson_evidence(forex_id)["video_info"]
+        unknown = lesson_database.get_lesson_evidence(unknown_id)["video_info"]
+        self.assertEqual(forex["market_type"], "forex")
+        self.assertIs(forex["market_type_explicitly_confirmed"], True)
+        self.assertEqual(unknown["market_type"], "unknown")
+        self.assertNotIn("market_type_explicitly_confirmed", unknown)
+
     def test_reviewed_transcript_update_changes_only_transcript(self):
         old_transcript = [{"start": 0.0, "end": 1.0, "text": "Old"}]
         frames = [{"path": "frames/frame_0.jpg", "timestamp": 0.0}]

@@ -20,6 +20,19 @@ def database_connection(database_path):
         connection.close()
 
 
+def save_confirmed_forex_lesson(name, transcript=None, video_info=None, frames=None):
+    info = dict(video_info or {})
+    info["market_type"] = "forex"
+    return lesson_database.save_lesson_with_rules(
+        name,
+        transcript or [],
+        info,
+        frames or [],
+        [],
+        market_type="forex",
+    )
+
+
 class LessonDatabaseTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -1736,7 +1749,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(len(lesson_database.get_strategy_records("pending")), 1)
 
     def test_strategy_relationship_waits_for_both_parent_records_to_be_approved(self):
-        lesson_id = lesson_database.save_lesson("Relationship source", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
+        lesson_id = save_confirmed_forex_lesson("Relationship source", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
         base_record = {
             "source_lesson_id": lesson_id,
             "market_type": "forex",
@@ -1771,7 +1784,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
 
     def test_strategy_record_approval_respects_known_source_duration(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Timed strategy source",
             [],
             {
@@ -1804,7 +1817,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertTrue(lesson_database.approve_strategy_record(boundary_id))
 
     def test_strategy_relationship_approval_rejects_evidence_past_source_duration(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Timed relationship source",
             [],
             {
@@ -1851,7 +1864,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(len(lesson_database.get_pending_strategy_relationships()), 1)
 
     def test_strategy_relationship_approval_rejects_invalid_saved_timestamps(self):
-        lesson_id = lesson_database.save_lesson("Invalid relationship timestamps", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
+        lesson_id = save_confirmed_forex_lesson("Invalid relationship timestamps", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
         base_record = {
             "source_lesson_id": lesson_id,
             "market_type": "forex",
@@ -1977,7 +1990,7 @@ class LessonDatabaseTests(unittest.TestCase):
             )
 
     def test_strategy_relationship_preserves_evidence_and_prevents_duplicates(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Duplicate relationship", [],
             {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, []
         )
@@ -2032,7 +2045,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(rejected[0]["strategy"]["source_evidence"]["start"], 3.0)
 
     def test_pending_strategy_relationship_can_be_rejected(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Rejected relationship", [],
             {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, []
         )
@@ -2062,7 +2075,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
 
     def test_strategy_record_approval_is_idempotent(self):
-        lesson_id = lesson_database.save_lesson("Strategy approval", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
+        lesson_id = save_confirmed_forex_lesson("Strategy approval", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
         record_id = lesson_database.save_strategy_record({
             "source_rule_text": "Wait for a confirmed retest.",
             "source_lesson_id": lesson_id,
@@ -2232,7 +2245,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(related[0]["match_type"], "nearest_fallback")
 
     def test_relationship_requires_checked_excerpt_and_forex_source_lesson(self):
-        forex_lesson = lesson_database.save_lesson(
+        forex_lesson = save_confirmed_forex_lesson(
             "Forex relationship parent source", [],
             {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, []
         )
@@ -2539,7 +2552,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
 
     def test_strategy_approval_rejects_manual_evidence_without_source_excerpt(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Missing manual excerpt", [], {"market_type": "forex"}, []
         )
         record_id = lesson_database.save_strategy_record({
@@ -2559,7 +2572,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(len(lesson_database.get_strategy_records("pending")), 1)
 
     def test_strategy_approval_rejects_source_lesson_reclassified_as_otc(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Reclassified source", [],
             {
                 "market_type": "forex",
@@ -2592,13 +2605,13 @@ class LessonDatabaseTests(unittest.TestCase):
 
 
     def _make_approved_relationship_with_separate_parent_lessons(self):
-        source_lesson_id = lesson_database.save_lesson(
+        source_lesson_id = save_confirmed_forex_lesson(
             "First parent Forex lesson", [], {"market_type": "forex"}, []
         )
-        target_lesson_id = lesson_database.save_lesson(
+        target_lesson_id = save_confirmed_forex_lesson(
             "Second parent Forex lesson", [], {"market_type": "forex"}, []
         )
-        relationship_lesson_id = lesson_database.save_lesson(
+        relationship_lesson_id = save_confirmed_forex_lesson(
             "Relationship explanation Forex lesson", [],
             {"market_type": "forex"}, []
         )

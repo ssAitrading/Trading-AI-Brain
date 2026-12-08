@@ -98,6 +98,39 @@ separate run. The optional prompt setting accepts `1`/ `true` to enable and
 `0`/ `false` to disable; invalid values are rejected. The source video remains read-only and is never copied into the
 repository by this script.
 
+### Restartable real-video acceptance test
+
+For the actual seven-stage resumable pipeline, use the dedicated acceptance
+helper rather than the legacy smoke test above. Install the minimal media
+dependencies if they are not already present:
+
+```bash
+python -m pip install -r requirements-lesson-test.txt
+```
+
+After choosing one representative **normal-Forex** teacher video, run:
+
+```bash
+python scripts/smoke_test_resumable_lesson.py "/path/to/lesson.mp4" --verify-resume --keep-artifacts
+```
+
+This performs real audio extraction, chunked Faster-Whisper transcription,
+chart-frame extraction, evidence linking, candidate extraction, and lesson
+persistence. It deliberately interrupts once after the transcription
+checkpoints, then resumes with the same source video to confirm that completed
+stages are reused. Processing may take several minutes or longer on a CPU and
+the first Whisper run may download its model.
+
+The helper keeps its test database and review artifacts in a separate
+acceptance directory under the current working directory. Inspect the
+transcript, chart frames, evidence-alignment report, and rule candidates
+against the original video. Passing confirms pipeline and checkpoint
+integrity—not Urdu transcription accuracy, semantic chart understanding,
+strategy correctness, or profitability. Do not put the video or generated
+media artifacts into Git.
+
+---
+
 ### Transcript review diagnostics
 
 When Faster-Whisper supplies them, each transcript segment also stores the

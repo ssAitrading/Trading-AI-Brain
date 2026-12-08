@@ -25,6 +25,12 @@ video and the same Job ID. Do not clear the Job ID when resuming; use the
 “Start New Lesson / Clear Saved Job ID” control only when starting a different
 lesson.
 
+Run this upload service only on a **private/restricted forwarded port** in
+your development environment. The service currently has no user authentication
+or authorization; do not change the forwarded-port visibility to public or
+expose port 8000 directly to the internet. Anyone who can reach the service
+could upload files and request lesson processing.
+
 Run this service with **one Uvicorn worker**. Its duplicate-job scheduling
 guard is process-local; multiple workers could each schedule the same job.
 Background processing runs inside the service process, not a separate task

@@ -158,3 +158,13 @@ A follow-up audit tightened the boundary between ordinary lesson metadata and re
 **Verification:** GitHub Actions run 850 on commit `b7711db9859d5c266f0f03cf54f9c9f6ecc58449` completed successfully. Both the Python compilation step and the full lesson-learning unit-test step succeeded. The workflow response did not expose a reliable test count, so no count is claimed here.
 
 **Remaining acceptance blockers:** runtime validation of long Urdu audio and interruption recovery; review of visual sampling on representative chart videos; evidence-grounded speech/chart interpretation beyond timestamp proximity and keyword patterns; complete candidate version comparison; unified large-file upload experience; and the owner's one-video end-to-end acceptance test. The three accepted Step 3 observations remain observation-only; there are zero backtest-eligible rules and zero approved trade models. Historical backtesting must remain blocked until its separate data, rule, and trade-model gates are satisfied.
+
+## Visual frame provenance preservation — December 8, 2026
+
+A review of speech/frame linking found that the linker retained only frame path and timestamp, dropping the visual sampler's metadata. This erased useful provenance about why a frame was captured (fixed interval or scene change) before the frame reached transcript and candidate evidence.
+
+**Fix implemented:** linked frame evidence now preserves the original frame metadata while still sanitizing path/timestamp and adding the temporal match type and midpoint offset. A regression test verifies scene-change reason, score, and frame index survive linking.
+
+**Verification:** GitHub Actions run 853 on commit `cc737fa62f9fe146dec0843102864545e9097493` completed successfully. Python compilation and the complete lesson-learning unit-test step both passed.
+
+**Limitation:** preserving frame provenance does not interpret candle patterns or establish that a frame is semantically relevant to the spoken sentence. Current matching remains timestamp-based. Evidence-grounded visual interpretation and owner review are still required.

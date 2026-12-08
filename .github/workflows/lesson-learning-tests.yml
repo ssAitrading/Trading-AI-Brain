@@ -41,7 +41,7 @@ jobs:
 
       - name: Compile lesson learning modules
         run: >-
-          python -m py_compile main.py lesson_database.py lesson_processor.py
+          python -m py_compile app.py main.py lesson_database.py lesson_processor.py
           rule_extractor.py transcription.py video_processor.py visual_analyzer.py
           scripts/smoke_test_lesson.py scripts/smoke_test_resumable_lesson.py scripts/evaluate_rule_benchmark.py
           strategy_understanding.py strategy_relationships.py learner_pipeline.py

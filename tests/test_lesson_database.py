@@ -1035,6 +1035,9 @@ class LessonDatabaseTests(unittest.TestCase):
             evidence[0]["evidence"]["related_frames"][0]["path"],
             "frames/approved.jpg"
         )
+        self.assertTrue(
+            evidence[0]["evidence"]["review_attestation"]["linked_chart_frames_checked"]
+        )
 
     def test_duplicate_review_candidate_adds_supporting_evidence_to_existing_rule(self):
         rule_text = "Wait for a confirmed retest before entering."

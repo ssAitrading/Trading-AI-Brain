@@ -559,6 +559,22 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
         if market_type not in ("forex", "otc"):
             raise ValueError("market_type must be forex, otc, or None")
 
+    # If the video metadata itself declares a market, it must agree with the
+    # explicit ingestion label. Never let a Forex argument override OTC/unknown
+    # source metadata and promote its rules into the Forex library.
+    if isinstance(video_info, dict) and "market_type" in video_info:
+        source_market = video_info.get("market_type")
+        if not isinstance(source_market, str):
+            raise ValueError("video_info.market_type must be forex or otc")
+        source_market = source_market.casefold().strip()
+        if source_market not in ("forex", "otc"):
+            raise ValueError("video_info.market_type must be forex or otc")
+        if market_type != source_market:
+            raise ValueError(
+                "market_type conflicts with video_info.market_type; "
+                "resolve the source market before saving lesson rules"
+            )
+
     connection = connect_db()
     saved_count = 0
     duplicate_count = 0

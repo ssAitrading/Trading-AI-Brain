@@ -147,7 +147,7 @@ async def finish_resumable_upload(upload_id: str):
 async def process_video(
     filename: str,
     lesson_name: str,
-    market_type: str = "forex",
+    market_type: str,
     job_id: str = "",
 ):
     safe_name = os.path.basename(filename)

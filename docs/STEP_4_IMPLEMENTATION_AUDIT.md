@@ -246,3 +246,16 @@ The resumable upload service previously ran the full lesson pipeline inside the 
 **Upload-page usability follow-up:** the Job ID field now explicitly instructs users to reselect the same original video when resuming. A dedicated “Start New Lesson / Clear Saved Job ID” control prevents a previously saved Job ID from being accidentally reused for a new lesson.
 
 **Latest verification:** GitHub Actions run 915 on commit `e5654828f5311ea0fa2a8ec867fea805883882d7` passed Python compilation and all **361 unit tests**.
+
+## Full lesson-runner orchestration and interruption regression tests — December 8, 2026
+
+Added mocked end-to-end tests around the actual `process_lesson_resumable` orchestration:
+
+- A complete synthetic lesson now exercises all seven persisted stages, creates audio/transcript/frame/evidence/candidate/lesson artifacts, and verifies that the final lesson JSON carries the Job ID and visual sampling provenance.
+- A controlled interruption during frame extraction confirms that the failed stage is retried while completed video inspection, audio extraction, and transcription checkpoints are reused without repeating their expensive work.
+- A resumed job preserves its original lesson name even if the browser form contains a different title.
+- The job runner now lazy-loads the legacy lesson processor only when evidence linking begins, keeping the Whisper runtime out of orchestration imports and lightweight test startup.
+
+**Verification:** GitHub Actions run 921 on commit `ccb269cea1273407d083ef5cb03a232e31da9078` passed Python compilation and all **363 unit tests**.
+
+**Important boundary:** these are deterministic synthetic orchestration and recovery tests. They do not yet replace the required acceptance run using a real, representative teacher video, nor do they validate Urdu transcription accuracy or semantic chart interpretation.

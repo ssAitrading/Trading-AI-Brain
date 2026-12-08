@@ -332,3 +332,24 @@ code-level regression evidence only; it does not replace a real-video run.
 declared end-to-end accepted. The real teacher-video test is still required
 to evaluate actual Urdu transcription, chart-frame relevance, candidate
 quality, and practical processing behavior. No merge has been performed.
+
+
+### Upload service exposure boundary — December 8, 2026
+
+A final operational security review confirmed that the FastAPI upload service
+currently has no authentication or authorization layer. It binds to
+0.0.0.0:8000 so a development environment can forward the port, but this
+must not be interpreted as permission to expose the service publicly. The
+README now explicitly instructs the owner to keep the forwarded port
+private/restricted and not expose port 8000 directly to the internet. Anyone
+who can reach the unauthenticated endpoint could submit uploads and request
+processing. This is an owner-only development workflow, not a hardened public
+multi-user service. Authentication and deployment hardening would be required
+before any public exposure.
+
+The real-video acceptance helper was also inspected: it uses a separate
+working directory, validates actual transcript/frame artifacts and final
+lesson integrity, and its optional resume mode injects one controlled failure
+after transcription to check checkpoint reuse. Its pass status does not score
+transcription accuracy or strategy semantics. No video is needed for this
+code/documentation audit.

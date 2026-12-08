@@ -175,12 +175,17 @@ def validate_job_source(job, selected_video_path):
         raise ProcessingJobError(
             "Original video for this job is missing; safe resume is not possible."
         )
-    if _sha256_file(saved_path) != expected:
+    saved_digest = _sha256_file(saved_path)
+    if saved_digest != expected:
         raise ProcessingJobError(
             "The original video stored for this job has changed; safe resume "
             "is not possible."
         )
-    if _sha256_file(selected_video_path) != expected:
+    try:
+        same_source = os.path.samefile(saved_path, selected_video_path)
+    except OSError:
+        same_source = os.path.abspath(saved_path) == os.path.abspath(selected_video_path)
+    if not same_source and _sha256_file(selected_video_path) != expected:
         raise ProcessingJobError(
             "Selected video does not match the original source for this job."
         )

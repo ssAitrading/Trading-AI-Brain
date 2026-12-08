@@ -170,3 +170,19 @@ A review of speech/frame linking found that the linker retained only frame path 
 **Limitation:** preserving frame provenance does not interpret candle patterns or establish that a frame is semantically relevant to the spoken sentence. Current matching remains timestamp-based. Evidence-grounded visual interpretation and owner review are still required.
 
 The candidate review UI now displays the preserved frame sampling reason and scene-change score when available. It also explicitly warns reviewers that timestamp-based association does not prove the chart supports the spoken rule. **Verification:** GitHub Actions run 855 on commit `00b41bb10132a4ed27c2cc579646d83020c673c6` completed successfully; Python compilation and all lesson-learning unit tests passed.
+
+## Candidate-level visual evidence review gate — December 8, 2026
+
+The Rule Review Queue previously required the lesson transcript to be checked against the original audio, but it did not require the reviewer to acknowledge linked chart frames. A candidate could therefore be approved even when its visual evidence had not been inspected.
+
+**Fix implemented:**
+- Candidate approval now checks, inside the database transaction and before creating or verifying any trading rule, whether the candidate has linked chart frames.
+- If frames exist, approval requires the strict boolean human attestation `visual_evidence_reviewed=True`. A blocked attempt leaves the candidate pending and creates no trading rule.
+- The review UI requires the reviewer to check every linked chart frame. If a linked image file is unavailable, approval stays disabled until source media is restored.
+- If no chart frame is linked, the UI clearly says so; approval records `no_linked_chart_frames` rather than pretending visual review occurred.
+- The attestation is preserved in both the candidate decision history snapshot and saved rule evidence.
+- Regression tests cover blocked approval, no unintended rule insertion, successful visual acknowledgment, no-frame status, and persistence through saved evidence.
+
+**Verification:** GitHub Actions run 866 on commit `32ac7a267c506076d56a6f1c944d24d5f7638748` completed successfully: Python compilation passed and **345 tests passed**.
+
+**Limit:** this is a human review attestation, not automated chart understanding. It does not establish that a frame proves the rule, and it does not validate all automatic Strong-rule ingestion paths. Rule semantics and market outcomes still require separate validation.

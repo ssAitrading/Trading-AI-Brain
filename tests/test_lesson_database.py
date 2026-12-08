@@ -460,7 +460,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(count, 0)
 
     def test_review_rule_approval_saves_verified_rule_for_existing_lesson(self):
-        lesson_id = lesson_database.save_lesson("Approval source", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
+        lesson_id = lesson_database.save_lesson_with_rules("Approval source", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [], [], market_type="forex")
         rule = {
             "rule_text": "Wait for confirmation after a breakout.",
             "confidence_level": "review"
@@ -498,7 +498,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
 
     def test_review_rule_cannot_be_approved_twice(self):
-        lesson_id = lesson_database.save_lesson("Duplicate approval", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
+        lesson_id = lesson_database.save_lesson_with_rules("Duplicate approval", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [], [], market_type="forex")
         rule = {
             "rule_text": "Wait for confirmation after a breakout.",
             "confidence_level": "review"
@@ -1076,7 +1076,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_pending_rule_candidates(), [])
 
     def test_direct_review_approval_stores_lesson_evidence(self):
-        lesson_id = lesson_database.save_lesson("Direct approval lesson", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
+        lesson_id = lesson_database.save_lesson_with_rules("Direct approval lesson", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [], [], market_type="forex")
         rule = {
             "rule_text": "Wait for the candle to close beyond resistance.",
             "confidence_level": "review",
@@ -1281,9 +1281,9 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(pending_context["transcript_context"], "")
 
     def test_review_candidate_approval_survives_malformed_evidence_json(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = lesson_database.save_lesson_with_rules(
             "Malformed approval evidence", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, []
-        )
+        , [], market_type="forex")
         rule_text = "Wait for confirmation after a breakout."
         with database_connection(self.database_path) as connection:
             cursor = connection.cursor()

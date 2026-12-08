@@ -25,6 +25,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install API test dependencies
+        run: python -m pip install fastapi==0.165.0 uvicorn==0.54.0
+
       - name: Compile lesson learning modules
         run: >-
           python -m py_compile main.py lesson_database.py lesson_processor.py

@@ -242,3 +242,7 @@ The resumable upload service previously ran the full lesson pipeline inside the 
 **Verification:** GitHub Actions run 911 on commit `206a5914136160c771545140a92b39210e490330` passed Python compilation and all **360 unit tests**, including new API/background-worker tests.
 
 **Operational boundary:** this uses FastAPI in-process background tasks, not a separate durable task queue. A server restart interrupts the active worker; the saved Job ID and stage checkpoints allow the user to restart it safely. The upload service should run as a single Uvicorn worker because the duplicate-scheduling guard is process-local.
+
+**Upload-page usability follow-up:** the Job ID field now explicitly instructs users to reselect the same original video when resuming. A dedicated “Start New Lesson / Clear Saved Job ID” control prevents a previously saved Job ID from being accidentally reused for a new lesson.
+
+**Latest verification:** GitHub Actions run 915 on commit `e5654828f5311ea0fa2a8ec867fea805883882d7` passed Python compilation and all **361 unit tests**.

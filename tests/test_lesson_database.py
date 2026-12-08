@@ -1702,7 +1702,7 @@ class LessonDatabaseTests(unittest.TestCase):
             ).fetchone()[0]
         self.assertEqual(verified, 1)
 
-    def test_strategy_approval_does_not_verify_duplicate_rule_with_unreviewed_saved_frames(self):
+    def test_strategy_review_verifies_rule_when_all_its_source_frames_are_checked(self):
         lesson_database.save_lesson_with_rules(
             "Strong rule with chart evidence", [],
             {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"},
@@ -1720,6 +1720,39 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertTrue(lesson_database.approve_strategy_record(
             pending["id"], visual_evidence_reviewed=True
         ))
+        with database_connection(self.database_path) as connection:
+            verified = connection.execute("SELECT verified FROM trading_rules").fetchone()[0]
+        self.assertEqual(verified, 1)
+
+    def test_strategy_review_does_not_verify_duplicate_rule_with_other_unreviewed_frames(self):
+        rule_text = "Wait for a confirmed retest before entering."
+        lesson_database.save_lesson_with_rules(
+            "First strong source with chart", [],
+            {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"},
+            [],
+            [{
+                "rule_text": rule_text,
+                "confidence_level": "strong",
+                "start": 3.0,
+                "end": 6.0,
+                "related_frames": [{"path": "frames/first_strong.jpg", "timestamp": 4.0}]
+            }],
+            market_type="forex"
+        )
+        lesson_database.save_lesson_with_rules(
+            "Second duplicate source without chart", [],
+            {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"},
+            [],
+            [{
+                "rule_text": rule_text,
+                "confidence_level": "strong",
+                "start": 8.0,
+                "end": 11.0
+            }],
+            market_type="forex"
+        )
+        pending = lesson_database.get_strategy_records("pending")[0]
+        self.assertTrue(lesson_database.approve_strategy_record(pending["id"]))
         with database_connection(self.database_path) as connection:
             verified = connection.execute("SELECT verified FROM trading_rules").fetchone()[0]
         self.assertEqual(verified, 0)

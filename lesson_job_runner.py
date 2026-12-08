@@ -10,7 +10,6 @@ from chunked_transcription import transcribe_audio_checkpointed
 from evidence_alignment import summarize_evidence_alignment
 from lesson_database import initialize_database, save_lesson_with_rules
 from completed_job_integrity import verify_completed_job
-from lesson_processor import _link_transcript_to_frames
 from processing_jobs import (
     STAGES, ProcessingJobError, begin_stage, complete_stage, create_job,
     fail_stage, get_job, resume_job, validate_job_source,
@@ -18,6 +17,12 @@ from processing_jobs import (
 from rule_extractor import extract_rule_candidates
 from video_processor import extract_audio, get_video_info
 from visual_analyzer import extract_frames
+
+
+def _link_transcript_to_frames(transcript, frames):
+    """Load the legacy linker only when the evidence-linking stage is reached."""
+    from lesson_processor import _link_transcript_to_frames as link_evidence
+    return link_evidence(transcript, frames)
 
 
 def _write_json(path, value):

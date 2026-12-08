@@ -1263,8 +1263,8 @@ def get_candidate_review_history(candidate_id=None):
     finally:
         connection.close()
 
-def approve_review_rule(rule, lesson_id):
-    """Legacy approval entry point with the same fail-closed gate as the review queue."""
+def approve_review_rule(rule, lesson_id, visual_evidence_reviewed=False):
+    """Legacy approval entry point with the same fail-closed evidence gates."""
     if not isinstance(rule, dict) or rule.get("confidence_level") != "review":
         print("Only Review Rules can be approved here.")
         return False
@@ -1297,6 +1297,24 @@ def approve_review_rule(rule, lesson_id):
             ):
                 print("Review rule blocked: source must be reviewed Forex audio.")
                 return False
+
+            has_linked_frames = _candidate_evidence_has_frames(rule)
+            if visual_evidence_reviewed is not True and visual_evidence_reviewed is not False:
+                return False
+            if has_linked_frames and visual_evidence_reviewed is not True:
+                return False
+            rule = dict(rule)
+            rule["review_attestation"] = {
+                "audio_checked_against_source": True,
+                "linked_chart_frames_checked": (
+                    has_linked_frames and visual_evidence_reviewed is True
+                ),
+                "visual_evidence_status": (
+                    "reviewed" if has_linked_frames and visual_evidence_reviewed is True
+                    else "no_linked_chart_frames" if not has_linked_frames
+                    else "not_reviewed"
+                )
+            }
 
             cursor.execute("SELECT id, rule_description FROM trading_rules")
             existing_rules = {
@@ -1897,8 +1915,8 @@ def get_strategy_records(status=None):
         connection.close()
 
 
-def approve_strategy_record(record_id):
-    """Approve an eligible pending strategy record after explicit human review."""
+def approve_strategy_record(record_id, visual_evidence_reviewed=False):
+    """Approve an eligible strategy only after required audio and chart checks."""
     if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id <= 0:
         return False
 
@@ -1974,6 +1992,26 @@ def approve_strategy_record(record_id):
             )
             if not (manual_evidence_checked or transcript_checked):
                 return False
+
+            has_linked_frames = _candidate_evidence_has_frames(source_evidence)
+            if visual_evidence_reviewed is not True and visual_evidence_reviewed is not False:
+                return False
+            if has_linked_frames and visual_evidence_reviewed is not True:
+                return False
+            source_evidence["review_attestation"] = {
+                "audio_checked_against_source": bool(
+                    manual_evidence_checked or transcript_checked
+                ),
+                "linked_chart_frames_checked": (
+                    has_linked_frames and visual_evidence_reviewed is True
+                ),
+                "visual_evidence_status": (
+                    "reviewed" if has_linked_frames and visual_evidence_reviewed is True
+                    else "no_linked_chart_frames" if not has_linked_frames
+                    else "not_reviewed"
+                )
+            }
+            structured["source_evidence"] = source_evidence
 
             structured["human_verified"] = True
             structured["needs_human_review"] = False

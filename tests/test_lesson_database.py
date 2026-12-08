@@ -1272,7 +1272,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "frames/direct.jpg"
         )
 
-    def test_direct_review_approval_duplicate_links_evidence_and_verifies_rule(self):
+    def test_direct_review_duplicate_does_not_verify_unreviewed_canonical_source(self):
         rule_text = "Wait for a confirmed retest before entering."
         first_lesson = lesson_database.save_lesson_with_rules(
             "Direct original lesson", [], {}, [],
@@ -1301,7 +1301,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
         evidence = lesson_database.get_trading_rule_evidence(rule_id)
         self.assertEqual(source_lesson_id, first_lesson)
-        self.assertEqual(verified, 1)
+        self.assertEqual(verified, 0)
         self.assertEqual(
             [item["source_lesson_id"] for item in evidence],
             [first_lesson, second_lesson]

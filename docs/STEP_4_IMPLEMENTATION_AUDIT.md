@@ -188,3 +188,17 @@ The Rule Review Queue previously required the lesson transcript to be checked ag
 **Limit:** this is a human review attestation, not automated chart understanding. It does not establish that a frame proves the rule, and it does not validate all automatic Strong-rule ingestion paths. Rule semantics and market outcomes still require separate validation.
 
 The Candidate Review History panel now visibly reports whether original audio was checked and whether chart evidence was reviewed, unavailable, or not confirmed. **Verification:** GitHub Actions run 868 on commit `0bc07b11e1defd9eb83d525902b6e83e35f476db` passed compilation and all **345 tests**.
+
+## Strategy and duplicate-rule approval audit — December 8, 2026
+
+The chart-review gate is now applied consistently across the additional approval routes:
+
+- **Strategy approval:** linked chart frames in the strategy source evidence require an explicit visual-review attestation. Malformed source-evidence structures fail closed. The record distinguishes original-audio review from a manually checked source excerpt.
+- **Legacy direct rule approval:** the older `approve_review_rule` entry point now uses the same chart-review requirement; it can no longer bypass the newer review-queue gate.
+- **Duplicate rules:** approving a new candidate or strategy must not silently verify an existing canonical rule whose earlier evidence includes chart frames that were never reviewed. The database now detects linked frames across the canonical rule's saved evidence and leaves that rule unverified in this case. The strategy and candidate history UI explicitly warns that the saved duplicate remains unverified.
+- **Normal case:** a new rule with linked frames can still be approved after the reviewer checks those frames; a rule without linked chart frames records that no visual evidence was available.
+- **Strong-rule ingestion:** strong rules continue to enter the library as unverified. Strategy interpretation approval does not promote a canonical rule when earlier linked chart evidence remains unchecked.
+
+**Verification:** GitHub Actions run 879 on commit `ffe1b33ba6caa5586ea8b2f0f8849ccd77eea1e1` passed Python compilation and all **348 unit tests**.
+
+**Remaining limitation:** the saved-rule library currently displays unverified rules and their evidence but does not yet provide a dedicated approval control to review every accumulated source occurrence and then verify the canonical rule. Such rules correctly remain unverified rather than being promoted through a duplicate shortcut.

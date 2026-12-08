@@ -702,7 +702,7 @@ with st.expander("🕘 Candidate Review History", expanded=False):
                     + visual_status.replace("_", " ")
                 )
                 canonical_visual_status = attestation.get(
-                    "canonical_rule_visual_status"
+                    "canonical_rule_review_status"
                 )
                 if canonical_visual_status == "existing_chart_evidence_not_reviewed":
                     st.warning(
@@ -1085,14 +1085,14 @@ else:
             review_attestation = approved_evidence.get("review_attestation", {})
             if (
                 isinstance(review_attestation, dict)
-                and review_attestation.get("canonical_rule_visual_status")
+                and review_attestation.get("canonical_rule_review_status")
                 in (
                     "existing_chart_evidence_not_reviewed",
                     "all_source_audio_not_reviewed",
                 )
             ):
                 if (
-                    review_attestation["canonical_rule_visual_status"]
+                    review_attestation["canonical_rule_review_status"]
                     == "existing_chart_evidence_not_reviewed"
                 ):
                     st.warning(

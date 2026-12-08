@@ -879,7 +879,7 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
-        self.assertFalse(lesson_database.approve_review_candidate(candidate["id"], visual_evidence_reviewed=True))
+        self.assertFalse(lesson_database.approve_review_candidate(candidate["id"]))
         self.assertEqual(len(lesson_database.get_pending_rule_candidates()), 1)
         self.assertTrue(
             lesson_database.approve_review_candidate(
@@ -906,7 +906,7 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
-        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"], visual_evidence_reviewed=True))
+        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"]))
         history = lesson_database.get_candidate_review_history(candidate["id"])
         attestation = history[0]["evidence"]["review_attestation"]
         self.assertFalse(attestation["linked_chart_frames_checked"])

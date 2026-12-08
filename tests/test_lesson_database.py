@@ -2380,6 +2380,32 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(approved_relationships[0]["id"], relationship_id)
 
 
+    def test_manual_observation_cannot_auto_approve_unconfirmed_legacy_forex(self):
+        lesson_id = lesson_database.save_lesson(
+            "Legacy Forex metadata only",
+            [],
+            {"market_type": "forex"},
+            [],
+        )
+        result = lesson_database.save_manual_strategy_observation(
+            lesson_id,
+            "Wait for a confirmed Forex support retest.",
+            "Teacher explicitly explains the support retest.",
+            start=1,
+            end=3,
+            evidence_checked=True,
+        )
+        self.assertEqual(result["market_type"], "unknown")
+        self.assertEqual(result["status"], "pending")
+
+        # Simulate an old approved row: retrieval must still fail closed.
+        with database_connection(self.database_path) as connection:
+            connection.execute(
+                "UPDATE strategy_records SET status = 'approved' WHERE source_lesson_id = ?",
+                (lesson_id,),
+            )
+        self.assertEqual(lesson_database.get_approved_strategy_knowledge(), [])
+
     def test_approved_knowledge_rechecks_source_duration_at_retrieval(self):
         lesson_id = save_confirmed_forex_lesson(
             "Duration changes after approval", [],

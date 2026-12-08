@@ -1730,6 +1730,89 @@ class LessonDatabaseTests(unittest.TestCase):
             "existing_chart_evidence_not_reviewed"
         )
 
+    def test_saved_rule_verification_requires_every_source_and_all_chart_frames(self):
+        rule_text = "Wait for a confirmed retest before entering."
+        first_lesson = lesson_database.save_lesson_with_rules(
+            "Reviewed source with chart", [],
+            {
+                "market_type": "forex",
+                "transcription_review_status": "reviewed_against_audio"
+            },
+            [],
+            [{
+                "rule_text": rule_text,
+                "confidence_level": "strong",
+                "related_frames": [{"path": "frames/source_one.jpg", "timestamp": 5.0}]
+            }],
+            market_type="forex"
+        )
+        second_lesson = lesson_database.save_lesson_with_rules(
+            "Second source needs audio review", [],
+            {"market_type": "forex"},
+            [],
+            [{
+                "rule_text": rule_text,
+                "confidence_level": "strong",
+                "related_frames": [{"path": "frames/source_two.jpg", "timestamp": 8.0}]
+            }],
+            market_type="forex"
+        )
+        with database_connection(self.database_path) as connection:
+            rule_id = connection.execute(
+                "SELECT id FROM trading_rules"
+            ).fetchone()[0]
+
+        self.assertFalse(
+            lesson_database.approve_saved_trading_rule(
+                rule_id, visual_evidence_reviewed=True
+            )
+        )
+        self.mark_transcript_reviewed(second_lesson)
+        self.assertFalse(lesson_database.approve_saved_trading_rule(rule_id))
+        self.assertTrue(
+            lesson_database.approve_saved_trading_rule(
+                rule_id, visual_evidence_reviewed=True
+            )
+        )
+        saved = lesson_database.get_trading_rules_with_evidence()[0]
+        self.assertTrue(saved["verified"])
+        self.assertEqual(
+            {item["source_lesson_id"] for item in saved["evidence"]},
+            {first_lesson, second_lesson}
+        )
+        self.assertTrue(all(
+            item["evidence"]["review_attestation"]["all_rule_source_occurrences_reviewed"]
+            for item in saved["evidence"]
+        ))
+
+    def test_saved_rule_without_chart_frames_can_be_verified_after_audio_review(self):
+        lesson_id = lesson_database.save_lesson_with_rules(
+            "Audio-only saved rule", [],
+            {
+                "market_type": "forex",
+                "transcription_review_status": "reviewed_against_audio"
+            },
+            [],
+            [{
+                "rule_text": "Wait for a candle close beyond resistance.",
+                "confidence_level": "strong"
+            }],
+            market_type="forex"
+        )
+        with database_connection(self.database_path) as connection:
+            rule_id = connection.execute(
+                "SELECT id FROM trading_rules WHERE source_lesson_id = ?",
+                (lesson_id,)
+            ).fetchone()[0]
+        self.assertTrue(
+            lesson_database.approve_saved_trading_rule(
+                rule_id, visual_evidence_reviewed=False
+            )
+        )
+        saved = lesson_database.get_trading_rules_with_evidence()[0]
+        attestation = saved["evidence"][0]["evidence"]["review_attestation"]
+        self.assertEqual(attestation["visual_evidence_status"], "no_linked_chart_frames")
+
     def test_lesson_ingestion_archives_otc_strategy_as_excluded(self):
         lesson_database.save_lesson_with_rules(
             "OTC strategy lesson",

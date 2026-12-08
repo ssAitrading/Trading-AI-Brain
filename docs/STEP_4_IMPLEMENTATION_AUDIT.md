@@ -287,3 +287,10 @@ The script deliberately does **not** score Urdu transcription accuracy, claim se
 Added `tests/test_resumable_acceptance.py` to validate the harness's transcript and frame checks independently of expensive video processing. Five focused tests cover valid timestamped speech, blank text, out-of-range timestamps, boolean/non-finite timestamps, existing frame files, missing frame files, and out-of-range frame timestamps. The CI compile list includes the new test module; the normal unit-test discovery runs it with the rest of the suite.
 
 These tests validate the acceptance checker itself. They do not replace the real-video acceptance run.
+
+
+### Fractional-FPS frame-coverage correction — December 8, 2026
+
+A final audit found a boundary mismatch: the sampler rounds `fps * interval` to an integer frame interval, while its expected fixed-sample count was derived from duration divided by the unrounded interval. At fractional frame rates such as 29.97 FPS, this could incorrectly mark a valid fixed-interval pass as incomplete near a sampling boundary.
+
+The expected sample count now uses the actual rounded frame interval: the number of scheduled frame indices from zero through the last successfully decoded frame. Added a regression test using a 29.97 FPS, 150-frame clip with a five-second interval. This aligns the coverage calculation with the actual sampling algorithm; it does not claim the decoder reached the true end of a damaged source file.

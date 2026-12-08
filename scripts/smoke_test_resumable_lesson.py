@@ -14,6 +14,7 @@ import argparse
 import json
 import math
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -100,6 +101,16 @@ def main():
     video_path = Path(args.video).expanduser().resolve()
     if not video_path.is_file():
         parser.error(f"Video file not found: {video_path}")
+    missing_tools = [
+        executable for executable in ("ffmpeg", "ffprobe")
+        if shutil.which(executable) is None
+    ]
+    if missing_tools:
+        parser.error(
+            "Missing required system executable(s): "
+            + ", ".join(missing_tools)
+            + ". Install FFmpeg and ensure both ffmpeg and ffprobe are on PATH."
+        )
 
     original_cwd = Path.cwd()
     kept_directory = None

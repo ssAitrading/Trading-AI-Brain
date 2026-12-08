@@ -1,0 +1,51 @@
+name: Lesson Learning Tests
+
+on:
+  push:
+    branches:
+      - step-2-lesson-learning
+      - safe-improvements/**
+      - step-3-strategy-understanding
+      - asr-provider-evaluation
+      - step-4-historical-backtesting
+      - binary-options-live-market
+  pull_request:
+    branches:
+      - main
+      - safe-improvements/db-integrity-2026-11-29
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install API test dependencies
+        run: python -m pip install fastapi==0.165.0 uvicorn==0.54.0 imageio-ffmpeg==0.6.0 opencv-python-headless==5.1.0.95
+
+      - name: Verify bundled FFmpeg executable
+        run: >-
+          python -c "import video_processor;
+          from pathlib import Path; import shutil;
+          binary = video_processor.FFMPEG_EXE;
+          p = Path(binary).expanduser() if binary else Path('/');
+          assert binary and (p.is_file() or shutil.which(str(binary))),
+          f'FFmpeg executable unavailable: {binary}';
+          print(f'FFmpeg ready: {binary}')"
+
+      - name: Compile lesson learning modules
+        run: >-
+          python -m py_compile main.py lesson_database.py lesson_processor.py
+          rule_extractor.py transcription.py video_processor.py visual_analyzer.py
+          scripts/smoke_test_lesson.py scripts/smoke_test_resumable_lesson.py scripts/evaluate_rule_benchmark.py
+          strategy_understanding.py strategy_relationships.py learner_pipeline.py
+          resumable_upload.py upload_server.py processing_jobs.py lesson_job_runner.py completed_job_integrity.py chunked_transcription.py evidence_alignment.py market_data.py signal_engine.py tests/test_live_market_gate.py tests/test_market_type_guard.py tests/test_video_processor.py tests/test_chunked_transcription.py tests/test_resumable_upload.py tests/test_processing_jobs.py tests/test_evidence_alignment.py tests/test_upload_server.py tests/test_lesson_job_runner.py tests/test_resumable_acceptance.py
+
+      - name: Run lesson learning unit tests
+        run: python -m unittest discover -s tests -v

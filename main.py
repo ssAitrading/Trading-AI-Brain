@@ -704,10 +704,15 @@ with st.expander("🕘 Candidate Review History", expanded=False):
                 canonical_visual_status = attestation.get(
                     "canonical_rule_visual_status"
                 )
-                if canonical_visual_status:
+                if canonical_visual_status == "existing_chart_evidence_not_reviewed":
                     st.warning(
                         "The saved duplicate rule remains unverified because its "
                         "earlier chart evidence has not been reviewed."
+                    )
+                elif canonical_visual_status == "all_source_audio_not_reviewed":
+                    st.warning(
+                        "The saved duplicate rule remains unverified because not "
+                        "all original source lessons have passed audio review."
                     )
             related_frames = event["evidence"].get("related_frames", [])
             if isinstance(related_frames, list) and related_frames:
@@ -1081,13 +1086,26 @@ else:
             if (
                 isinstance(review_attestation, dict)
                 and review_attestation.get("canonical_rule_visual_status")
-                == "existing_chart_evidence_not_reviewed"
-            ):
-                st.warning(
-                    "This strategy interpretation is approved, but its linked "
-                    "saved rule remains unverified until earlier chart evidence "
-                    "is reviewed."
+                in (
+                    "existing_chart_evidence_not_reviewed",
+                    "all_source_audio_not_reviewed",
                 )
+            ):
+                if (
+                    review_attestation["canonical_rule_visual_status"]
+                    == "existing_chart_evidence_not_reviewed"
+                ):
+                    st.warning(
+                        "This strategy interpretation is approved, but its linked "
+                        "saved rule remains unverified until earlier chart evidence "
+                        "is reviewed."
+                    )
+                else:
+                    st.warning(
+                        "This strategy interpretation is approved, but its linked "
+                        "saved rule remains unverified until every original source "
+                        "lesson has passed audio review."
+                    )
             excerpt = approved_evidence.get("source_excerpt")
             if isinstance(excerpt, str) and excerpt.strip():
                 st.caption("Checked source wording / context:")

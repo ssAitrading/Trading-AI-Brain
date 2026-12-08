@@ -202,3 +202,18 @@ The chart-review gate is now applied consistently across the additional approval
 **Verification:** GitHub Actions run 879 on commit `ffe1b33ba6caa5586ea8b2f0f8849ccd77eea1e1` passed Python compilation and all **348 unit tests**.
 
 **Remaining limitation:** the saved-rule library currently displays unverified rules and their evidence but does not yet provide a dedicated approval control to review every accumulated source occurrence and then verify the canonical rule. Such rules correctly remain unverified rather than being promoted through a duplicate shortcut.
+
+## Saved-rule verification across all accumulated evidence — December 8, 2026
+
+A remaining gap was that duplicate rules with older unreviewed evidence correctly stayed unverified, but the Saved Trading Rule Library had no direct way to review all accumulated source evidence and finish verification. Added a dedicated, fail-closed path:
+
+- The library now exposes a verification control only for unverified saved rules.
+- The database requires every saved evidence source to be explicitly confirmed Forex and its original audio to be marked reviewed.
+- If any source occurrence has linked chart frames, the reviewer must acknowledge checking every linked frame across all lessons. The UI disables approval if any referenced frame file is unavailable.
+- The verification function rechecks every source lesson and every evidence record inside the database transaction; it records the review attestation in each saved evidence snapshot before setting `verified=1`.
+- Rules without linked chart frames can be verified after all source audio reviews; the evidence records that visual evidence was unavailable.
+- The rule library now exposes each evidence source's market confirmation and transcript-review status to drive the gate.
+
+**Verification:** GitHub Actions run 890 on commit `7f7279bb9b07730e9966a85032abba85621bfe6c` passed Python compilation and all **350 unit tests**.
+
+**Limit:** this remains a human evidence-review workflow. It does not automatically interpret chart patterns, prove that a spoken rule matches the chart, or establish trading profitability.

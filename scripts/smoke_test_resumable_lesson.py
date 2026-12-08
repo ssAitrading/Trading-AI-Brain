@@ -18,11 +18,13 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from completed_job_integrity import verify_completed_job
+import lesson_job_runner
 from lesson_job_runner import process_lesson_resumable
 from processing_jobs import STAGES, get_job
 
@@ -92,6 +94,11 @@ def main():
     parser.add_argument("video", help="Path to one representative local lesson video")
     parser.add_argument("--name", default="Resumable Lesson Acceptance")
     parser.add_argument(
+        "--verify-resume",
+        action="store_true",
+        help="Inject one controlled interruption after transcription and verify checkpoint reuse",
+    )
+    parser.add_argument(
         "--keep-artifacts",
         action="store_true",
         help="Keep the isolated database, job ledger, audio, frames, and lesson output",
@@ -128,10 +135,78 @@ def main():
 
     try:
         os.chdir(work_dir)
-        success, message, job_id = process_lesson_resumable(
-            str(video_path), args.name, market_type="forex"
-        )
-        print(message)
+        resume_checks = {}
+        if args.verify_resume:
+            original_extract_frames = lesson_job_runner.extract_frames
+            injected = {"count": 0}
+
+            def interrupt_once(*call_args, **call_kwargs):
+                if injected["count"] == 0:
+                    injected["count"] += 1
+                    raise RuntimeError("Controlled acceptance-test interruption")
+                return original_extract_frames(*call_args, **call_kwargs)
+
+            with patch.object(
+                lesson_job_runner, "extract_frames", side_effect=interrupt_once
+            ):
+                first_success, first_message, job_id = process_lesson_resumable(
+                    str(video_path), args.name, market_type="forex"
+                )
+                first_job = get_job(job_id) if job_id else None
+                first_stages = {
+                    item.get("stage_name"): item
+                    for item in (first_job.get("stages", []) if first_job else [])
+                    if isinstance(item, dict)
+                }
+                checkpoints_before_resume = (
+                    not first_success
+                    and injected["count"] == 1
+                    and first_job is not None
+                    and first_job.get("status") == "failed"
+                    and all(
+                        first_stages.get(stage, {}).get("status") == "completed"
+                        and first_stages.get(stage, {}).get("attempts") == 1
+                        for stage in ("inspect_video", "extract_audio", "transcribe_audio")
+                    )
+                    and first_stages.get("extract_frames", {}).get("status") == "failed"
+                    and first_stages.get("extract_frames", {}).get("attempts") == 1
+                )
+                print(f"Controlled interruption: {first_message}")
+                if not checkpoints_before_resume:
+                    print("FAIL: expected durable pre-frame checkpoints were not saved")
+                    return 1
+
+                success, message, resumed_id = process_lesson_resumable(
+                    str(video_path), args.name, market_type="forex", job_id=job_id
+                )
+                job_id = resumed_id
+                print(message)
+                resumed_job = get_job(job_id) if job_id else None
+                resumed_stages = {
+                    item.get("stage_name"): item
+                    for item in (resumed_job.get("stages", []) if resumed_job else [])
+                    if isinstance(item, dict)
+                }
+                resume_checks = {
+                    "interrupted job resumed successfully using the same source video": (
+                        success and resumed_id is not None
+                    ),
+                    "completed audio/transcription checkpoints were reused": all(
+                        resumed_stages.get(stage, {}).get("attempts") == 1
+                        and resumed_stages.get(stage, {}).get("status") == "completed"
+                        for stage in ("inspect_video", "extract_audio", "transcribe_audio")
+                    ),
+                    "interrupted frame stage retried exactly once": (
+                        resumed_stages.get("extract_frames", {}).get("attempts") == 2
+                        and resumed_stages.get("extract_frames", {}).get("status") == "completed"
+                    ),
+                }
+        else:
+            success, message, job_id = process_lesson_resumable(
+                str(video_path), args.name, market_type="forex"
+            )
+            print(message)
+
         if not success or not job_id:
             return 1
 
@@ -256,7 +331,7 @@ def main():
             "evidence-alignment diagnostics are present": alignment_valid,
             "completed lesson artifact and database record pass integrity checks": final_integrity_valid,
         }
-        passed = _print_checks(checks)
+        checks.update(resume_checks)\n        passed = _print_checks(checks)
 
         print(f"\nJob ID: {job_id}")
         print(f"Video duration: {video_duration:.2f}s" if video_duration else "Video duration: unavailable")

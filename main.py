@@ -870,14 +870,36 @@ else:
                     f"Source timestamp: {start if start is not None else '?'}s – "
                     f"{end if end is not None else '?'}s"
                 )
-            for frame in evidence.get("related_frames", []):
-                if not isinstance(frame, dict):
-                    continue
+            strategy_frames = [
+                frame for frame in evidence.get("related_frames", [])
+                if isinstance(frame, dict)
+            ]
+            for occurrence in evidence.get("occurrences", []):
+                if isinstance(occurrence, dict):
+                    strategy_frames.extend(
+                        frame for frame in occurrence.get("related_frames", [])
+                        if isinstance(frame, dict)
+                    )
+            seen_frame_paths = set()
+            strategy_frames = [
+                frame for frame in strategy_frames
+                if isinstance(frame.get("path"), str)
+                and frame["path"].strip()
+                and not (
+                    frame["path"] in seen_frame_paths
+                    or seen_frame_paths.add(frame["path"])
+                )
+            ]
+            for frame in strategy_frames:
                 frame_path = frame.get("path")
-                if isinstance(frame_path, str) and frame_path and os.path.isfile(frame_path):
+                if os.path.isfile(frame_path):
                     st.image(
                         frame_path,
                         caption=f"Linked chart frame at {frame.get('timestamp', '?')}s"
+                    )
+                else:
+                    st.warning(
+                        f"Linked chart frame unavailable: {frame_path}"
                     )
 
         source_evidence = strategy.get("source_evidence", {})
@@ -900,6 +922,27 @@ else:
                 "manual observation before approving this interpretation."
             )
 
+        has_strategy_frames = bool(strategy_frames) if isinstance(evidence, dict) else False
+        strategy_frames_available = all(
+            os.path.isfile(frame["path"]) for frame in strategy_frames
+        ) if isinstance(evidence, dict) else True
+        visual_strategy_reviewed = False
+        if has_strategy_frames:
+            if not strategy_frames_available:
+                st.warning(
+                    "Approval locked: restore every linked chart frame before "
+                    "reviewing this strategy."
+                )
+            visual_strategy_reviewed = st.checkbox(
+                "I checked every linked chart frame for this strategy.",
+                key=f"strategy_visual_review_{item['id']}",
+                disabled=not strategy_frames_available
+            )
+        else:
+            st.caption(
+                "No linked chart frame is available; this will be recorded explicitly."
+            )
+
         approve_col, reject_col = st.columns(2)
         with approve_col:
             if st.button(
@@ -908,9 +951,15 @@ else:
                 disabled=(
                     strategy.get("eligible_for_strategy_learning") is not True
                     or not approval_evidence_ready
+                    or (has_strategy_frames and (
+                        not strategy_frames_available or not visual_strategy_reviewed
+                    ))
                 )
             ):
-                if approve_strategy_record(item["id"]):
+                if approve_strategy_record(
+                    item["id"],
+                    visual_evidence_reviewed=visual_strategy_reviewed
+                ):
                     st.success("Strategy interpretation approved.")
                 else:
                     st.warning("Strategy interpretation was not approved.")

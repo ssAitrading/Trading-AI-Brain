@@ -83,8 +83,15 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["job_id"], self.job_id)
         self.assertEqual(result["next_stage"], "inspect_video")
         self.assertEqual(result["stages"][0]["stage_name"], "inspect_video")
+        self.assertIs(result["worker_active"], False)
         self.assertNotIn("video_path", result)
         self.assertNotIn("source_sha256", result)
+
+    async def test_status_endpoint_reports_active_worker(self):
+        upload_server._ACTIVE_JOB_IDS.add(self.job_id)
+        with patch.object(upload_server, "get_job", return_value=self.job):
+            result = await upload_server.processing_job_status(self.job_id)
+        self.assertIs(result["worker_active"], True)
 
     async def test_background_failure_is_saved_and_active_lock_released(self):
         from lesson_job_runner import process_lesson_resumable

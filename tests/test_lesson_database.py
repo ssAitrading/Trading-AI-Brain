@@ -1242,7 +1242,9 @@ class LessonDatabaseTests(unittest.TestCase):
             "related_frames": [{"path": "frames/direct.jpg", "timestamp": 18.0}]
         }
 
-        self.assertTrue(lesson_database.approve_review_rule(rule, lesson_id))
+        self.assertTrue(lesson_database.approve_review_rule(
+            rule, lesson_id, visual_evidence_reviewed=True
+        ))
 
         with database_connection(self.database_path) as connection:
             rule_id, verified = connection.execute(
@@ -1276,7 +1278,9 @@ class LessonDatabaseTests(unittest.TestCase):
             "related_frames": [{"path": "frames/direct_duplicate.jpg", "timestamp": 21.0}]
         }
 
-        self.assertTrue(lesson_database.approve_review_rule(rule, second_lesson))
+        self.assertTrue(lesson_database.approve_review_rule(
+            rule, second_lesson, visual_evidence_reviewed=True
+        ))
 
         with database_connection(self.database_path) as connection:
             rule_id, source_lesson_id, verified = connection.execute(

@@ -186,3 +186,5 @@ The Rule Review Queue previously required the lesson transcript to be checked ag
 **Verification:** GitHub Actions run 866 on commit `32ac7a267c506076d56a6f1c944d24d5f7638748` completed successfully: Python compilation passed and **345 tests passed**.
 
 **Limit:** this is a human review attestation, not automated chart understanding. It does not establish that a frame proves the rule, and it does not validate all automatic Strong-rule ingestion paths. Rule semantics and market outcomes still require separate validation.
+
+The Candidate Review History panel now visibly reports whether original audio was checked and whether chart evidence was reviewed, unavailable, or not confirmed. **Verification:** GitHub Actions run 868 on commit `0bc07b11e1defd9eb83d525902b6e83e35f476db` passed compilation and all **345 tests**.

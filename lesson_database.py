@@ -2128,10 +2128,13 @@ def approve_strategy_relationship(relationship_id):
                 return False
             if (
                 relationship_lesson.get("market_type") != "forex"
+                or relationship_lesson.get("market_type_explicitly_confirmed") is not True
                 or row[6] != "approved"
                 or row[9] != "approved"
                 or source_lesson.get("market_type") != "forex"
+                or source_lesson.get("market_type_explicitly_confirmed") is not True
                 or target_lesson.get("market_type") != "forex"
+                or target_lesson.get("market_type_explicitly_confirmed") is not True
                 or not isinstance(evidence.get("transcript_excerpt"), str)
                 or not evidence["transcript_excerpt"].strip()
                 or evidence.get("evidence_checked") is not True

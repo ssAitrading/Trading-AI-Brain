@@ -1225,6 +1225,7 @@ def approve_review_rule(rule, lesson_id):
             if (
                 not isinstance(video_info, dict)
                 or video_info.get("market_type") != "forex"
+                or video_info.get("market_type_explicitly_confirmed") is not True
                 or video_info.get("transcription_review_status") != "reviewed_against_audio"
             ):
                 print("Review rule blocked: source must be reviewed Forex audio.")

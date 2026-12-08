@@ -1203,7 +1203,7 @@ def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
                 )
                 if canonical_has_frames or not canonical_audio_reviewed:
                     evidence["review_attestation"][
-                        "canonical_rule_visual_status"
+                        "canonical_rule_review_status"
                     ] = (
                         "existing_chart_evidence_not_reviewed"
                         if canonical_has_frames else "all_source_audio_not_reviewed"
@@ -2213,7 +2213,7 @@ def approve_strategy_record(record_id, visual_evidence_reviewed=False):
                 )
                 if canonical_has_frames or not canonical_audio_reviewed:
                     source_evidence["review_attestation"][
-                        "canonical_rule_visual_status"
+                        "canonical_rule_review_status"
                     ] = (
                         "existing_chart_evidence_not_reviewed"
                         if canonical_has_frames else "all_source_audio_not_reviewed"

@@ -12,7 +12,7 @@ from lesson_database import initialize_database, save_lesson_with_rules
 from completed_job_integrity import verify_completed_job
 from processing_jobs import (
     STAGES, ProcessingJobError, begin_stage, complete_stage, create_job,
-    fail_stage, get_job, resume_job, validate_job_source,
+    fail_job, fail_stage, get_job, resume_job, validate_job_source,
 )
 from rule_extractor import extract_rule_candidates
 from video_processor import extract_audio, get_video_info
@@ -229,6 +229,7 @@ def process_lesson_resumable(
             try:
                 video_path = validate_job_source(job, video_path)
             except ProcessingJobError as error:
+                fail_job(job_id, str(error))
                 return False, str(error), job_id
         else:
             job = get_job(job_id)
@@ -417,4 +418,9 @@ def process_lesson_resumable(
         return True, f"Lesson processed successfully. Lesson ID: {saved['lesson_id']}", job_id
 
     except Exception as error:
+        if job_id:
+            try:
+                fail_job(job_id, str(error))
+            except ProcessingJobError:
+                pass
         return False, f"Lesson processing paused/failed: {error} (Job ID: {job_id})", job_id

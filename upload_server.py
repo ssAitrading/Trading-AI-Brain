@@ -164,6 +164,10 @@ async function pollJob(jobId){
    status.textContent="Processing paused/failed at "+(job.current_stage||job.next_stage||"startup")+". "+(job.error||"Check the Job ID and resume with the same video.");
    processButton.disabled=false;return;
   }
+  if((job.status==="queued"||job.status==="running")&&!job.worker_active){
+   status.textContent="Processing worker is no longer active. Select the same original video and press Process to resume this Job ID.";
+   processButton.disabled=false;return;
+  }
   status.textContent="Processing "+completed+"/"+total+" stages. "+(active?active.stage_name:"Preparing next stage")+". Job ID: "+jobId;
   setTimeout(()=>pollJob(jobId),2000);
  }catch(error){
@@ -292,7 +296,10 @@ async def processing_job_status(job_id: str):
         raise HTTPException(400, str(error))
     if job is None:
         raise HTTPException(404, "Processing Job ID was not found.")
-    return _public_job_status(job)
+    result = _public_job_status(job)
+    with _ACTIVE_JOB_LOCK:
+        result["worker_active"] = job_id in _ACTIVE_JOB_IDS
+    return result
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)

@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from fastapi import BackgroundTasks
+from fastapi import BackgroundTasks, HTTPException
 
 import upload_server
 
@@ -62,10 +62,12 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
             patch.object(upload_server, "VIDEO_DIR", self.video_dir),
             patch.object(upload_server, "create_job") as create,
         ):
-            with self.assertRaisesRegex(Exception, "Only normal Forex"):
+            with self.assertRaises(HTTPException) as raised:
                 await upload_server.process_video(
                     "lesson.mp4", "OTC lesson", "otc", tasks
                 )
+        self.assertEqual(raised.exception.status_code, 400)
+        self.assertIn("Only normal Forex", raised.exception.detail)
         create.assert_not_called()
 
     async def test_existing_active_job_is_not_scheduled_twice(self):
@@ -99,8 +101,6 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(result["worker_active"], True)
 
     async def test_background_failure_is_saved_and_active_lock_released(self):
-        from lesson_job_runner import process_lesson_resumable
-
         upload_server._ACTIVE_JOB_IDS.add(self.job_id)
         with (
             patch("lesson_job_runner.process_lesson_resumable",

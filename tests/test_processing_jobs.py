@@ -10,6 +10,7 @@ from processing_jobs import (
     begin_stage,
     complete_stage,
     create_job,
+    fail_job,
     fail_stage,
     get_job,
     list_recoverable_jobs,
@@ -112,6 +113,19 @@ class ProcessingJobTests(unittest.TestCase):
         self.assertEqual(resumed["completed_stages"], [STAGES[0]])
         self.assertEqual(resumed["stages"][1]["status"], "pending")
         self.assertEqual(resumed["next_stage"], STAGES[1])
+
+    def test_job_level_failure_is_recoverable(self):
+        failed = fail_job(self.job_id, "Could not validate source video.", self.db)
+        self.assertEqual(failed["status"], "failed")
+        self.assertEqual(failed["error"], "Could not validate source video.")
+        self.assertEqual(list_recoverable_jobs(self.db)[0]["job_id"], self.job_id)
+
+    def test_completed_job_cannot_be_marked_failed(self):
+        for stage in STAGES:
+            begin_stage(self.job_id, stage, self.db)
+            complete_stage(self.job_id, stage, {}, self.db)
+        with self.assertRaisesRegex(ProcessingJobError, "already completed"):
+            fail_job(self.job_id, "late failure", self.db)
 
     def test_failed_stage_can_be_retried(self):
         begin_stage(self.job_id, STAGES[0], self.db)

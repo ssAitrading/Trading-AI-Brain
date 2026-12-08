@@ -1108,7 +1108,7 @@ def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
             if not isinstance(evidence, dict):
                 evidence = {}
             has_linked_frames = _candidate_evidence_has_frames(evidence)
-            if visual_evidence_reviewed not in (True, False):
+            if visual_evidence_reviewed is not True and visual_evidence_reviewed is not False:
                 return False
             if has_linked_frames and visual_evidence_reviewed is not True:
                 return False

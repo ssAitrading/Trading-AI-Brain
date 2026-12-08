@@ -294,3 +294,16 @@ These tests validate the acceptance checker itself. They do not replace the real
 A final audit found a boundary mismatch: the sampler rounds `fps * interval` to an integer frame interval, while its expected fixed-sample count was derived from duration divided by the unrounded interval. At fractional frame rates such as 29.97 FPS, this could incorrectly mark a valid fixed-interval pass as incomplete near a sampling boundary.
 
 The expected sample count now uses the actual rounded frame interval: the number of scheduled frame indices from zero through the last successfully decoded frame. Added a regression test using a 29.97 FPS, 150-frame clip with a five-second interval. This aligns the coverage calculation with the actual sampling algorithm; it does not claim the decoder reached the true end of a damaged source file.
+
+
+### Real-video interruption/recovery acceptance mode
+
+The real-video harness now also supports `--verify-resume`. It injects one controlled interruption at the frame-extraction stage after the actual video has been inspected, its audio extracted, and the Urdu transcription checkpoints completed. It then resumes using the same source file and Job ID, checking that the first three completed stages remain at one attempt and the interrupted frame stage completes on its second attempt. This exercises the actual durable job ledger and checkpoint reuse without requiring the owner to unplug a machine or interrupt a live process manually.
+
+Suggested owner acceptance command after selecting a representative normal-Forex lesson:
+
+```bash
+python scripts/smoke_test_resumable_lesson.py "/path/to/lesson.mp4" --verify-resume --keep-artifacts
+```
+
+The run performs actual video/audio processing and can take time. The preserved artifacts allow review of transcript, frame coverage, evidence alignment, and extracted candidates. It still does not validate the semantic correctness of the transcript or strategy rules.

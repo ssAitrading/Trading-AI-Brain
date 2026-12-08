@@ -24,11 +24,13 @@ class ManualStrategyObservationTests(unittest.TestCase):
         self.temp_dir.cleanup()
 
     def make_lesson(self, market_type="forex"):
+        if market_type == "forex":
+            return lesson_database.save_lesson_with_rules(
+                "Teacher lesson", [], {"market_type": "forex"}, [], [],
+                market_type="forex",
+            )
         return lesson_database.save_lesson(
-            "Teacher lesson",
-            [],
-            {"market_type": market_type},
-            [],
+            "Teacher lesson", [], {"market_type": market_type}, []
         )
 
     def make_audio_lesson(self, market_type="forex"):
@@ -228,7 +230,7 @@ class ManualStrategyObservationTests(unittest.TestCase):
                     self.save(lesson_id, start=12.0, end=bad_end)
 
     def test_manual_observation_ignores_chart_frames_beyond_source_duration(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = lesson_database.save_lesson_with_rules(
             "Timed lesson with chart frames",
             [],
             {"market_type": "forex", "fps": 25.0, "frames": 100.0},
@@ -236,6 +238,8 @@ class ManualStrategyObservationTests(unittest.TestCase):
                 {"path": "inside.jpg", "timestamp": 2.0},
                 {"path": "outside.jpg", "timestamp": 4.5},
             ],
+            [],
+            market_type="forex",
         )
         result = self.save(lesson_id, start=1.0, end=3.0)
         self.assertTrue(result["saved"])
@@ -244,11 +248,13 @@ class ManualStrategyObservationTests(unittest.TestCase):
         self.assertEqual([frame["path"] for frame in related_frames], ["inside.jpg"])
 
     def test_checked_observation_cannot_exceed_known_source_video_duration(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = lesson_database.save_lesson_with_rules(
             "Timed teacher lesson",
             [],
             {"market_type": "forex", "fps": 25.0, "frames": 100.0},
             [],
+            [],
+            market_type="forex",
         )
         with self.assertRaisesRegex(ValueError, "exceeds source lesson duration"):
             self.save(lesson_id, start=1.0, end=4.01)

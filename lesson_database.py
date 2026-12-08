@@ -1657,6 +1657,13 @@ def save_manual_strategy_observation(
         market_type = video_info.get("market_type", "unknown")
         if market_type not in ("forex", "otc", "unknown"):
             market_type = "unknown"
+        if (
+            market_type == "forex"
+            and video_info.get("market_type_explicitly_confirmed") is not True
+        ):
+            # A legacy metadata label is not sufficient to auto-approve a
+            # manually reviewed strategy observation.
+            market_type = "unknown"
 
         related_frames = []
         if start_value is not None:
@@ -1819,6 +1826,9 @@ def get_strategy_records(status=None):
                     "transcription_review_status", "review_status_unknown"
                 ),
                 "source_market_type": video_info.get("market_type", "unknown"),
+                "source_market_confirmed": (
+                    video_info.get("market_type_explicitly_confirmed") is True
+                ),
                 "source_duration": source_duration,
                 "created_at": row[3],
             })
@@ -2255,6 +2265,7 @@ def get_approved_strategy_knowledge():
             and strategy.get("market_type") == "forex"
             and strategy.get("eligible_for_strategy_learning") is True
             and record.get("source_market_type") == "forex"
+            and record.get("source_market_confirmed") is True
             and record.get("status") == "approved"
             and _has_valid_source_span(source_evidence)
             and (
@@ -2330,8 +2341,11 @@ def get_approved_strategy_relationships():
                 continue
             if (
                 lesson_info.get("market_type") != "forex"
+                or lesson_info.get("market_type_explicitly_confirmed") is not True
                 or source_lesson_info.get("market_type") != "forex"
+                or source_lesson_info.get("market_type_explicitly_confirmed") is not True
                 or target_lesson_info.get("market_type") != "forex"
+                or target_lesson_info.get("market_type_explicitly_confirmed") is not True
                 or evidence.get("evidence_checked") is not True
                 or not isinstance(evidence.get("transcript_excerpt"), str)
                 or not evidence["transcript_excerpt"].strip()

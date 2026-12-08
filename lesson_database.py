@@ -1069,6 +1069,67 @@ def _candidate_evidence_has_frames(evidence):
     return False
 
 
+def _candidate_evidence_frame_paths(evidence):
+    """Collect every linked frame path from top-level and occurrence evidence."""
+    paths = set()
+    if not isinstance(evidence, dict):
+        return paths
+    frame_lists = [evidence.get("related_frames", [])]
+    occurrences = evidence.get("occurrences", [])
+    if isinstance(occurrences, list):
+        frame_lists.extend(
+            occurrence.get("related_frames", [])
+            for occurrence in occurrences if isinstance(occurrence, dict)
+        )
+    for frames in frame_lists:
+        if not isinstance(frames, list):
+            continue
+        for frame in frames:
+            if (
+                isinstance(frame, dict)
+                and isinstance(frame.get("path"), str)
+                and frame["path"].strip()
+            ):
+                paths.add(frame["path"])
+    return paths
+
+
+def _rule_chart_evidence_reviewed_for_current_source(
+    cursor, rule_id, current_lesson_id, current_evidence,
+    current_visual_evidence_reviewed,
+):
+    """Check older canonical frames, allowing the current strategy's reviewed subset."""
+    current_paths = _candidate_evidence_frame_paths(current_evidence)
+    cursor.execute(
+        "SELECT source_lesson_id, evidence_json FROM trading_rule_evidence "
+        "WHERE trading_rule_id = ?",
+        (rule_id,),
+    )
+    for row in cursor.fetchall():
+        try:
+            evidence = json.loads(row[1]) if row[1] else {}
+        except (TypeError, json.JSONDecodeError):
+            return False
+        if not isinstance(evidence, dict):
+            return False
+        paths = _candidate_evidence_frame_paths(evidence)
+        if not paths:
+            continue
+        if (
+            row[0] == current_lesson_id
+            and current_visual_evidence_reviewed is True
+            and paths.issubset(current_paths)
+        ):
+            continue
+        attestation = evidence.get("review_attestation")
+        if (
+            not isinstance(attestation, dict)
+            or attestation.get("linked_chart_frames_checked") is not True
+        ):
+            return False
+    return True
+
+
 def _rule_has_linked_frame_evidence(cursor, rule_id):
     """Return whether any saved source for a canonical rule links chart frames."""
     cursor.execute(
@@ -2103,7 +2164,8 @@ def approve_strategy_record(record_id, visual_evidence_reviewed=False):
             cursor = connection.cursor()
             cursor.execute("""
                 SELECT strategy_records.source_rule_id,
-                       strategy_records.structured_json, lessons.video_info
+                       strategy_records.structured_json, lessons.video_info,
+                       strategy_records.source_lesson_id
                 FROM strategy_records
                 JOIN lessons ON lessons.id = strategy_records.source_lesson_id
                 WHERE strategy_records.id = ? AND strategy_records.status = 'pending'
@@ -2205,18 +2267,25 @@ def approve_strategy_record(record_id, visual_evidence_reviewed=False):
                 return False
             source_rule_id = row[0]
             if source_rule_id is not None:
-                canonical_has_frames = _rule_has_linked_frame_evidence(
-                    cursor, source_rule_id
+                canonical_visual_reviewed = (
+                    _rule_chart_evidence_reviewed_for_current_source(
+                        cursor,
+                        source_rule_id,
+                        row[3],
+                        source_evidence,
+                        visual_evidence_reviewed,
+                    )
                 )
                 canonical_audio_reviewed = _rule_all_sources_audio_reviewed(
                     cursor, source_rule_id
                 )
-                if canonical_has_frames or not canonical_audio_reviewed:
+                if not canonical_visual_reviewed or not canonical_audio_reviewed:
                     source_evidence["review_attestation"][
                         "canonical_rule_review_status"
                     ] = (
                         "existing_chart_evidence_not_reviewed"
-                        if canonical_has_frames else "all_source_audio_not_reviewed"
+                        if not canonical_visual_reviewed
+                        else "all_source_audio_not_reviewed"
                     )
                     structured["source_evidence"] = source_evidence
                     cursor.execute(

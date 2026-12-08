@@ -277,6 +277,6 @@ The harness runs in an isolated temporary working directory by default, so its S
 
 Checks include all seven completed stages, consistent job/lesson identity, non-empty extracted audio, valid timestamped transcript segments, completed audio-chunk coverage, existing timestamped chart frames, fixed-interval frame coverage, valid speech-to-frame references, persisted evidence-alignment diagnostics, and the completed lesson artifact/database integrity verifier.
 
-The script deliberately does **not** score Urdu transcription accuracy, claim semantic chart understanding, or infer strategy profitability. Those require direct comparison with the original video and human review. The CI workflow now compiles this harness; compilation is not a substitute for running it against a real lesson.
+The script deliberately does **not** score Urdu transcription accuracy, claim semantic chart understanding, or infer strategy profitability. Those require direct comparison with the original video and human review. The CI workflow now compiles this harness; compilation is not a substitute for running it against a real lesson. GitHub Actions run 930 on commit `6026fead6aa4efff681f70f3b20dcf12cd21d245` passed Python compilation (including this harness) and all **364 unit tests**.
 
 **Acceptance status:** harness prepared; real-video execution still awaits the owner's representative lesson video and explicit Forex confirmation. No video or media artifact was added to Git.

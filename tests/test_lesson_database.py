@@ -879,10 +879,12 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
-        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"]))
+        self.assertTrue(lesson_database.approve_review_candidate(
+            candidate["id"], visual_evidence_reviewed=True
+        ))
         with database_connection(self.database_path) as connection:
             verified = connection.execute("SELECT verified FROM trading_rules").fetchone()[0]
-        self.assertEqual(verified, 0)
+        self.assertEqual(verified, 1)
         history = lesson_database.get_candidate_review_history(candidate["id"])
 
         self.assertEqual(len(history), 1)
@@ -970,7 +972,10 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
-        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"], visual_evidence_reviewed=True))
+        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"]))
+        with database_connection(self.database_path) as connection:
+            verified = connection.execute("SELECT verified FROM trading_rules").fetchone()[0]
+        self.assertEqual(verified, 0)
         history = lesson_database.get_candidate_review_history(candidate["id"])
 
         self.assertEqual(len(history), 1)

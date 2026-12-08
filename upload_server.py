@@ -80,8 +80,9 @@ PAGE = """
 <h1>🧠 Trading AI Brain</h1><h2>Teacher Lesson Video Upload</h2>
 <label>Lesson Name</label><br><br>
 <input id="lesson" value="Trading Lesson" style="width:100%;padding:10px"><br><br>
-<label>Existing Processing Job ID (leave blank for a new lesson)</label><br><br>
+<label>Existing Processing Job ID (resume with the same original video; leave blank for a new lesson)</label><br><br>
 <input id="jobid" placeholder="Paste Job ID to resume" style="width:100%;padding:10px"><br><br>
+<button type="button" onclick="clearProcessingJob()">Start New Lesson / Clear Saved Job ID</button><br><br>
 <label>Market</label><br><br><select id="market"><option value="forex">Normal Forex only</option></select><br><br>
 <input type="file" id="video" accept=".mp4,.mov,.avi,.mkv,.webm"><br><br>
 <button id="upload" onclick="uploadVideo()">Upload / Resume Video</button>
@@ -146,6 +147,11 @@ async function uploadVideo(){
 const jobInput=document.getElementById("jobid");
 jobInput.value=localStorage.getItem("trading-ai-processing-job")||"";
 jobInput.addEventListener("change",()=>localStorage.setItem("trading-ai-processing-job",jobInput.value.trim()));
+function clearProcessingJob(){
+ jobInput.value="";localStorage.removeItem("trading-ai-processing-job");
+ document.getElementById("status").textContent="Saved Job ID cleared. The next processing run will create a new lesson.";
+ document.getElementById("process").disabled=!uploadedFilename;
+}
 async function pollJob(jobId){
  const status=document.getElementById("status"),processButton=document.getElementById("process"),progress=document.getElementById("progress");
  try{

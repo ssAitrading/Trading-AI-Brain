@@ -216,6 +216,13 @@ def save_lesson(lesson_name, transcript, video_info, frames):
     connection = connect_db()
     cursor = connection.cursor()
 
+    # This legacy entry point does not establish a trusted market label.
+    # Ignore any caller-supplied confirmation marker so it cannot bypass the
+    # explicit market validation in save_lesson_with_rules().
+    safe_video_info = dict(video_info) if isinstance(video_info, dict) else video_info
+    if isinstance(safe_video_info, dict):
+        safe_video_info.pop("market_type_explicitly_confirmed", None)
+
     cursor.execute("""
         INSERT INTO lessons
         (lesson_name, transcript, video_info, frames)
@@ -223,7 +230,7 @@ def save_lesson(lesson_name, transcript, video_info, frames):
     """, (
         lesson_name,
         json.dumps(transcript, ensure_ascii=False),
-        json.dumps(video_info, ensure_ascii=False),
+        json.dumps(safe_video_info, ensure_ascii=False),
         json.dumps(frames, ensure_ascii=False)
     ))
 
@@ -376,7 +383,7 @@ def update_lesson_artifacts(lesson_id, video_info_updates, frames):
         artifacts.update(video_info_updates.get("lesson_artifacts", {}))
         video_info.update({
             key: value for key, value in video_info_updates.items()
-            if key != "lesson_artifacts"
+            if key not in ("lesson_artifacts", "market_type_explicitly_confirmed")
         })
         video_info["lesson_artifacts"] = artifacts
         cursor.execute(
@@ -603,6 +610,17 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
             if existing_lesson is not None:
                 connection.commit()
                 return existing_lesson[0]
+        persisted_video_info = (
+            dict(video_info) if isinstance(video_info, dict) else video_info
+        )
+        if isinstance(persisted_video_info, dict):
+            # This reserved marker is written only after the explicit argument
+            # and source metadata have passed the consistency checks above.
+            persisted_video_info.pop("market_type_explicitly_confirmed", None)
+            persisted_video_info["market_type_explicitly_confirmed"] = (
+                market_type in ("forex", "otc")
+            )
+
         cursor.execute("""
             INSERT INTO lessons
             (lesson_name, transcript, video_info, frames, processing_job_id)
@@ -610,7 +628,7 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
         """, (
             lesson_name,
             json.dumps(transcript, ensure_ascii=False),
-            json.dumps(video_info, ensure_ascii=False),
+            json.dumps(persisted_video_info, ensure_ascii=False),
             json.dumps(frames, ensure_ascii=False),
             processing_job_id
         ))
@@ -1029,6 +1047,7 @@ def approve_review_candidate(candidate_id):
             if (
                 not isinstance(video_info, dict)
                 or video_info.get("market_type") != "forex"
+                or video_info.get("market_type_explicitly_confirmed") is not True
                 or video_info.get("transcription_review_status")
                 != "reviewed_against_audio"
             ):

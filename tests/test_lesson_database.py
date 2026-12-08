@@ -1105,11 +1105,11 @@ class LessonDatabaseTests(unittest.TestCase):
             "Direct original lesson", [], {}, [],
             [{"rule_text": rule_text, "confidence_level": "strong"}], market_type="forex"
         )
-        second_lesson = lesson_database.save_lesson(
+        second_lesson = lesson_database.save_lesson_with_rules(
             "Direct duplicate lesson", [], {
                 "market_type": "forex",
                 "transcription_review_status": "reviewed_against_audio"
-            }, []
+            }, [], [], market_type="forex"
         )
         rule = {
             "rule_text": rule_text,

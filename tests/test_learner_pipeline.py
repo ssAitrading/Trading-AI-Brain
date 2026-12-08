@@ -190,6 +190,7 @@ class LearnerPipelineTests(unittest.TestCase):
             "relation_type": "contradicts",
             "relationship_text": "The lessons describe opposing conditions.",
             "source_lesson_id": 20,
+            "source_market_type": "forex", "source_market_confirmed": True,
             "evidence": {
                 "evidence_checked": True,
                 "transcript_excerpt": "Teacher explicitly contrasts the two rules.",
@@ -203,11 +204,29 @@ class LearnerPipelineTests(unittest.TestCase):
         self.assertEqual(len(result["relationships"]), 1)
         self.assertEqual(result["conflicts_for_human_review"], result["relationships"])
 
+    def test_relationships_require_confirmed_forex_source(self):
+        relation = {
+            "id": 19, "source_strategy_id": 1, "target_strategy_id": 2,
+            "relation_type": "confirmation", "relationship_text": "Checked link.",
+            "source_lesson_id": 20,
+            "source_market_type": "forex",
+            "source_market_confirmed": False,
+            "evidence": {
+                "evidence_checked": True, "transcript_excerpt": "Checked excerpt.",
+                "start": 1.0, "end": 2.0,
+            },
+        }
+        result = build_learning_dataset(
+            context([knowledge(1), knowledge(2)], [relation])
+        )
+        self.assertEqual(result["relationships"], [])
+
     def test_relationships_require_included_endpoints_and_checked_timing(self):
         relation = {
             "id": 1, "source_strategy_id": 1, "target_strategy_id": 99,
             "relation_type": "confirmation", "relationship_text": "Connects rules.",
             "source_lesson_id": 20,
+            "source_market_type": "forex", "source_market_confirmed": True,
             "evidence": {
                 "evidence_checked": True, "transcript_excerpt": "Checked excerpt.",
                 "start": 5.0, "end": 4.0,
@@ -221,6 +240,7 @@ class LearnerPipelineTests(unittest.TestCase):
             "id": 12, "source_strategy_id": 1, "target_strategy_id": 2,
             "relation_type": "confirmation", "relationship_text": "Checked link.",
             "source_lesson_id": 20,
+            "source_market_type": "forex", "source_market_confirmed": True,
             "evidence": {
                 "evidence_checked": True, "transcript_excerpt": "Checked excerpt.",
                 "start": 1.0, "end": 2.0,
@@ -247,6 +267,7 @@ class LearnerPipelineTests(unittest.TestCase):
             "id": 8, "source_strategy_id": 1, "target_strategy_id": 2,
             "relation_type": "confirmation", "relationship_text": "Checked link.",
             "source_lesson_id": 20,
+            "source_market_type": "forex", "source_market_confirmed": True,
             "evidence": {
                 "evidence_checked": True, "transcript_excerpt": "Checked excerpt.",
                 "start": 10 ** 10000, "end": 10 ** 10001,
@@ -260,6 +281,7 @@ class LearnerPipelineTests(unittest.TestCase):
             "id": 2, "source_strategy_id": 1, "target_strategy_id": 1,
             "relation_type": "confirmation", "relationship_text": "Invalid self link.",
             "source_lesson_id": 20,
+            "source_market_type": "forex", "source_market_confirmed": True,
             "evidence": {
                 "evidence_checked": True, "transcript_excerpt": "Checked excerpt.",
                 "start": 1.0, "end": 2.0,
@@ -273,6 +295,7 @@ class LearnerPipelineTests(unittest.TestCase):
             "id": 3, "source_strategy_id": 1, "target_strategy_id": 2,
             "relation_type": "confirmation", "relationship_text": "First link.",
             "source_lesson_id": 20,
+            "source_market_type": "forex", "source_market_confirmed": True,
             "evidence": {"evidence_checked": True, "transcript_excerpt": "Excerpt.", "start": 1.0, "end": 2.0},
         }
         second = dict(first, relationship_text="Duplicate identity link.")
@@ -285,6 +308,7 @@ class LearnerPipelineTests(unittest.TestCase):
             "id": 0, "source_strategy_id": 1, "target_strategy_id": 2,
             "relation_type": "confirmation", "relationship_text": "Connects rules.",
             "source_lesson_id": 20,
+            "source_market_type": "forex", "source_market_confirmed": True,
             "evidence": {
                 "evidence_checked": True, "transcript_excerpt": "Checked excerpt.",
                 "start": 1.0, "end": 2.0,

@@ -310,3 +310,25 @@ The run performs actual video/audio processing and can take time. The preserved 
 
 
 **Latest regression verification — December 8, 2026:** GitHub Actions run 940 on commit `09654e6960f72220b06ef841551efbb0ab6dd028` passed Python compilation and all **370 unit tests**, including the five acceptance-helper tests and the fractional-FPS boundary regression. The real-video acceptance run, including the optional controlled-interruption resume mode, remains pending the owner's representative video.
+
+
+### Upload workflow handoff and current CI verification — December 8, 2026
+
+The README now documents the distinction between the Streamlit application and
+the separate FastAPI resumable-upload service, including the single-worker
+requirement, port 8000 startup, same-file/Job-ID resume procedure, and the
+limits of in-process background processing. It also documents the exact
+real-video acceptance command using `--verify-resume --keep-artifacts`,
+including the expected controlled interruption and the review artifacts to
+inspect. No media file is required or included in this documentation change.
+
+The minimal acceptance-test dependency file now pins the bundled
+`imageio-ffmpeg==0.6.0` executable. GitHub Actions run 949 on commit
+`2d4ce72b352271119fa7731b641b79da6bf0c267` passed FFmpeg executable
+verification, Python compilation, and all **370 unit tests**. This is
+code-level regression evidence only; it does not replace a real-video run.
+
+**Current acceptance boundary:** code-side CI is green, but the project is not
+declared end-to-end accepted. The real teacher-video test is still required
+to evaluate actual Urdu transcription, chart-frame relevance, candidate
+quality, and practical processing behavior. No merge has been performed.

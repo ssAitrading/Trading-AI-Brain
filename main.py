@@ -532,6 +532,7 @@ else:
 
         evidence = candidate.get("evidence", {})
         occurrences = evidence.get("occurrences") or [evidence]
+        displayed_candidate_frame_paths = set()
 
         for occurrence_index, occurrence in enumerate(occurrences, start=1):
             start = occurrence.get("start")
@@ -597,26 +598,59 @@ else:
                     "Time-based frame association only; it does not confirm that "
                     "the chart visually supports the spoken rule."
                 )
-                if isinstance(frame_path, str) and frame_path and os.path.isfile(frame_path):
+                if isinstance(frame_path, str) and frame_path:
+                    displayed_candidate_frame_paths.add(frame_path)
+                    if os.path.isfile(frame_path):
+                        st.image(frame_path, caption=frame_note)
+                    else:
+                        st.caption(f"{frame_note} · file unavailable: {frame_path}")
+
+        top_level_frames = evidence.get("related_frames", [])
+        if isinstance(top_level_frames, list):
+            for frame in top_level_frames:
+                if not isinstance(frame, dict):
+                    continue
+                frame_path = frame.get("path")
+                if (
+                    not isinstance(frame_path, str)
+                    or not frame_path.strip()
+                    or frame_path in displayed_candidate_frame_paths
+                ):
+                    continue
+                displayed_candidate_frame_paths.add(frame_path)
+                frame_note = (
+                    f"Linked chart frame at {frame.get('timestamp', '?')}s"
+                    " · top-level candidate evidence"
+                )
+                st.caption(
+                    "Time-based frame association only; it does not confirm that "
+                    "the chart visually supports the spoken rule."
+                )
+                if os.path.isfile(frame_path):
                     st.image(frame_path, caption=frame_note)
-                elif isinstance(frame_path, str) and frame_path:
+                else:
                     st.caption(f"{frame_note} · file unavailable: {frame_path}")
 
-        candidate_frames = [
-            frame
+        candidate_frames = []
+        seen_candidate_frame_paths = set()
+        frame_sources = [top_level_frames] if isinstance(top_level_frames, list) else []
+        frame_sources.extend(
+            occurrence.get("related_frames", [])
             for occurrence in occurrences if isinstance(occurrence, dict)
-            for frame in occurrence.get("related_frames", [])
-            if isinstance(frame, dict)
-            and isinstance(frame.get("path"), str)
-            and frame.get("path").strip()
-        ]
-        if not candidate_frames:
-            candidate_frames = [
-                frame for frame in evidence.get("related_frames", [])
-                if isinstance(frame, dict)
-                and isinstance(frame.get("path"), str)
-                and frame.get("path").strip()
-            ]
+        )
+        for frame_list in frame_sources:
+            if not isinstance(frame_list, list):
+                continue
+            for frame in frame_list:
+                if not isinstance(frame, dict):
+                    continue
+                frame_path = frame.get("path")
+                if (
+                    isinstance(frame_path, str) and frame_path.strip()
+                    and frame_path not in seen_candidate_frame_paths
+                ):
+                    seen_candidate_frame_paths.add(frame_path)
+                    candidate_frames.append(frame)
         has_chart_frames = bool(candidate_frames)
         chart_frames_available = all(
             os.path.isfile(frame["path"]) for frame in candidate_frames

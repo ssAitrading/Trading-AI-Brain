@@ -2209,7 +2209,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(result["status"], "pending")
 
     def test_manual_observation_links_chart_frames_from_checked_time_range(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Manual observation frame evidence",
             [],
             {"market_type": "forex"},
@@ -2243,7 +2243,7 @@ class LessonDatabaseTests(unittest.TestCase):
         )
 
     def test_manual_observation_uses_nearest_chart_frame_only_within_five_seconds(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Manual observation nearest frame",
             [],
             {"market_type": "forex"},
@@ -2312,7 +2312,7 @@ class LessonDatabaseTests(unittest.TestCase):
             lesson_database.save_strategy_relationship(otc_source)
 
     def test_approved_strategy_knowledge_excludes_pending_and_otc_records(self):
-        forex_lesson = lesson_database.save_lesson(
+        forex_lesson = save_confirmed_forex_lesson(
             "Approved Forex observation", [],
             {"market_type": "forex"}, []
         )

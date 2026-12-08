@@ -1784,6 +1784,12 @@ class LessonDatabaseTests(unittest.TestCase):
             item["evidence"]["review_attestation"]["all_rule_source_occurrences_reviewed"]
             for item in saved["evidence"]
         ))
+        self.assertTrue(all(
+            item["source_market_type"] == "forex"
+            and item["source_market_confirmed"] is True
+            and item["transcription_review_status"] == "reviewed_against_audio"
+            for item in saved["evidence"]
+        ))
 
     def test_saved_rule_without_chart_frames_can_be_verified_after_audio_review(self):
         lesson_id = lesson_database.save_lesson_with_rules(

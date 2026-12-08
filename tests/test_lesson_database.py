@@ -2045,6 +2045,28 @@ class LessonDatabaseTests(unittest.TestCase):
 
 
 
+    def test_legacy_review_approval_rejects_unverified_market_metadata(self):
+        lesson_id = lesson_database.save_lesson(
+            "Unverified Forex label",
+            [],
+            {
+                "market_type": "forex",
+                "transcription_review_status": "reviewed_against_audio",
+                "market_type_explicitly_confirmed": True,
+            },
+            [],
+        )
+        rule = {
+            "rule_text": "Wait for a confirmed breakout retest.",
+            "confidence_level": "review",
+        }
+        self.assertFalse(lesson_database.approve_review_rule(rule, lesson_id))
+        with database_connection(self.database_path) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM trading_rules").fetchone()[0],
+                0,
+            )
+
     def test_legacy_review_approval_is_blocked_for_unreviewed_or_non_forex_lessons(self):
         rule = {"rule_text": "Wait for a confirmed retest.", "confidence_level": "review"}
         unreviewed = lesson_database.save_lesson(

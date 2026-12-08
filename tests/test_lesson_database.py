@@ -1872,10 +1872,9 @@ class LessonDatabaseTests(unittest.TestCase):
                 "evidence_checked": True,
             },
         )
-        relationship_id = lesson_database.save_strategy_relationship(relationship)
-        self.assertFalse(
-            lesson_database.approve_strategy_relationship(relationship_id)
-        )
+        with self.assertRaisesRegex(ValueError, "explicitly confirmed Forex"):
+            lesson_database.save_strategy_relationship(relationship)
+        self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
         self.assertEqual(lesson_database.get_approved_strategy_relationships(), [])
 
     def test_strategy_relationship_approval_rejects_evidence_past_source_duration(self):

@@ -266,7 +266,7 @@ Added mocked end-to-end tests around the actual `process_lesson_resumable` orche
 - Resuming with a different video is rejected before any saved checkpoint is reused, and the Job ID remains in a visible failed/recoverable state.
 - Regression tests confirm a wrong reselected video does not continue the previous job.
 
-**Latest verification:** GitHub Actions run 924 on commit `015470c5c9a79c6f2f0ee7bcaf0c144e8a5340c5` passed Python compilation and all **364 unit tests**.
+**Historical verification:** GitHub Actions run 924 on commit `015470c5c9a79c6f2f0ee7bcaf0c144e8a5340c5` passed Python compilation and all **364 unit tests**.
 
 
 ## Resumable real-video acceptance harness — December 8, 2026
@@ -307,3 +307,6 @@ python scripts/smoke_test_resumable_lesson.py "/path/to/lesson.mp4" --verify-res
 ```
 
 The run performs actual video/audio processing and can take time. The preserved artifacts allow review of transcript, frame coverage, evidence alignment, and extracted candidates. It still does not validate the semantic correctness of the transcript or strategy rules.
+
+
+**Latest regression verification — December 8, 2026:** GitHub Actions run 940 on commit `09654e6960f72220b06ef841551efbb0ab6dd028` passed Python compilation and all **370 unit tests**, including the five acceptance-helper tests and the fractional-FPS boundary regression. The real-video acceptance run, including the optional controlled-interruption resume mode, remains pending the owner's representative video.

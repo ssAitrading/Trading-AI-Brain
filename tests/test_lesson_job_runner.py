@@ -116,6 +116,25 @@ class LessonJobRunnerRecoveryTests(unittest.TestCase):
         self.assertEqual(saved["frames"][0]["sample_reason"], "fixed_interval")
         self.assertEqual(mocks["frame_calls"]["count"], 1)
 
+    def test_wrong_reselected_video_is_rejected_and_job_remains_failed(self):
+        mocks = self._install_pipeline_mocks(frame_failure_once=True)
+        first_success, _, job_id = lesson_job_runner.process_lesson_resumable(
+            str(self.video), "Original lesson", "forex"
+        )
+        self.assertFalse(first_success)
+        wrong_video = Path(self.temp.name) / "different_video.mp4"
+        wrong_video.write_bytes(b"different source video bytes")
+
+        resumed, message, returned_id = lesson_job_runner.process_lesson_resumable(
+            str(wrong_video), "Changed title", "forex", job_id
+        )
+        self.assertFalse(resumed)
+        self.assertEqual(returned_id, job_id)
+        self.assertIn("Selected video does not match", message)
+        job = get_job(job_id)
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(mocks["frame_calls"]["count"], 1)
+
     def test_interrupted_frame_stage_resumes_without_repeating_completed_work(self):
         mocks = self._install_pipeline_mocks(frame_failure_once=True)
         first_success, first_message, job_id = lesson_job_runner.process_lesson_resumable(

@@ -1,10 +1,14 @@
 import os
+import threading
 from pathlib import Path
 
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import BackgroundTasks, FastAPI, Request, HTTPException
 from fastapi.responses import HTMLResponse
 import uvicorn
 
+from processing_jobs import (
+    ProcessingJobError, create_job, fail_job, get_job, validate_job_source,
+)
 from resumable_upload import (
     DEFAULT_CHUNK_SIZE,
     UploadError,
@@ -19,6 +23,54 @@ CHUNK_DIR = Path("upload_chunks")
 VIDEO_DIR = Path("uploaded_videos")
 CHUNK_DIR.mkdir(parents=True, exist_ok=True)
 VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+_ACTIVE_JOB_IDS = set()
+_ACTIVE_JOB_LOCK = threading.Lock()
+
+
+def _public_job_status(job):
+    stages = [
+        {
+            "stage_name": stage["stage_name"],
+            "status": stage["status"],
+            "attempts": stage["attempts"],
+            "error": stage.get("error"),
+        }
+        for stage in job["stages"]
+    ]
+    save_stage = next(
+        (stage for stage in job["stages"] if stage["stage_name"] == "save_lesson"),
+        None,
+    )
+    output = save_stage.get("output") if save_stage else None
+    return {
+        "job_id": job["job_id"],
+        "status": job["status"],
+        "current_stage": job.get("current_stage"),
+        "error": job.get("error"),
+        "completed_stages": job["completed_stages"],
+        "next_stage": job["next_stage"],
+        "lesson_id": output.get("lesson_id") if isinstance(output, dict) else None,
+        "stages": stages,
+    }
+
+
+def _run_background_lesson(video_path, lesson_name, job_id):
+    try:
+        from lesson_job_runner import process_lesson_resumable
+        success, message, active_job_id = process_lesson_resumable(
+            video_path, lesson_name, "forex", job_id
+        )
+        if not success:
+            fail_job(active_job_id or job_id, message)
+    except Exception as error:
+        try:
+            fail_job(job_id, str(error))
+        except ProcessingJobError:
+            pass
+    finally:
+        with _ACTIVE_JOB_LOCK:
+            _ACTIVE_JOB_IDS.discard(job_id)
+
 
 PAGE = """
 <!DOCTYPE html>
@@ -91,18 +143,47 @@ async function uploadVideo(){
  }catch(error){status.textContent="Upload paused. Select the same file and press Upload / Resume. "+error.message}
  finally{uploadButton.disabled=false}
 }
+const jobInput=document.getElementById("jobid");
+jobInput.value=localStorage.getItem("trading-ai-processing-job")||"";
+jobInput.addEventListener("change",()=>localStorage.setItem("trading-ai-processing-job",jobInput.value.trim()));
+async function pollJob(jobId){
+ const status=document.getElementById("status"),processButton=document.getElementById("process"),progress=document.getElementById("progress");
+ try{
+  const response=await fetch("/api/jobs/"+encodeURIComponent(jobId));
+  if(response.status===404){status.textContent="Processing Job ID not found. Check the ID and reselect the original video.";processButton.disabled=false;return}
+  if(!response.ok)throw new Error("Status request failed");
+  const job=await response.json();
+  const completed=job.completed_stages.length, total=job.stages.length;
+  progress.value=total?completed/total*100:0;
+  const active=job.stages.find(stage=>stage.status==="running");
+  if(job.status==="completed"){
+   progress.value=100;status.textContent="Lesson processing completed. Lesson ID: "+(job.lesson_id||"saved");
+   processButton.disabled=true;return;
+  }
+  if(job.status==="failed"){
+   status.textContent="Processing paused/failed at "+(job.current_stage||job.next_stage||"startup")+". "+(job.error||"Check the Job ID and resume with the same video.");
+   processButton.disabled=false;return;
+  }
+  status.textContent="Processing "+completed+"/"+total+" stages. "+(active?active.stage_name:"Preparing next stage")+". Job ID: "+jobId;
+  setTimeout(()=>pollJob(jobId),2000);
+ }catch(error){
+  status.textContent="Connection interrupted. Processing may continue; reconnecting to Job ID "+jobId+"...";
+  setTimeout(()=>pollJob(jobId),4000);
+ }
+}
 async function processVideo(){
  const lesson=document.getElementById("lesson").value;
- const jobId=document.getElementById("jobid").value.trim();
+ const jobId=jobInput.value.trim();
  const market=document.getElementById("market").value;
  if(!uploadedFilename)return;
- document.getElementById("process").disabled=true;document.getElementById("status").textContent="Processing lesson. Please wait...";
- try{const url="/process?filename="+encodeURIComponent(uploadedFilename)+"&lesson_name="+encodeURIComponent(lesson)+"&market_type="+encodeURIComponent(market)+"&job_id="+encodeURIComponent(jobId);
+ const processButton=document.getElementById("process");
+ processButton.disabled=true;document.getElementById("status").textContent="Starting resumable processing...";
+ try{
+  const url="/process?filename="+encodeURIComponent(uploadedFilename)+"&lesson_name="+encodeURIComponent(lesson)+"&market_type="+encodeURIComponent(market)+"&job_id="+encodeURIComponent(jobId);
   const response=await fetch(url,{method:"POST"}),result=await response.json();
-  if(!response.ok)throw new Error(result.detail||"Processing failed");
-  if(result.job_id)document.getElementById("jobid").value=result.job_id;
-  document.getElementById("status").textContent=result.message||"Lesson processing completed!";
- }catch(error){document.getElementById("status").textContent="Processing error: "+error.message;document.getElementById("process").disabled=false}
+  if(!response.ok)throw new Error(result.detail||"Processing could not start");
+  if(result.job_id){jobInput.value=result.job_id;localStorage.setItem("trading-ai-processing-job",result.job_id);pollJob(result.job_id)}
+ }catch(error){document.getElementById("status").textContent="Processing error: "+error.message;processButton.disabled=false}
 }
 </script></body></html>
 """
@@ -148,26 +229,71 @@ async def process_video(
     filename: str,
     lesson_name: str,
     market_type: str,
+    background_tasks: BackgroundTasks,
     job_id: str = "",
 ):
     safe_name = os.path.basename(filename)
     video_path = VIDEO_DIR / safe_name
     if not video_path.is_file():
         raise HTTPException(404, "Video not found")
-    if market_type.casefold().strip() != "forex":
+    if not isinstance(market_type, str) or market_type.casefold().strip() != "forex":
         raise HTTPException(400, "Only normal Forex lessons are enabled in this workflow.")
-    from lesson_job_runner import process_lesson_resumable
+
     try:
-        success, message, active_job_id = process_lesson_resumable(
-            str(video_path), lesson_name, "forex", job_id.strip() or None
+        if job_id.strip():
+            job = get_job(job_id.strip())
+            if job is None:
+                raise HTTPException(404, "Processing Job ID was not found.")
+            validate_job_source(job, str(video_path))
+            job_id = job["job_id"]
+        else:
+            job = create_job(str(video_path), lesson_name)
+            job_id = job["job_id"]
+    except ProcessingJobError as error:
+        raise HTTPException(400, str(error))
+
+    if job["status"] == "completed":
+        from completed_job_integrity import verify_completed_job
+        try:
+            lesson_id = verify_completed_job(job, job_id)
+        except Exception as error:
+            raise HTTPException(409, str(error))
+        return {
+            "status": "completed",
+            "message": f"Lesson already completed. Lesson ID: {lesson_id}",
+            "job_id": job_id,
+        }
+
+    with _ACTIVE_JOB_LOCK:
+        if job_id in _ACTIVE_JOB_IDS:
+            return _public_job_status(get_job(job_id))
+        _ACTIVE_JOB_IDS.add(job_id)
+
+    try:
+        background_tasks.add_task(
+            _run_background_lesson, str(video_path), lesson_name, job_id
         )
-        if not success:
-            raise HTTPException(400, message)
-        return {"status": "completed", "message": message, "job_id": active_job_id}
-    except HTTPException:
+    except Exception:
+        with _ACTIVE_JOB_LOCK:
+            _ACTIVE_JOB_IDS.discard(job_id)
         raise
-    except Exception as error:
-        raise HTTPException(500, str(error))
+
+    return {
+        "status": "queued",
+        "message": "Processing accepted. Keep this Job ID to check progress or resume later.",
+        "job_id": job_id,
+    }
+
+
+@app.get("/api/jobs/{job_id}")
+async def processing_job_status(job_id: str):
+    try:
+        job = get_job(job_id)
+    except ProcessingJobError as error:
+        raise HTTPException(400, str(error))
+    if job is None:
+        raise HTTPException(404, "Processing Job ID was not found.")
+    return _public_job_status(job)
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)

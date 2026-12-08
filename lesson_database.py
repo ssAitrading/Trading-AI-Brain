@@ -1069,6 +1069,22 @@ def _candidate_evidence_has_frames(evidence):
     return False
 
 
+def _rule_has_linked_frame_evidence(cursor, rule_id):
+    """Return whether any saved source for a canonical rule links chart frames."""
+    cursor.execute(
+        "SELECT evidence_json FROM trading_rule_evidence WHERE trading_rule_id = ?",
+        (rule_id,),
+    )
+    for row in cursor.fetchall():
+        try:
+            evidence = json.loads(row[0]) if row[0] else {}
+        except (TypeError, json.JSONDecodeError):
+            evidence = {}
+        if _candidate_evidence_has_frames(evidence):
+            return True
+    return False
+
+
 def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
     """Approve a pending candidate only after required human evidence checks."""
     connection = connect_db()
@@ -1145,11 +1161,18 @@ def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
             if normalized in existing:
                 rule_id = existing[normalized]
                 status = 'duplicate'
-                # Explicit teacher-rule approval also verifies the canonical duplicate.
-                cursor.execute(
-                    "UPDATE trading_rules SET verified = 1 WHERE id = ?",
-                    (rule_id,)
+                canonical_has_frames = _rule_has_linked_frame_evidence(
+                    cursor, rule_id
                 )
+                if canonical_has_frames:
+                    evidence["review_attestation"][
+                        "canonical_rule_visual_status"
+                    ] = "existing_chart_evidence_not_reviewed"
+                else:
+                    cursor.execute(
+                        "UPDATE trading_rules SET verified = 1 WHERE id = ?",
+                        (rule_id,)
+                    )
             else:
                 cursor.execute("""
                     INSERT INTO trading_rules
@@ -1325,7 +1348,11 @@ def approve_review_rule(rule, lesson_id, visual_evidence_reviewed=False):
 
             if normalized in existing_rules:
                 rule_id = existing_rules[normalized]
-                cursor.execute("UPDATE trading_rules SET verified = 1 WHERE id = ?", (rule_id,))
+                if not _rule_has_linked_frame_evidence(cursor, rule_id):
+                    cursor.execute(
+                        "UPDATE trading_rules SET verified = 1 WHERE id = ?",
+                        (rule_id,)
+                    )
                 evidence_added = _save_rule_evidence(cursor, rule_id, lesson_id, rule)
                 message = (
                     "Duplicate Review Rule Linked and Verified!"
@@ -2028,10 +2055,26 @@ def approve_strategy_record(record_id, visual_evidence_reviewed=False):
                 return False
             source_rule_id = row[0]
             if source_rule_id is not None:
-                cursor.execute(
-                    "UPDATE trading_rules SET verified = 1 WHERE id = ?",
-                    (source_rule_id,)
+                canonical_has_frames = _rule_has_linked_frame_evidence(
+                    cursor, source_rule_id
                 )
+                if canonical_has_frames:
+                    source_evidence["review_attestation"][
+                        "canonical_rule_visual_status"
+                    ] = "existing_chart_evidence_not_reviewed"
+                    structured["source_evidence"] = source_evidence
+                    cursor.execute(
+                        "UPDATE strategy_records SET structured_json = ? WHERE id = ?",
+                        (
+                            json.dumps(structured, ensure_ascii=False, allow_nan=False),
+                            record_id,
+                        )
+                    )
+                else:
+                    cursor.execute(
+                        "UPDATE trading_rules SET verified = 1 WHERE id = ?",
+                        (source_rule_id,)
+                    )
             return True
     finally:
         connection.close()

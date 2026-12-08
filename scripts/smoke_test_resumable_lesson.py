@@ -185,10 +185,14 @@ def main():
 
         audio_path = lesson_data.get("artifacts", {}).get("audio")
         audio_exists = isinstance(audio_path, str) and Path(audio_path).is_file()
+        saved_stage_output = stage_output.get("save_lesson")
+        saved_video_info = lesson_data.get("video_info")
         lesson_identity_valid = (
-            lesson_data.get("processing_job_id") == job_id
-            and lesson_data.get("lesson_id") == stage_output.get("save_lesson", {}).get("lesson_id")
-            and lesson_data.get("video_info", {}).get("market_type") == "forex"
+            isinstance(saved_stage_output, dict)
+            and isinstance(saved_video_info, dict)
+            and lesson_data.get("processing_job_id") == job_id
+            and lesson_data.get("lesson_id") == saved_stage_output.get("lesson_id")
+            and saved_video_info.get("market_type") == "forex"
         )
         try:
             verified_lesson_id = verify_completed_job(job, job_id)
@@ -212,6 +216,20 @@ def main():
         } if isinstance(frames, list) else set()
         linked_paths_valid = linked_frame_paths.issubset(extracted_frame_paths)
 
+        expected_frames = frame_coverage.get("expected_sample_count")
+        fixed_frames = frame_coverage.get("fixed_interval_sample_count")
+        frame_coverage_valid = (
+            frame_coverage.get("coverage_complete") is True
+            and _finite_number(expected_frames)
+            and _finite_number(fixed_frames)
+            and fixed_frames >= expected_frames
+        )
+        alignment_valid = (
+            isinstance(alignment, dict)
+            and isinstance(transcript, list)
+            and alignment.get("segments_total") == len(transcript)
+        )
+
         checks = {
             "all seven durable processing stages completed": stages_complete,
             "source video identity and final lesson IDs are consistent": lesson_identity_valid,
@@ -222,16 +240,9 @@ def main():
                 and transcribe_output.get("chunk_count") == transcribe_output.get("completed_chunk_count")
             ),
             "all extracted chart-frame files and timestamps are valid": frames_valid,
-            "fixed-interval frame coverage is confirmed": (
-                frame_coverage.get("coverage_complete") is True
-                and frame_coverage.get("fixed_interval_sample_count", 0)
-                >= frame_coverage.get("expected_sample_count", 1)
-            ),
+            "fixed-interval frame coverage is confirmed": frame_coverage_valid,
             "speech/frame references point to extracted frames": linked_paths_valid,
-            "evidence-alignment diagnostics are present": (
-                isinstance(alignment, dict)
-                and alignment.get("segments_total") == len(transcript or [])
-            ),
+            "evidence-alignment diagnostics are present": alignment_valid,
             "completed lesson artifact and database record pass integrity checks": final_integrity_valid,
         }
         passed = _print_checks(checks)

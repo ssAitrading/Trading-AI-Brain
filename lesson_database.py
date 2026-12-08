@@ -1041,8 +1041,33 @@ def get_pending_rule_candidates():
         connection.close()
 
 
-def approve_review_candidate(candidate_id):
-    """Approve one pending candidate and add it as a verified trading rule."""
+def _candidate_evidence_has_frames(evidence):
+    """Return whether candidate evidence contains at least one linked chart frame."""
+    if not isinstance(evidence, dict):
+        return False
+    if isinstance(evidence.get("related_frames"), list) and any(
+        isinstance(frame, dict) and isinstance(frame.get("path"), str)
+        and frame.get("path").strip()
+        for frame in evidence["related_frames"]
+    ):
+        return True
+    occurrences = evidence.get("occurrences", [])
+    if isinstance(occurrences, list):
+        for occurrence in occurrences:
+            if not isinstance(occurrence, dict):
+                continue
+            frames = occurrence.get("related_frames", [])
+            if isinstance(frames, list) and any(
+                isinstance(frame, dict) and isinstance(frame.get("path"), str)
+                and frame.get("path").strip()
+                for frame in frames
+            ):
+                return True
+    return False
+
+
+def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
+    """Approve a pending candidate only after required human evidence checks."""
     connection = connect_db()
     try:
         with connection:
@@ -1114,6 +1139,20 @@ def approve_review_candidate(candidate_id):
                 evidence = {}
             if not isinstance(evidence, dict):
                 evidence = {}
+
+            has_linked_frames = _candidate_evidence_has_frames(evidence)
+            if has_linked_frames and visual_evidence_reviewed is not True:
+                return False
+            if not has_linked_frames and visual_evidence_reviewed is not False:
+                return False
+            evidence["review_attestation"] = {
+                "audio_checked_against_source": True,
+                "linked_chart_frames_checked": visual_evidence_reviewed,
+                "visual_evidence_status": (
+                    "reviewed" if visual_evidence_reviewed
+                    else "no_linked_chart_frames"
+                )
+            }
 
             _save_rule_evidence(
                 cursor, rule_id, lesson_id, evidence

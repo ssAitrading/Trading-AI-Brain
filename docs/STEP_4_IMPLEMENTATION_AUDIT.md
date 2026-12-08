@@ -226,3 +226,19 @@ A remaining gap was that duplicate rules with older unreviewed evidence correctl
 - Added regression coverage for same-source reviewed frames, duplicate rules with older unreviewed frames, and all-source audio/market metadata.
 
 **Latest verification:** GitHub Actions run 899 on commit `c83df1991350ed748440d7b50a93d5e0af78c575` passed Python compilation and all **351 unit tests**.
+
+## Background processing and immediate Job ID recovery — December 8, 2026
+
+The resumable upload service previously ran the full lesson pipeline inside the HTTP request. If the browser or network disconnected before the response, the user might never receive the Job ID needed to resume. The service now:
+
+- Creates or validates a durable processing job, schedules the pipeline as a FastAPI background task, and returns the Job ID immediately.
+- Exposes `GET /api/jobs/{job_id}` with stage progress, attempts, errors, and lesson ID while deliberately omitting source paths and source hashes.
+- Polls progress from the upload page and stores the Job ID in browser local storage so it survives a page reload.
+- Tracks active workers in the server process. If the process restarts and a job remains queued/running without an active worker, the page identifies it as interrupted and enables the user to resume using the same original video and Job ID.
+- Records failures that occur before a processing stage starts, so a job cannot remain queued forever after a startup/source-validation failure.
+- Prevents duplicate scheduling of the same Job ID within the active server process.
+- Keeps source fingerprint validation in the processing worker. When the selected video is the same path as the saved original, it hashes the large video only once during resume validation.
+
+**Verification:** GitHub Actions run 911 on commit `206a5914136160c771545140a92b39210e490330` passed Python compilation and all **360 unit tests**, including new API/background-worker tests.
+
+**Operational boundary:** this uses FastAPI in-process background tasks, not a separate durable task queue. A server restart interrupts the active worker; the saved Job ID and stage checkpoints allow the user to restart it safely. The upload service should run as a single Uvicorn worker because the duplicate-scheduling guard is process-local.

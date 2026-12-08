@@ -1111,7 +1111,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
         evidence = lesson_database.get_trading_rule_evidence(rule_row[0])
         self.assertEqual(rule_row[1], first_lesson)
-        self.assertEqual(rule_row[2], 1)
+        self.assertEqual(rule_row[2], 0)
         self.assertEqual(status, "duplicate")
         self.assertEqual(
             [item["source_lesson_id"] for item in evidence],

@@ -192,6 +192,24 @@ class LessonProcessorTests(unittest.TestCase):
         self.assertEqual(len(linked), 1)
         self.assertEqual(linked[0]["related_frames"][0]["path"], "valid.jpg")
 
+    def test_frame_linking_preserves_visual_sampling_provenance(self):
+        linked = lesson_processor._link_transcript_to_frames(
+            [{"start": 1.0, "end": 2.0, "text": "A rule"}],
+            [{
+                "path": "scene_frame.jpg",
+                "timestamp": 1.5,
+                "sample_reason": "scene_change",
+                "scene_change_score": 24.5,
+                "frame_index": 45,
+            }]
+        )
+
+        frame = linked[0]["related_frames"][0]
+        self.assertEqual(frame["sample_reason"], "scene_change")
+        self.assertEqual(frame["scene_change_score"], 24.5)
+        self.assertEqual(frame["frame_index"], 45)
+        self.assertEqual(frame["match_type"], "within_segment")
+
     def test_frame_linking_preserves_indexes_for_malformed_transcript_segments(self):
         linked = lesson_processor._link_transcript_to_frames(
             [

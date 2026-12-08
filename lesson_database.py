@@ -377,6 +377,13 @@ def update_lesson_artifacts(lesson_id, video_info_updates, frames):
             video_info = {}
         if not isinstance(video_info, dict):
             video_info = {}
+        # Recovery may attach media metadata, but it must never reclassify the
+        # source market or forge the reserved confirmation marker.
+        if (
+            "market_type" in video_info_updates
+            and video_info_updates["market_type"] != video_info.get("market_type")
+        ):
+            raise ValueError("source market_type is immutable after lesson ingestion")
         artifacts = video_info.get("lesson_artifacts", {})
         if not isinstance(artifacts, dict):
             artifacts = {}

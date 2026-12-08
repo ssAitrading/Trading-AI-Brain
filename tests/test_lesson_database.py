@@ -1598,7 +1598,35 @@ class LessonDatabaseTests(unittest.TestCase):
             strategy["source_evidence"]["related_frames"][0]["path"],
             "frames/setup.jpg"
         )
-        self.assertTrue(lesson_database.approve_strategy_record(pending[0]["id"]))
+        self.assertFalse(lesson_database.approve_strategy_record(pending[0]["id"]))
+        self.assertTrue(lesson_database.approve_strategy_record(
+            pending[0]["id"], visual_evidence_reviewed=True
+        ))
+
+    def test_strategy_approval_requires_visual_review_for_linked_frames(self):
+        lesson_database.save_lesson_with_rules(
+            "Strategy visual gate", [],
+            {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"},
+            [],
+            [{
+                "rule_text": "Wait for a confirmed breakout retest.",
+                "confidence_level": "review",
+                "start": 2.0,
+                "end": 5.0,
+                "related_frames": [{"path": "frames/setup.jpg", "timestamp": 3.0}]
+            }],
+            market_type="forex"
+        )
+        pending = lesson_database.get_strategy_records("pending")[0]
+        self.assertFalse(lesson_database.approve_strategy_record(pending["id"]))
+        self.assertEqual(len(lesson_database.get_strategy_records("pending")), 1)
+        self.assertTrue(lesson_database.approve_strategy_record(
+            pending["id"], visual_evidence_reviewed=True
+        ))
+        approved = lesson_database.get_strategy_records("approved")[0]
+        attestation = approved["strategy"]["source_evidence"]["review_attestation"]
+        self.assertTrue(attestation["linked_chart_frames_checked"])
+        self.assertEqual(attestation["visual_evidence_status"], "reviewed")
 
     def test_strong_strategy_record_links_to_its_saved_trading_rule(self):
         lesson_database.save_lesson_with_rules(

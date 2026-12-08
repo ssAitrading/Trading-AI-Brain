@@ -1522,7 +1522,7 @@ class LessonDatabaseTests(unittest.TestCase):
             ("forex", "unknown"),
         ):
             with self.subTest(explicit_market=explicit_market, source_market=source_market):
-                with self.assertRaisesRegex(ValueError, "conflicts with video_info"):
+                with self.assertRaisesRegex(ValueError, "conflicts with"):
                     lesson_database.save_lesson_with_rules(
                         "Conflicting market metadata",
                         [],
@@ -1540,6 +1540,28 @@ class LessonDatabaseTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM lessons"
             ).fetchone()[0]
         self.assertEqual(count, 0)
+
+    def test_unknown_source_market_is_kept_pending_when_no_market_is_asserted(self):
+        lesson_id = lesson_database.save_lesson_with_rules(
+            "Explicitly unknown source market",
+            [],
+            {"market_type": "unknown"},
+            [],
+            [{
+                "rule_text": "Wait for a confirmed breakout.",
+                "confidence_level": "strong"
+            }],
+            market_type=None,
+        )
+        with database_connection(self.database_path) as connection:
+            saved_rules = connection.execute(
+                "SELECT COUNT(*) FROM trading_rules"
+            ).fetchone()[0]
+        pending = lesson_database.get_strategy_records("pending")
+        self.assertEqual(saved_rules, 0)
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["source_lesson_id"], lesson_id)
+        self.assertEqual(pending[0]["strategy"]["market_type"], "unknown")
 
     def test_lesson_ingestion_rejects_invalid_source_market_metadata(self):
         with self.assertRaisesRegex(ValueError, "video_info.market_type"):

@@ -190,6 +190,8 @@ def build_learning_dataset(context):
             and isinstance(relation.get("relationship_text"), str)
             and relation["relationship_text"].strip()
             and _positive_id(relation.get("source_lesson_id"))
+            and relation.get("source_market_type") == "forex"
+            and relation.get("source_market_confirmed") is True
             and isinstance(evidence, dict)
             and evidence.get("evidence_checked") is True
             and isinstance(evidence.get("transcript_excerpt"), str)

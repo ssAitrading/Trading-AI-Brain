@@ -32,7 +32,7 @@ jobs:
         run: >-
           python -m py_compile main.py lesson_database.py lesson_processor.py
           rule_extractor.py transcription.py video_processor.py visual_analyzer.py
-          scripts/smoke_test_lesson.py scripts/evaluate_rule_benchmark.py
+          scripts/smoke_test_lesson.py scripts/smoke_test_resumable_lesson.py scripts/evaluate_rule_benchmark.py
           strategy_understanding.py strategy_relationships.py learner_pipeline.py
           resumable_upload.py upload_server.py processing_jobs.py lesson_job_runner.py completed_job_integrity.py chunked_transcription.py evidence_alignment.py tests/test_chunked_transcription.py tests/test_resumable_upload.py tests/test_processing_jobs.py tests/test_evidence_alignment.py tests/test_upload_server.py tests/test_lesson_job_runner.py
 

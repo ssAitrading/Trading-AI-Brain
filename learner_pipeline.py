@@ -63,6 +63,7 @@ def _validate_knowledge(record):
         and strategy.get("market_type") == "forex"
         and strategy.get("eligible_for_strategy_learning") is True
         and record.get("source_market_type") == "forex"
+        and record.get("source_market_confirmed") is True
         and _positive_id(record.get("id"))
         and _positive_id(strategy.get("source_lesson_id"))
         and strategy.get("source_lesson_id") == record.get("source_lesson_id")

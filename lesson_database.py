@@ -1447,7 +1447,7 @@ def get_trading_rules_with_evidence():
                    rules.source_lesson_id, rules.verified, rules.created_at,
                    evidence.id, evidence.source_lesson_id,
                    lessons.lesson_name, evidence.evidence_json,
-                   evidence.created_at, lessons.transcript
+                   evidence.created_at, lessons.transcript, lessons.video_info
             FROM trading_rules AS rules
             LEFT JOIN trading_rule_evidence AS evidence
                 ON evidence.trading_rule_id = rules.id
@@ -1549,10 +1549,23 @@ def get_trading_rules_with_evidence():
                 if evidence.get("legacy_source_link_only")
                 else "lesson_evidence"
             )
+            try:
+                source_video_info = json.loads(row[12]) if row[12] else {}
+            except (TypeError, json.JSONDecodeError):
+                source_video_info = {}
+            if not isinstance(source_video_info, dict):
+                source_video_info = {}
             results_by_id[rule_id]["evidence"].append({
                 "id": row[6],
                 "source_lesson_id": row[7],
                 "lesson_name": row[8],
+                "source_market_type": source_video_info.get("market_type", "unknown"),
+                "source_market_confirmed": (
+                    source_video_info.get("market_type_explicitly_confirmed") is True
+                ),
+                "transcription_review_status": source_video_info.get(
+                    "transcription_review_status", "review_status_unknown"
+                ),
                 "evidence": evidence,
                 "created_at": row[10]
             })
@@ -1588,6 +1601,100 @@ def get_trading_rules_with_evidence():
     finally:
         connection.close()
 
+
+
+def approve_saved_trading_rule(rule_id, visual_evidence_reviewed=False):
+    """Verify an unverified rule only after every source lesson is checked."""
+    if isinstance(rule_id, bool) or not isinstance(rule_id, int) or rule_id <= 0:
+        return False
+    if (
+        visual_evidence_reviewed is not True
+        and visual_evidence_reviewed is not False
+    ):
+        return False
+
+    connection = connect_db()
+    try:
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                "SELECT source_lesson_id, verified FROM trading_rules WHERE id = ?",
+                (rule_id,),
+            )
+            rule = cursor.fetchone()
+            if rule is None or bool(rule[1]):
+                return False
+
+            cursor.execute("""
+                SELECT evidence.id, evidence.source_lesson_id,
+                       evidence.evidence_json, lessons.video_info
+                FROM trading_rule_evidence AS evidence
+                JOIN lessons ON lessons.id = evidence.source_lesson_id
+                WHERE evidence.trading_rule_id = ?
+                ORDER BY evidence.id
+            """, (rule_id,))
+            rows = cursor.fetchall()
+            if not rows:
+                return False
+
+            source_ids = set()
+            has_linked_frames = False
+            updates = []
+            for row in rows:
+                source_ids.add(row[1])
+                try:
+                    video_info = json.loads(row[3]) if row[3] else {}
+                    evidence = json.loads(row[2]) if row[2] else {}
+                except (TypeError, json.JSONDecodeError):
+                    return False
+                if not isinstance(video_info, dict) or not isinstance(evidence, dict):
+                    return False
+                if (
+                    video_info.get("market_type") != "forex"
+                    or video_info.get("market_type_explicitly_confirmed") is not True
+                    or video_info.get("transcription_review_status")
+                    != "reviewed_against_audio"
+                ):
+                    return False
+                has_linked_frames = (
+                    has_linked_frames or _candidate_evidence_has_frames(evidence)
+                )
+                updates.append((row[0], evidence))
+
+            if rule[0] not in source_ids:
+                return False
+            if has_linked_frames and visual_evidence_reviewed is not True:
+                return False
+            if not has_linked_frames and visual_evidence_reviewed is not False:
+                return False
+
+            for evidence_id, evidence in updates:
+                evidence["review_attestation"] = {
+                    "audio_checked_against_source": True,
+                    "linked_chart_frames_checked": (
+                        has_linked_frames and visual_evidence_reviewed is True
+                    ),
+                    "visual_evidence_status": (
+                        "reviewed" if has_linked_frames and visual_evidence_reviewed is True
+                        else "no_linked_chart_frames"
+                    ),
+                    "all_rule_source_occurrences_reviewed": True,
+                }
+                cursor.execute(
+                    "UPDATE trading_rule_evidence SET evidence_json = ? WHERE id = ?",
+                    (
+                        json.dumps(evidence, ensure_ascii=False, allow_nan=False),
+                        evidence_id,
+                    ),
+                )
+
+            cursor.execute(
+                "UPDATE trading_rules SET verified = 1 WHERE id = ? AND verified = 0",
+                (rule_id,),
+            )
+            return cursor.rowcount == 1
+    finally:
+        connection.close()
 
 
 def save_strategy_record(record):

@@ -2074,6 +2074,29 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertFalse(lesson_database.reject_strategy_relationship(relationship_id))
         self.assertEqual(lesson_database.get_pending_strategy_relationships(), [])
 
+    def test_strategy_approval_rejects_forged_market_confirmation_on_legacy_lesson(self):
+        lesson_id = lesson_database.save_lesson(
+            "Forged strategy source",
+            [],
+            {
+                "market_type": "forex",
+                "transcription_review_status": "reviewed_against_audio",
+                "market_type_explicitly_confirmed": True,
+            },
+            [],
+        )
+        record_id = lesson_database.save_strategy_record({
+            "source_rule_text": "Wait for a confirmed support retest.",
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": True,
+            "human_verified": False,
+            "source_evidence": {},
+        })
+
+        self.assertFalse(lesson_database.approve_strategy_record(record_id))
+        self.assertEqual(len(lesson_database.get_strategy_records("pending")), 1)
+
     def test_strategy_record_approval_is_idempotent(self):
         lesson_id = save_confirmed_forex_lesson("Strategy approval", [], {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"}, [])
         record_id = lesson_database.save_strategy_record({

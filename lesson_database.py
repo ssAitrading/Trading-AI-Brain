@@ -2023,18 +2023,41 @@ def save_strategy_relationship(relationship):
                 lesson_info = json.loads(lesson_row[0]) if lesson_row[0] else {}
             except (TypeError, json.JSONDecodeError):
                 lesson_info = {}
-            if not isinstance(lesson_info, dict) or lesson_info.get("market_type") != "forex":
-                raise ValueError("strategy relationships require a Forex source lesson")
+            if (
+                not isinstance(lesson_info, dict)
+                or lesson_info.get("market_type") != "forex"
+                or lesson_info.get("market_type_explicitly_confirmed") is not True
+            ):
+                raise ValueError(
+                    "strategy relationships require an explicitly confirmed Forex source lesson"
+                )
 
             cursor.execute("""
-                SELECT id, status FROM strategy_records
-                WHERE id IN (?, ?)
+                SELECT strategy_records.id, strategy_records.status, lessons.video_info
+                FROM strategy_records
+                JOIN lessons ON lessons.id = strategy_records.source_lesson_id
+                WHERE strategy_records.id IN (?, ?)
             """, (source_id, target_id))
             parent_rows = cursor.fetchall()
             if len(parent_rows) != 2:
                 raise ValueError("both related strategy records must exist")
             if any(row[1] != "approved" for row in parent_rows):
                 raise ValueError("both strategy records must be approved before linking")
+            for parent_row in parent_rows:
+                try:
+                    parent_lesson_info = (
+                        json.loads(parent_row[2]) if parent_row[2] else {}
+                    )
+                except (TypeError, json.JSONDecodeError):
+                    parent_lesson_info = {}
+                if (
+                    not isinstance(parent_lesson_info, dict)
+                    or parent_lesson_info.get("market_type") != "forex"
+                    or parent_lesson_info.get("market_type_explicitly_confirmed") is not True
+                ):
+                    raise ValueError(
+                        "both strategy records require explicitly confirmed Forex source lessons"
+                    )
 
             cursor.execute("""
                 INSERT OR IGNORE INTO strategy_relationships

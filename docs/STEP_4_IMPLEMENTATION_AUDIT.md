@@ -168,3 +168,5 @@ A review of speech/frame linking found that the linker retained only frame path 
 **Verification:** GitHub Actions run 853 on commit `cc737fa62f9fe146dec0843102864545e9097493` completed successfully. Python compilation and the complete lesson-learning unit-test step both passed.
 
 **Limitation:** preserving frame provenance does not interpret candle patterns or establish that a frame is semantically relevant to the spoken sentence. Current matching remains timestamp-based. Evidence-grounded visual interpretation and owner review are still required.
+
+The candidate review UI now displays the preserved frame sampling reason and scene-change score when available. It also explicitly warns reviewers that timestamp-based association does not prove the chart supports the spoken rule. **Verification:** GitHub Actions run 855 on commit `00b41bb10132a4ed27c2cc579646d83020c673c6` completed successfully; Python compilation and all lesson-learning unit tests passed.

@@ -601,14 +601,59 @@ else:
                 elif isinstance(frame_path, str) and frame_path:
                     st.caption(f"{frame_note} · file unavailable: {frame_path}")
 
+        candidate_frames = [
+            frame
+            for occurrence in occurrences if isinstance(occurrence, dict)
+            for frame in occurrence.get("related_frames", [])
+            if isinstance(frame, dict)
+            and isinstance(frame.get("path"), str)
+            and frame.get("path").strip()
+        ]
+        if not candidate_frames:
+            candidate_frames = [
+                frame for frame in evidence.get("related_frames", [])
+                if isinstance(frame, dict)
+                and isinstance(frame.get("path"), str)
+                and frame.get("path").strip()
+            ]
+        has_chart_frames = bool(candidate_frames)
+        chart_frames_available = all(
+            os.path.isfile(frame["path"]) for frame in candidate_frames
+        )
+        visual_evidence_reviewed = False
+        if has_chart_frames:
+            if not chart_frames_available:
+                st.warning(
+                    "Approval locked: one or more linked chart images are unavailable. "
+                    "Restore the source lesson media before reviewing this candidate."
+                )
+            visual_evidence_reviewed = st.checkbox(
+                "I checked every linked chart frame against this spoken rule.",
+                key=f"visual_review_{candidate['id']}",
+                disabled=not chart_frames_available
+            )
+        else:
+            st.caption(
+                "No linked chart frame is available for this candidate; approval "
+                "will record that visual evidence was unavailable."
+            )
+
         approve_col, reject_col = st.columns(2)
         with approve_col:
             if st.button(
                 "Approve rule",
                 key=f"approve_rule_{candidate['id']}",
-                disabled=not transcript_reviewed
+                disabled=(
+                    not transcript_reviewed
+                    or (has_chart_frames and (
+                        not chart_frames_available or not visual_evidence_reviewed
+                    ))
+                )
             ):
-                if approve_review_candidate(candidate["id"]):
+                if approve_review_candidate(
+                    candidate["id"],
+                    visual_evidence_reviewed=visual_evidence_reviewed
+                ):
                     st.success("Rule approved and saved.")
                 else:
                     st.warning("Rule was not approved; it may already exist.")

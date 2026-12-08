@@ -217,3 +217,12 @@ A remaining gap was that duplicate rules with older unreviewed evidence correctl
 **Verification:** GitHub Actions run 890 on commit `7f7279bb9b07730e9966a85032abba85621bfe6c` passed Python compilation and all **350 unit tests**.
 
 **Limit:** this remains a human evidence-review workflow. It does not automatically interpret chart patterns, prove that a spoken rule matches the chart, or establish trading profitability.
+
+### Final duplicate-evidence and frame-visibility refinements
+
+- Duplicate approval paths now compare the exact frame paths reviewed for the current source against all previously saved canonical evidence. Previously reviewed older source frames are accepted only when their stored attestation is present; unchecked frames from other lessons keep the canonical rule unverified.
+- Strategy approval can verify a new rule when its current source's full frame set was checked and all canonical source lessons have passed audio review. A duplicate strategy from another lesson cannot silently verify older unchecked chart evidence.
+- The candidate review screen and Saved Trading Rule Library now display top-level linked frames as well as occurrence-level frames, so the reviewer can see the same frame set that the approval gate evaluates.
+- Added regression coverage for same-source reviewed frames, duplicate rules with older unreviewed frames, and all-source audio/market metadata.
+
+**Latest verification:** GitHub Actions run 899 on commit `c83df1991350ed748440d7b50a93d5e0af78c575` passed Python compilation and all **351 unit tests**.

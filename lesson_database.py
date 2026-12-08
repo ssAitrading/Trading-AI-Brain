@@ -1101,6 +1101,29 @@ def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
             ):
                 return False
 
+            try:
+                evidence = json.loads(evidence_json) if evidence_json else {}
+            except (TypeError, json.JSONDecodeError):
+                evidence = {}
+            if not isinstance(evidence, dict):
+                evidence = {}
+            has_linked_frames = _candidate_evidence_has_frames(evidence)
+            if visual_evidence_reviewed not in (True, False):
+                return False
+            if has_linked_frames and visual_evidence_reviewed is not True:
+                return False
+            evidence["review_attestation"] = {
+                "audio_checked_against_source": True,
+                "linked_chart_frames_checked": (
+                    has_linked_frames and visual_evidence_reviewed is True
+                ),
+                "visual_evidence_status": (
+                    "reviewed" if has_linked_frames and visual_evidence_reviewed is True
+                    else "no_linked_chart_frames" if not has_linked_frames
+                    else "not_reviewed"
+                )
+            }
+
             # Older or manually edited database rows may contain malformed
             # text. Leave the candidate pending for inspection instead of
             # crashing or approving a non-text rule.
@@ -1132,27 +1155,6 @@ def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
                 """, (rule_text[:100], rule_text, lesson_id))
                 rule_id = cursor.lastrowid
                 status = 'approved'
-
-            try:
-                evidence = json.loads(evidence_json) if evidence_json else {}
-            except (TypeError, json.JSONDecodeError):
-                evidence = {}
-            if not isinstance(evidence, dict):
-                evidence = {}
-
-            has_linked_frames = _candidate_evidence_has_frames(evidence)
-            if has_linked_frames and visual_evidence_reviewed is not True:
-                return False
-            if not has_linked_frames and visual_evidence_reviewed is not False:
-                return False
-            evidence["review_attestation"] = {
-                "audio_checked_against_source": True,
-                "linked_chart_frames_checked": visual_evidence_reviewed,
-                "visual_evidence_status": (
-                    "reviewed" if visual_evidence_reviewed
-                    else "no_linked_chart_frames"
-                )
-            }
 
             _save_rule_evidence(
                 cursor, rule_id, lesson_id, evidence

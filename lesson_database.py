@@ -565,14 +565,25 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
     if isinstance(video_info, dict) and "market_type" in video_info:
         source_market = video_info.get("market_type")
         if not isinstance(source_market, str):
-            raise ValueError("video_info.market_type must be forex or otc")
-        source_market = source_market.casefold().strip()
-        if source_market not in ("forex", "otc"):
-            raise ValueError("video_info.market_type must be forex or otc")
-        if market_type != source_market:
             raise ValueError(
-                "market_type conflicts with video_info.market_type; "
-                "resolve the source market before saving lesson rules"
+                "video_info.market_type must be forex, otc, or unknown"
+            )
+        source_market = source_market.casefold().strip()
+        if source_market in ("forex", "otc"):
+            if market_type != source_market:
+                raise ValueError(
+                    "market_type conflicts with video_info.market_type; "
+                    "resolve the source market before saving lesson rules"
+                )
+        elif source_market == "unknown":
+            if market_type is not None:
+                raise ValueError(
+                    "market_type conflicts with unknown video_info.market_type; "
+                    "resolve the source market before saving lesson rules"
+                )
+        else:
+            raise ValueError(
+                "video_info.market_type must be forex, otc, or unknown"
             )
 
     connection = connect_db()

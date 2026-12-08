@@ -37,7 +37,12 @@ def _link_transcript_to_frames(transcript, frames, max_fallback_offset_seconds=5
             path = frame.get("path")
             if timestamp is None or not isinstance(path, str) or not path.strip():
                 continue
-            valid_frames.append({"path": path, "timestamp": timestamp})
+            # Preserve visual-sampling provenance (for example fixed interval
+            # vs scene-change capture) alongside the sanitized identity fields.
+            normalized_frame = dict(frame)
+            normalized_frame["path"] = path
+            normalized_frame["timestamp"] = timestamp
+            valid_frames.append(normalized_frame)
 
     linked_transcript = []
     for segment in transcript:
@@ -74,6 +79,7 @@ def _link_transcript_to_frames(transcript, frames, max_fallback_offset_seconds=5
 
         item["related_frames"] = [
             {
+                **frame,
                 "path": frame["path"],
                 "timestamp": frame["timestamp"],
                 "match_type": match_type,

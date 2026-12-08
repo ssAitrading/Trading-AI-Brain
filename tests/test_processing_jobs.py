@@ -86,6 +86,16 @@ class ProcessingJobTests(unittest.TestCase):
         with self.assertRaisesRegex(ProcessingJobError, "Selected video"):
             validate_job_source(job, str(selected))
 
+    def test_resume_same_source_path_hashes_large_video_only_once(self):
+        source = Path(self.temp.name) / "same-source.mp4"
+        source.write_bytes(b"video bytes")
+        expected = hashlib.sha256(b"video bytes").hexdigest()
+        job = {"video_path": str(source), "source_sha256": expected}
+        from unittest.mock import patch
+        with patch("processing_jobs._sha256_file", return_value=expected) as digest:
+            self.assertEqual(validate_job_source(job, str(source)), str(source))
+        digest.assert_called_once_with(str(source))
+
     def test_resume_source_rejects_legacy_job_without_fingerprint(self):
         source = Path(self.temp.name) / "legacy.mp4"
         source.write_bytes(b"legacy video")

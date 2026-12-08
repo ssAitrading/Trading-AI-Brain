@@ -881,6 +881,11 @@ class LessonDatabaseTests(unittest.TestCase):
 
         self.assertFalse(lesson_database.approve_review_candidate(candidate["id"]))
         self.assertEqual(len(lesson_database.get_pending_rule_candidates()), 1)
+        with database_connection(self.database_path) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM trading_rules").fetchone()[0],
+                0
+            )
         self.assertTrue(
             lesson_database.approve_review_candidate(
                 candidate["id"], visual_evidence_reviewed=True

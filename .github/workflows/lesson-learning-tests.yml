@@ -28,6 +28,15 @@ jobs:
       - name: Install API test dependencies
         run: python -m pip install fastapi==0.165.0 uvicorn==0.54.0 moviepy==2.2.1 imageio-ffmpeg==0.6.0 opencv-python-headless==5.1.0.95
 
+      - name: Verify MoviePy FFmpeg executable
+        run: >-
+          python -c "import video_processor; from moviepy.config import FFMPEG_BINARY;
+          from pathlib import Path; import shutil;
+          p = Path(FFMPEG_BINARY).expanduser();
+          assert p.is_file() or shutil.which(str(FFMPEG_BINARY)),
+          f'FFmpeg executable unavailable: {FFMPEG_BINARY}';
+          print(f'FFmpeg ready: {FFMPEG_BINARY}')"
+
       - name: Compile lesson learning modules
         run: >-
           python -m py_compile main.py lesson_database.py lesson_processor.py

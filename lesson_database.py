@@ -510,6 +510,9 @@ def _save_rule_evidence(cursor, rule_id, lesson_id, rule):
         "related_frames": rule.get("related_frames", []),
         "occurrences": rule.get("occurrences", [])
     }
+    review_attestation = rule.get("review_attestation")
+    if isinstance(review_attestation, dict):
+        evidence["review_attestation"] = dict(review_attestation)
     cursor.execute("""
         INSERT INTO trading_rule_evidence
         (trading_rule_id, source_lesson_id, evidence_json)

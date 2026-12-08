@@ -267,3 +267,16 @@ Added mocked end-to-end tests around the actual `process_lesson_resumable` orche
 - Regression tests confirm a wrong reselected video does not continue the previous job.
 
 **Latest verification:** GitHub Actions run 924 on commit `015470c5c9a79c6f2f0ee7bcaf0c144e8a5340c5` passed Python compilation and all **364 unit tests**.
+
+
+## Resumable real-video acceptance harness — December 8, 2026
+
+Added `scripts/smoke_test_resumable_lesson.py` as the owner-facing acceptance runner for the actual seven-stage restartable pipeline. Unlike the older `smoke_test_lesson.py`, which exercises the legacy non-resumable processor, this harness calls `process_lesson_resumable()` and checks the durable job ledger and final artifact integrity.
+
+The harness runs in an isolated temporary working directory by default, so its SQLite databases, audio, extracted frames, and lesson artifacts do not mix with existing project data. An explicit `--keep-artifacts` option preserves the review package in the current workspace. It always labels the input as normal Forex; it has no OTC option.
+
+Checks include all seven completed stages, consistent job/lesson identity, non-empty extracted audio, valid timestamped transcript segments, completed audio-chunk coverage, existing timestamped chart frames, fixed-interval frame coverage, valid speech-to-frame references, persisted evidence-alignment diagnostics, and the completed lesson artifact/database integrity verifier.
+
+The script deliberately does **not** score Urdu transcription accuracy, claim semantic chart understanding, or infer strategy profitability. Those require direct comparison with the original video and human review. The CI workflow now compiles this harness; compilation is not a substitute for running it against a real lesson.
+
+**Acceptance status:** harness prepared; real-video execution still awaits the owner's representative lesson video and explicit Forex confirmation. No video or media artifact was added to Git.

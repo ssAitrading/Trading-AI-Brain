@@ -2426,6 +2426,10 @@ def get_approved_strategy_relationships():
                 "relation_type": row[3],
                 "relationship_text": row[4],
                 "source_lesson_id": row[5],
+                "source_market_type": lesson_info.get("market_type"),
+                "source_market_confirmed": (
+                    lesson_info.get("market_type_explicitly_confirmed") is True
+                ),
                 "evidence": evidence,
                 "created_at": row[7],
             })

@@ -144,3 +144,17 @@ A static review found that the manual media-recovery path could attach extracted
 New lessons now persist the original video SHA-256 in their lesson artifact metadata (both the resumable pipeline and the legacy lesson processor). Before recovery, the selected video is hashed and must match that stored fingerprint. Missing fingerprints on older lessons fail closed with a clear message; no audio or frames are attached. Successful recovery preserves the original fingerprint. Regression tests cover matching source, mismatched source, and legacy lessons without fingerprints.
 
 **Verification:** GitHub Actions Run 799 passed on commit `b080a8576ba82ebbd318b83c7498cbf22ec166f0`. Python compilation passed and all 324 unit tests passed.
+
+## Forex-source confirmation boundary audit — December 8, 2026
+
+A follow-up audit tightened the boundary between ordinary lesson metadata and records that may enter approved strategy knowledge:
+
+- Strategy-record approval and retrieval require the source lesson to be explicitly confirmed as normal Forex, not merely labelled `forex`.
+- Relationship creation, approval, and retrieval require the relationship's source lesson and both parent strategy records' source lessons to carry the same explicit Forex confirmation.
+- The learner dataset independently checks the confirmed-source fields for both knowledge records and relationships. Missing, false, or non-boolean confirmation is excluded.
+- The upload processing API requires an explicit market-type value; it no longer silently defaults an omitted value to Forex.
+- Unknown or unconfirmed legacy lesson metadata remains excluded from approved learning. OTC remains blocked.
+
+**Verification:** GitHub Actions run 850 on commit `b7711db9859d5c266f0f03cf54f9c9f6ecc58449` completed successfully. Both the Python compilation step and the full lesson-learning unit-test step succeeded. The workflow response did not expose a reliable test count, so no count is claimed here.
+
+**Remaining acceptance blockers:** runtime validation of long Urdu audio and interruption recovery; review of visual sampling on representative chart videos; evidence-grounded speech/chart interpretation beyond timestamp proximity and keyword patterns; complete candidate version comparison; unified large-file upload experience; and the owner's one-video end-to-end acceptance test. The three accepted Step 3 observations remain observation-only; there are zero backtest-eligible rules and zero approved trade models. Historical backtesting must remain blocked until its separate data, rule, and trade-model gates are satisfied.

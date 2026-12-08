@@ -77,6 +77,25 @@ class VisualAnalyzerTests(unittest.TestCase):
         self.assertIn("miss brief chart events", result["diagnostics"]["limitations"])
         self.assertTrue(capture.released)
 
+    def test_coverage_count_uses_actual_rounded_frame_interval_for_fractional_fps(self):
+        # At 29.97 FPS, round(29.97 * 5) is 150 frames. A 150-frame
+        # clip contains exactly one fixed-interval sample (frame zero).
+        capture = FakeCapture(fps=29.97, frames=["f"] * 150)
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture):
+                with patch.object(visual_analyzer.cv2, "imwrite", return_value=True):
+                    result = visual_analyzer.extract_frames(
+                        "lesson.mp4", folder, interval=5,
+                        include_metadata=True, include_diagnostics=True,
+                        adaptive_scene_sampling=False
+                    )
+
+        diagnostics = result["diagnostics"]
+        self.assertEqual(diagnostics["fixed_interval_sample_count"], 1)
+        self.assertEqual(diagnostics["expected_sample_count"], 1)
+        self.assertTrue(diagnostics["coverage_complete"])
+        self.assertTrue(capture.released)
+
     def test_preserves_legacy_list_of_paths_return(self):
         capture = FakeCapture(fps=1, frames=["f0", "f1"])
         with tempfile.TemporaryDirectory() as folder:

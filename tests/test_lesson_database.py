@@ -1726,7 +1726,7 @@ class LessonDatabaseTests(unittest.TestCase):
         approved = lesson_database.get_strategy_records("approved")[0]
         self.assertEqual(
             approved["strategy"]["source_evidence"]["review_attestation"]
-            ["canonical_rule_visual_status"],
+            ["canonical_rule_review_status"],
             "existing_chart_evidence_not_reviewed"
         )
 

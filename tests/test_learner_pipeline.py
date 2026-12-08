@@ -14,6 +14,7 @@ def knowledge(record_id=1, lesson_id=10, text="If price breaks support, wait for
         "source_lesson_id": lesson_id,
         "status": "approved",
         "source_market_type": "forex",
+        "source_market_confirmed": True,
         "transcription_review_status": "reviewed_against_audio",
         "strategy": {
             "source_lesson_id": lesson_id,
@@ -79,6 +80,18 @@ class LearnerPipelineTests(unittest.TestCase):
         result = build_learning_dataset(context([missing_source, missing_review]))
         self.assertEqual(result["records"], [])
         self.assertEqual(len(result["excluded"]), 2)
+
+    def test_requires_explicit_source_market_confirmation(self):
+        for value in (None, False, "true", 1):
+            item = knowledge()
+            if value is None:
+                item.pop("source_market_confirmed")
+            else:
+                item["source_market_confirmed"] = value
+            with self.subTest(value=value):
+                result = build_learning_dataset(context([item]))
+                self.assertEqual(result["records"], [])
+                self.assertEqual(len(result["excluded"]), 1)
 
     def test_rejects_mismatched_database_and_structured_source_lesson(self):
         item = knowledge(lesson_id=10)

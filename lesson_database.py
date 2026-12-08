@@ -526,6 +526,22 @@ def save_trading_rules(rules, lesson_id):
     try:
         with connection:
             cursor = connection.cursor()
+            cursor.execute("SELECT video_info FROM lessons WHERE id = ?", (lesson_id,))
+            source_lesson = cursor.fetchone()
+            if source_lesson is None:
+                raise sqlite3.IntegrityError("FOREIGN KEY constraint failed")
+            try:
+                source_info = json.loads(source_lesson[0]) if source_lesson[0] else {}
+            except (TypeError, json.JSONDecodeError):
+                source_info = {}
+            if (
+                not isinstance(source_info, dict)
+                or source_info.get("market_type") != "forex"
+                or source_info.get("market_type_explicitly_confirmed") is not True
+            ):
+                print("Strong rule save blocked: source must be explicitly confirmed Forex.")
+                return
+
             cursor.execute("SELECT id, rule_description FROM trading_rules")
             existing_rules = {
                 " ".join(row[1].casefold().split()): row[0]

@@ -1867,7 +1867,10 @@ def approve_strategy_record(record_id):
                 video_info = {}
             # Revalidate the live source lesson, not only the market label
             # copied into the structured record when it was first created.
-            if video_info.get("market_type") != "forex":
+            if (
+                video_info.get("market_type") != "forex"
+                or video_info.get("market_type_explicitly_confirmed") is not True
+            ):
                 return False
             source_evidence = structured.get("source_evidence", {})
             # If the source has reliable duration metadata, never approve

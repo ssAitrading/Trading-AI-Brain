@@ -2,6 +2,50 @@
 
 An AI-powered trading signal system.
 
+## Resumable lesson upload service (owner acceptance workflow)
+
+The restartable seven-stage lesson pipeline is exposed through a separate
+FastAPI upload service in `upload_server.py`. This is distinct from the
+Streamlit interface in `main.py`; start the FastAPI service when using the
+chunked browser uploader.
+
+Install the project dependencies and start the service from the repository
+root:
+
+```bash
+python -m pip install -r requirements.txt
+python upload_server.py
+```
+
+Open the forwarded **port 8000** in the development environment. The browser
+page supports 1 MiB chunk uploads, verifies chunk hashes, resumes missing
+chunks after reconnecting, and shows the durable processing Job ID and stage
+progress. To resume processing after an interruption, use the same original
+video and the same Job ID. Do not clear the Job ID when resuming; use the
+“Start New Lesson / Clear Saved Job ID” control only when starting a different
+lesson.
+
+Run this service with **one Uvicorn worker**. Its duplicate-job scheduling
+guard is process-local; multiple workers could each schedule the same job.
+Background processing runs inside the service process, not a separate task
+queue. If the service stops, restart it and resume the saved job with the same
+source video and Job ID. Completed checkpoints are reused only after their
+saved artifacts pass integrity checks.
+
+This workflow currently accepts **normal Forex only**. OTC is disabled.
+The upload service does not place trades or connect to a broker. A successful
+pipeline run checks processing, timestamp, frame-coverage, and saved-artifact
+integrity; it does not certify Urdu transcription accuracy, chart-semantic
+understanding, strategy correctness, or profitability. Review the original
+audio and chart evidence before approving any rule.
+
+The real-media acceptance helper for this restartable pipeline is documented
+below. It can also test one controlled interruption and resume using
+`--verify-resume`; it should be run only after a representative lesson video
+has been selected for acceptance testing.
+
+---
+
 ## Lesson Learning: real-media smoke test
 
 The automated unit tests mock Whisper and native media libraries. To verify the

@@ -688,6 +688,18 @@ with st.expander("🕘 Candidate Review History", expanded=False):
                     if event["trading_rule_id"] is not None else ""
                 )
             )
+            attestation = event["evidence"].get("review_attestation", {})
+            if isinstance(attestation, dict):
+                audio_checked = attestation.get("audio_checked_against_source") is True
+                visual_status = attestation.get(
+                    "visual_evidence_status", "unknown"
+                )
+                st.caption(
+                    "Review checks: audio "
+                    + ("checked" if audio_checked else "not confirmed")
+                    + " · chart evidence: "
+                    + visual_status.replace("_", " ")
+                )
             related_frames = event["evidence"].get("related_frames", [])
             if isinstance(related_frames, list) and related_frames:
                 frame_times = [

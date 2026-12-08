@@ -550,6 +550,35 @@ class LessonDatabaseTests(unittest.TestCase):
             [("Wait for confirmation after a breakout.", lesson_id, 1)]
         )
 
+    def test_legacy_review_rule_approval_requires_visual_review_for_frames(self):
+        lesson_id = lesson_database.save_lesson_with_rules(
+            "Legacy visual gate", [],
+            {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"},
+            [],
+            [],
+            market_type="forex"
+        )
+        rule = {
+            "rule_text": "Wait for a confirmed breakout retest.",
+            "confidence_level": "review",
+            "related_frames": [{"path": "frames/legacy.jpg", "timestamp": 3.0}]
+        }
+
+        self.assertFalse(lesson_database.approve_review_rule(rule, lesson_id))
+        with database_connection(self.database_path) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM trading_rules").fetchone()[0],
+                0
+            )
+        self.assertTrue(lesson_database.approve_review_rule(
+            rule, lesson_id, visual_evidence_reviewed=True
+        ))
+        saved = lesson_database.get_trading_rules_with_evidence()[0]
+        self.assertTrue(
+            saved["evidence"][0]["evidence"]["review_attestation"]
+            ["linked_chart_frames_checked"]
+        )
+
     def test_review_rule_approval_rejects_missing_source_lesson(self):
         rule = {
             "rule_text": "Wait for confirmation after a breakout.",

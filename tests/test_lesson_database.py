@@ -1441,6 +1441,11 @@ class LessonDatabaseTests(unittest.TestCase):
             "sentence_index": None,
             "related_frames": [],
             "occurrences": [],
+            "review_attestation": {
+                "audio_checked_against_source": True,
+                "linked_chart_frames_checked": False,
+                "visual_evidence_status": "no_linked_chart_frames"
+            },
             "evidence_type": "lesson_evidence"
         })
         self.assertEqual(lesson_database.get_pending_rule_candidates(), [])

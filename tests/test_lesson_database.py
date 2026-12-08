@@ -1755,6 +1755,16 @@ class LessonDatabaseTests(unittest.TestCase):
             item for item in lesson_database.get_strategy_records("pending")
             if item["source_lesson_id"] == second_lesson
         )
+        self.assertEqual(pending["source_market_type"], "forex")
+        self.assertIs(pending["source_market_confirmed"], True)
+        self.assertEqual(
+            pending["transcription_review_status"], "reviewed_against_audio"
+        )
+        self.assertEqual(pending["strategy"]["market_type"], "forex")
+        self.assertIs(pending["strategy"]["eligible_for_strategy_learning"], True)
+        self.assertEqual(
+            pending["strategy"]["source_evidence"]["start"], 8.0
+        )
         self.assertTrue(lesson_database.approve_strategy_record(pending["id"]))
         with database_connection(self.database_path) as connection:
             verified = connection.execute("SELECT verified FROM trading_rules").fetchone()[0]

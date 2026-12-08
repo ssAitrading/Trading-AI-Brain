@@ -776,6 +776,7 @@ class LessonDatabaseTests(unittest.TestCase):
                 "confidence_level": "review",
                 "related_frames": [{"path": "frames/history.jpg", "timestamp": 4.0}]
             }]
+            market_type="forex",
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
@@ -854,6 +855,7 @@ class LessonDatabaseTests(unittest.TestCase):
                 "confidence_level": "review",
                 "related_frames": [{"path": "frames/review.jpg", "timestamp": 8.0}]
             }]
+            market_type="forex",
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
@@ -887,6 +889,7 @@ class LessonDatabaseTests(unittest.TestCase):
                 "end": 15.0,
                 "related_frames": [{"path": "frames/approved.jpg", "timestamp": 13.0}]
             }]
+            market_type="forex",
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 

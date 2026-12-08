@@ -259,3 +259,11 @@ Added mocked end-to-end tests around the actual `process_lesson_resumable` orche
 **Verification:** GitHub Actions run 921 on commit `ccb269cea1273407d083ef5cb03a232e31da9078` passed Python compilation and all **363 unit tests**.
 
 **Important boundary:** these are deterministic synthetic orchestration and recovery tests. They do not yet replace the required acceptance run using a real, representative teacher video, nor do they validate Urdu transcription accuracy or semantic chart interpretation.
+
+### Failure-state consistency and wrong-source resume guard
+
+- The orchestration layer now records job-level failure status for exceptions raised outside a stage, including completed-stage artifact verification failures and source-fingerprint rejection.
+- Resuming with a different video is rejected before any saved checkpoint is reused, and the Job ID remains in a visible failed/recoverable state.
+- Regression tests confirm a wrong reselected video does not continue the previous job.
+
+**Latest verification:** GitHub Actions run 924 on commit `015470c5c9a79c6f2f0ee7bcaf0c144e8a5340c5` passed Python compilation and all **364 unit tests**.

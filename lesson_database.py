@@ -1961,6 +1961,8 @@ def approve_strategy_record(record_id, visual_evidence_reviewed=False):
             ):
                 return False
             source_evidence = structured.get("source_evidence", {})
+            if not isinstance(source_evidence, dict):
+                return False
             # If the source has reliable duration metadata, never approve
             # evidence that points beyond the actual lesson recording.
             if _has_valid_source_span(source_evidence):
@@ -1999,9 +2001,8 @@ def approve_strategy_record(record_id, visual_evidence_reviewed=False):
             if has_linked_frames and visual_evidence_reviewed is not True:
                 return False
             source_evidence["review_attestation"] = {
-                "audio_checked_against_source": bool(
-                    manual_evidence_checked or transcript_checked
-                ),
+                "audio_checked_against_source": transcript_checked,
+                "source_evidence_checked": manual_evidence_checked,
                 "linked_chart_frames_checked": (
                     has_linked_frames and visual_evidence_reviewed is True
                 ),

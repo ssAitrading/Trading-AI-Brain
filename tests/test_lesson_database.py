@@ -1816,6 +1816,47 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertFalse(lesson_database.approve_strategy_record(beyond_id))
         self.assertTrue(lesson_database.approve_strategy_record(boundary_id))
 
+    def test_strategy_relationship_requires_confirmed_market_on_relationship_source(self):
+        parent_lesson_id = save_confirmed_forex_lesson(
+            "Confirmed parent Forex source", [], {"market_type": "forex"}, []
+        )
+        relationship_lesson_id = lesson_database.save_lesson(
+            "Legacy Forex relationship source", [],
+            {"market_type": "forex"}, []
+        )
+        for text_value in (
+            "Wait for a confirmed support reaction.",
+            "Wait for a confirmed retest.",
+        ):
+            lesson_database.save_manual_strategy_observation(
+                parent_lesson_id,
+                text_value,
+                "Teacher explicitly explains this Forex setup.",
+                start=1,
+                end=3,
+                evidence_checked=True,
+            )
+        parents = lesson_database.get_approved_strategy_knowledge()
+        self.assertEqual(len(parents), 2)
+        relationship = build_relationship_candidate(
+            parents[0]["id"],
+            parents[1]["id"],
+            "confirmation",
+            "Teacher explicitly connects support to the retest.",
+            relationship_lesson_id,
+            {
+                "start": 4.0,
+                "end": 6.0,
+                "transcript_excerpt": "Teacher connects support to the retest.",
+                "evidence_checked": True,
+            },
+        )
+        relationship_id = lesson_database.save_strategy_relationship(relationship)
+        self.assertFalse(
+            lesson_database.approve_strategy_relationship(relationship_id)
+        )
+        self.assertEqual(lesson_database.get_approved_strategy_relationships(), [])
+
     def test_strategy_relationship_approval_rejects_evidence_past_source_duration(self):
         lesson_id = save_confirmed_forex_lesson(
             "Timed relationship source",

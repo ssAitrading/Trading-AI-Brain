@@ -280,3 +280,10 @@ Checks include all seven completed stages, consistent job/lesson identity, non-e
 The script deliberately does **not** score Urdu transcription accuracy, claim semantic chart understanding, or infer strategy profitability. Those require direct comparison with the original video and human review. The CI workflow now compiles this harness; compilation is not a substitute for running it against a real lesson. GitHub Actions run 930 on commit `6026fead6aa4efff681f70f3b20dcf12cd21d245` passed Python compilation (including this harness) and all **364 unit tests**.
 
 **Acceptance status:** harness prepared; real-video execution still awaits the owner's representative lesson video and explicit Forex confirmation. No video or media artifact was added to Git.
+
+
+### Acceptance harness self-tests — December 8, 2026
+
+Added `tests/test_resumable_acceptance.py` to validate the harness's transcript and frame checks independently of expensive video processing. Five focused tests cover valid timestamped speech, blank text, out-of-range timestamps, boolean/non-finite timestamps, existing frame files, missing frame files, and out-of-range frame timestamps. The CI compile list includes the new test module; the normal unit-test discovery runs it with the rest of the suite.
+
+These tests validate the acceptance checker itself. They do not replace the real-video acceptance run.

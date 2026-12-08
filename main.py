@@ -21,6 +21,7 @@ def _is_valid_nonnegative_timestamp(value):
 
 from lesson_database import (
     approve_review_candidate,
+    approve_saved_trading_rule,
     approve_strategy_record,
     approve_strategy_relationship,
     get_pending_rule_candidates,
@@ -805,6 +806,80 @@ else:
                                 frame_path,
                                 caption=f"Chart frame at {frame.get('timestamp', '?')}s"
                             )
+                        elif isinstance(frame_path, str) and frame_path:
+                            st.warning(f"Chart frame unavailable: {frame_path}")
+
+        if not rule["verified"]:
+            source_evidence_items = rule["evidence"]
+            all_audio_sources_checked = bool(source_evidence_items) and all(
+                item.get("source_market_type") == "forex"
+                and item.get("source_market_confirmed") is True
+                and item.get("transcription_review_status") == "reviewed_against_audio"
+                for item in source_evidence_items
+            )
+            all_rule_frames = []
+            seen_rule_frame_paths = set()
+            for evidence_item in source_evidence_items:
+                evidence_data = evidence_item.get("evidence", {})
+                if not isinstance(evidence_data, dict):
+                    continue
+                frame_candidates = list(evidence_data.get("related_frames", []))
+                for occurrence in evidence_data.get("occurrences", []):
+                    if isinstance(occurrence, dict):
+                        frame_candidates.extend(occurrence.get("related_frames", []))
+                for frame in frame_candidates:
+                    if not isinstance(frame, dict):
+                        continue
+                    frame_path = frame.get("path")
+                    if (
+                        isinstance(frame_path, str) and frame_path.strip()
+                        and frame_path not in seen_rule_frame_paths
+                    ):
+                        seen_rule_frame_paths.add(frame_path)
+                        all_rule_frames.append(frame)
+
+            if not all_audio_sources_checked:
+                st.warning(
+                    "Rule approval locked: every source lesson must be confirmed "
+                    "Forex and checked against its original audio."
+                )
+            rule_frames_available = all(
+                os.path.isfile(frame["path"]) for frame in all_rule_frames
+            )
+            visual_rule_reviewed = False
+            if all_rule_frames:
+                if not rule_frames_available:
+                    st.warning(
+                        "Rule approval locked: restore every linked chart image "
+                        "before review."
+                    )
+                visual_rule_reviewed = st.checkbox(
+                    "I checked every linked chart frame across all source lessons.",
+                    key=f"saved_rule_visual_review_{rule['id']}",
+                    disabled=not rule_frames_available
+                )
+            else:
+                st.caption(
+                    "No linked chart frames are available for this rule; audio "
+                    "source review is still required."
+                )
+            if st.button(
+                "Verify saved rule after reviewing all evidence",
+                key=f"verify_saved_rule_{rule['id']}",
+                disabled=(
+                    not all_audio_sources_checked
+                    or not rule_frames_available
+                    or (bool(all_rule_frames) and not visual_rule_reviewed)
+                )
+            ):
+                if approve_saved_trading_rule(
+                    rule["id"],
+                    visual_evidence_reviewed=visual_rule_reviewed
+                ):
+                    st.success("Saved rule verified after source evidence review.")
+                else:
+                    st.warning("Saved rule was not verified; source checks are incomplete.")
+                st.rerun()
 
 
 

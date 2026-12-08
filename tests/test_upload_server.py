@@ -34,6 +34,11 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
             ],
         }
 
+    def test_upload_page_explains_resume_and_supports_clearing_job_id(self):
+        self.assertIn("same original video", upload_server.PAGE)
+        self.assertIn("clearProcessingJob", upload_server.PAGE)
+        self.assertIn("/api/jobs/", upload_server.PAGE)
+
     async def test_process_returns_job_id_and_schedules_background_work(self):
         tasks = BackgroundTasks()
         with (

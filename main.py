@@ -700,6 +700,14 @@ with st.expander("🕘 Candidate Review History", expanded=False):
                     + " · chart evidence: "
                     + visual_status.replace("_", " ")
                 )
+                canonical_visual_status = attestation.get(
+                    "canonical_rule_visual_status"
+                )
+                if canonical_visual_status:
+                    st.warning(
+                        "The saved duplicate rule remains unverified because its "
+                        "earlier chart evidence has not been reviewed."
+                    )
             related_frames = event["evidence"].get("related_frames", [])
             if isinstance(related_frames, list) and related_frames:
                 frame_times = [
@@ -994,6 +1002,17 @@ else:
         st.write(f"Action: {approved_strategy.get('action') or 'Not extracted'}")
         approved_evidence = approved_strategy.get("source_evidence", {})
         if isinstance(approved_evidence, dict):
+            review_attestation = approved_evidence.get("review_attestation", {})
+            if (
+                isinstance(review_attestation, dict)
+                and review_attestation.get("canonical_rule_visual_status")
+                == "existing_chart_evidence_not_reviewed"
+            ):
+                st.warning(
+                    "This strategy interpretation is approved, but its linked "
+                    "saved rule remains unverified until earlier chart evidence "
+                    "is reviewed."
+                )
             excerpt = approved_evidence.get("source_excerpt")
             if isinstance(excerpt, str) and excerpt.strip():
                 st.caption("Checked source wording / context:")

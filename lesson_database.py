@@ -1085,6 +1085,40 @@ def _rule_has_linked_frame_evidence(cursor, rule_id):
     return False
 
 
+def _rule_all_sources_audio_reviewed(cursor, rule_id):
+    """Require confirmed Forex and reviewed original audio for every saved source."""
+    cursor.execute(
+        "SELECT source_lesson_id FROM trading_rules WHERE id = ?",
+        (rule_id,),
+    )
+    rule = cursor.fetchone()
+    if rule is None:
+        return False
+    cursor.execute("""
+        SELECT evidence.source_lesson_id, lessons.video_info
+        FROM trading_rule_evidence AS evidence
+        JOIN lessons ON lessons.id = evidence.source_lesson_id
+        WHERE evidence.trading_rule_id = ?
+    """, (rule_id,))
+    rows = cursor.fetchall()
+    if not rows or rule[0] not in {row[0] for row in rows}:
+        return False
+    for row in rows:
+        try:
+            video_info = json.loads(row[1]) if row[1] else {}
+        except (TypeError, json.JSONDecodeError):
+            return False
+        if (
+            not isinstance(video_info, dict)
+            or video_info.get("market_type") != "forex"
+            or video_info.get("market_type_explicitly_confirmed") is not True
+            or video_info.get("transcription_review_status")
+            != "reviewed_against_audio"
+        ):
+            return False
+    return True
+
+
 def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
     """Approve a pending candidate only after required human evidence checks."""
     connection = connect_db()
@@ -1164,10 +1198,16 @@ def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
                 canonical_has_frames = _rule_has_linked_frame_evidence(
                     cursor, rule_id
                 )
-                if canonical_has_frames:
+                canonical_audio_reviewed = _rule_all_sources_audio_reviewed(
+                    cursor, rule_id
+                )
+                if canonical_has_frames or not canonical_audio_reviewed:
                     evidence["review_attestation"][
                         "canonical_rule_visual_status"
-                    ] = "existing_chart_evidence_not_reviewed"
+                    ] = (
+                        "existing_chart_evidence_not_reviewed"
+                        if canonical_has_frames else "all_source_audio_not_reviewed"
+                    )
                 else:
                     cursor.execute(
                         "UPDATE trading_rules SET verified = 1 WHERE id = ?",
@@ -1348,7 +1388,10 @@ def approve_review_rule(rule, lesson_id, visual_evidence_reviewed=False):
 
             if normalized in existing_rules:
                 rule_id = existing_rules[normalized]
-                if not _rule_has_linked_frame_evidence(cursor, rule_id):
+                if (
+                    not _rule_has_linked_frame_evidence(cursor, rule_id)
+                    and _rule_all_sources_audio_reviewed(cursor, rule_id)
+                ):
                     cursor.execute(
                         "UPDATE trading_rules SET verified = 1 WHERE id = ?",
                         (rule_id,)
@@ -2165,10 +2208,16 @@ def approve_strategy_record(record_id, visual_evidence_reviewed=False):
                 canonical_has_frames = _rule_has_linked_frame_evidence(
                     cursor, source_rule_id
                 )
-                if canonical_has_frames:
+                canonical_audio_reviewed = _rule_all_sources_audio_reviewed(
+                    cursor, source_rule_id
+                )
+                if canonical_has_frames or not canonical_audio_reviewed:
                     source_evidence["review_attestation"][
                         "canonical_rule_visual_status"
-                    ] = "existing_chart_evidence_not_reviewed"
+                    ] = (
+                        "existing_chart_evidence_not_reviewed"
+                        if canonical_has_frames else "all_source_audio_not_reviewed"
+                    )
                     structured["source_evidence"] = source_evidence
                     cursor.execute(
                         "UPDATE strategy_records SET structured_json = ? WHERE id = ?",

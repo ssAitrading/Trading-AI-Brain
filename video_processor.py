@@ -1,4 +1,17 @@
+"""Video I/O helpers with a bundled FFmpeg fallback for constrained environments."""
 import math
+import os
+import shutil
+
+# MoviePy normally expects a system FFmpeg executable. Codespaces and other
+# managed Python environments may not have one on PATH, so use the portable
+# imageio-ffmpeg binary installed with the project dependencies when needed.
+if not shutil.which("ffmpeg"):
+    try:
+        import imageio_ffmpeg
+        os.environ.setdefault("FFMPEG_BINARY", imageio_ffmpeg.get_ffmpeg_exe())
+    except ImportError:
+        pass
 
 import cv2
 from moviepy import VideoFileClip

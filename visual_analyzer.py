@@ -154,7 +154,7 @@ def extract_frames(
             frame_number += 1
 
         duration = frame_number / fps
-        expected = max(1, math.ceil(duration / interval)) if frame_number else 0
+        expected = (frame_number + frame_interval - 1) // frame_interval if frame_number else 0
         gaps = [
             timestamps[index] - timestamps[index - 1]
             for index in range(1, len(timestamps))

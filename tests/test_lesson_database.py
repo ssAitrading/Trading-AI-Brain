@@ -879,7 +879,10 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
-        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"], visual_evidence_reviewed=True))
+        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"]))
+        with database_connection(self.database_path) as connection:
+            verified = connection.execute("SELECT verified FROM trading_rules").fetchone()[0]
+        self.assertEqual(verified, 0)
         history = lesson_database.get_candidate_review_history(candidate["id"])
 
         self.assertEqual(len(history), 1)
@@ -952,7 +955,11 @@ class LessonDatabaseTests(unittest.TestCase):
         rule_text = "Wait for a confirmed retest after breakout."
         lesson_database.save_lesson_with_rules(
             "Original duplicate rule", [], {"market_type": "forex"}, [],
-            [{"rule_text": rule_text, "confidence_level": "strong"}], market_type="forex"
+            [{
+                "rule_text": rule_text,
+                "confidence_level": "strong",
+                "related_frames": [{"path": "frames/original.jpg", "timestamp": 7.0}]
+            }], market_type="forex"
         )
         lesson_database.save_lesson_with_rules(
             "Duplicate history lesson", [], {
@@ -1689,6 +1696,34 @@ class LessonDatabaseTests(unittest.TestCase):
                 (rule_id,)
             ).fetchone()[0]
         self.assertEqual(verified, 1)
+
+    def test_strategy_approval_does_not_verify_duplicate_rule_with_unreviewed_saved_frames(self):
+        lesson_database.save_lesson_with_rules(
+            "Strong rule with chart evidence", [],
+            {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"},
+            [],
+            [{
+                "rule_text": "Wait for a confirmed retest before entering.",
+                "confidence_level": "strong",
+                "start": 3.0,
+                "end": 6.0,
+                "related_frames": [{"path": "frames/strong.jpg", "timestamp": 4.0}]
+            }],
+            market_type="forex"
+        )
+        pending = lesson_database.get_strategy_records("pending")[0]
+        self.assertTrue(lesson_database.approve_strategy_record(
+            pending["id"], visual_evidence_reviewed=True
+        ))
+        with database_connection(self.database_path) as connection:
+            verified = connection.execute("SELECT verified FROM trading_rules").fetchone()[0]
+        self.assertEqual(verified, 0)
+        approved = lesson_database.get_strategy_records("approved")[0]
+        self.assertEqual(
+            approved["strategy"]["source_evidence"]["review_attestation"]
+            ["canonical_rule_visual_status"],
+            "existing_chart_evidence_not_reviewed"
+        )
 
     def test_lesson_ingestion_archives_otc_strategy_as_excluded(self):
         lesson_database.save_lesson_with_rules(

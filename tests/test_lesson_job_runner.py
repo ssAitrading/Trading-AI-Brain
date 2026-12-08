@@ -131,7 +131,7 @@ class LessonJobRunnerRecoveryTests(unittest.TestCase):
         self.assertEqual(first_job["stages"][3]["status"], "failed")
 
         second_success, second_message, resumed_id = lesson_job_runner.process_lesson_resumable(
-            str(self.video), "Recoverable lesson", "forex", job_id
+            str(self.video), "Accidentally changed title", "forex", job_id
         )
         self.assertTrue(second_success, second_message)
         self.assertEqual(resumed_id, job_id)
@@ -142,6 +142,10 @@ class LessonJobRunnerRecoveryTests(unittest.TestCase):
         self.assertEqual(mocks["transcribe"].call_count, 1)
         self.assertEqual(mocks["frame_calls"]["count"], 2)
         self.assertEqual(mocks["extract_frames"].call_count, 2)
+        self.assertEqual(
+            lesson_job_runner.save_lesson_with_rules.call_args.args[0],
+            "Recoverable lesson",
+        )
 
 
 if __name__ == "__main__":

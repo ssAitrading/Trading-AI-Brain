@@ -229,6 +229,9 @@ def process_lesson_resumable(
             job = get_job(job_id)
             if job is None:
                 return False, "Processing job was not found.", job_id
+            # A resumed job keeps its original lesson identity even if the
+            # browser form was edited after the first submission.
+            lesson_name = job["lesson_name"]
             try:
                 video_path = validate_job_source(job, video_path)
             except ProcessingJobError as error:

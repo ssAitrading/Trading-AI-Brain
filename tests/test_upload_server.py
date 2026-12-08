@@ -69,7 +69,6 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(upload_server, "VIDEO_DIR", self.video_dir),
             patch.object(upload_server, "get_job", return_value=self.job),
-            patch.object(upload_server, "validate_job_source"),
         ):
             result = await upload_server.process_video(
                 "lesson.mp4", "Test lesson", "forex", tasks, self.job_id

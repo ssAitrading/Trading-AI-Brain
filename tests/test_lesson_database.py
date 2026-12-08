@@ -1739,7 +1739,7 @@ class LessonDatabaseTests(unittest.TestCase):
             }],
             market_type="forex"
         )
-        lesson_database.save_lesson_with_rules(
+        second_lesson = lesson_database.save_lesson_with_rules(
             "Second duplicate source without chart", [],
             {"market_type": "forex", "transcription_review_status": "reviewed_against_audio"},
             [],
@@ -1751,7 +1751,10 @@ class LessonDatabaseTests(unittest.TestCase):
             }],
             market_type="forex"
         )
-        pending = lesson_database.get_strategy_records("pending")[0]
+        pending = next(
+            item for item in lesson_database.get_strategy_records("pending")
+            if item["source_lesson_id"] == second_lesson
+        )
         self.assertTrue(lesson_database.approve_strategy_record(pending["id"]))
         with database_connection(self.database_path) as connection:
             verified = connection.execute("SELECT verified FROM trading_rules").fetchone()[0]

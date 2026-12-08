@@ -220,7 +220,7 @@ class LessonDatabaseTests(unittest.TestCase):
             )
 
     def test_lesson_and_strong_rules_are_saved_without_auto_approving_review(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Test lesson",
             [{"start": 0.0, "end": 2.0, "text": "Wait for support."}],
             {"fps": 30.0},
@@ -378,8 +378,29 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(restored[0]["no_speech_prob"], 0.02)
         self.assertEqual(restored[0]["compression_ratio"], 1.2)
 
+    def test_legacy_strong_rule_save_rejects_unconfirmed_or_forged_forex(self):
+        lesson_id = lesson_database.save_lesson(
+            "Legacy Forex metadata",
+            [],
+            {
+                "market_type": "forex",
+                "market_type_explicitly_confirmed": True,
+            },
+            [],
+        )
+        lesson_database.save_trading_rules([{
+            "rule_text": "Wait for a confirmed support retest.",
+            "confidence_level": "strong",
+        }], lesson_id)
+
+        with database_connection(self.database_path) as connection:
+            count = connection.execute(
+                "SELECT COUNT(*) FROM trading_rules"
+            ).fetchone()[0]
+        self.assertEqual(count, 0)
+
     def test_duplicate_strong_rules_are_not_saved_twice(self):
-        lesson_id = lesson_database.save_lesson("Duplicate test", [], {}, [])
+        lesson_id = save_confirmed_forex_lesson("Duplicate test", [], {}, [])
         rule = {
             "rule_text": "Wait for support before entering.",
             "confidence_level": "strong"

@@ -299,6 +299,26 @@ def fail_stage(job_id, stage_name, error, db_path=DEFAULT_DB_PATH):
     return get_job(job_id, db_path)
 
 
+def fail_job(job_id, error, db_path=DEFAULT_DB_PATH):
+    """Mark a job failed when processing exits before a stage can record failure."""
+    if not isinstance(job_id, str) or not re.fullmatch(r"[a-f0-9]{32}", job_id):
+        raise ProcessingJobError("Invalid processing job ID.")
+    message = str(error).strip()[:2000] or "Unknown processing error"
+    initialize_job_store(db_path)
+    with _connect(db_path) as connection:
+        cursor = connection.execute(
+            """UPDATE processing_jobs SET status='failed', error=?,
+               updated_at=CURRENT_TIMESTAMP WHERE job_id=?
+               AND status != 'completed'""",
+            (message, job_id),
+        )
+        if cursor.rowcount != 1:
+            raise ProcessingJobError(
+                "Job does not exist or is already completed."
+            )
+    return get_job(job_id, db_path)
+
+
 def resume_job(job_id, db_path=DEFAULT_DB_PATH):
     """Return incomplete stage to pending after interruption; completed outputs remain."""
     job = get_job(job_id, db_path)

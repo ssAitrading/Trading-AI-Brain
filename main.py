@@ -582,6 +582,20 @@ else:
                 frame_note = f"Chart frame at {frame_time}s · match: {match_type}"
                 if offset is not None:
                     frame_note += f" · offset from segment midpoint: {offset}s"
+                sample_reason = frame.get("sample_reason")
+                if isinstance(sample_reason, str) and sample_reason.strip():
+                    frame_note += f" · sampled: {sample_reason}"
+                scene_score = frame.get("scene_change_score")
+                if (
+                    isinstance(scene_score, (int, float))
+                    and not isinstance(scene_score, bool)
+                    and math.isfinite(scene_score)
+                ):
+                    frame_note += f" · scene-change score: {scene_score:.2f}"
+                st.caption(
+                    "Time-based frame association only; it does not confirm that "
+                    "the chart visually supports the spoken rule."
+                )
                 if isinstance(frame_path, str) and frame_path and os.path.isfile(frame_path):
                     st.image(frame_path, caption=frame_note)
                 elif isinstance(frame_path, str) and frame_path:

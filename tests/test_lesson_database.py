@@ -2350,7 +2350,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(approved[0]["strategy"]["market_type"], "forex")
 
     def test_approved_strategy_relationships_require_approved_eligible_parents(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Verified Forex source", [],
             {"market_type": "forex"}, []
         )
@@ -2381,7 +2381,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
 
     def test_approved_knowledge_rechecks_source_duration_at_retrieval(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Duration changes after approval", [],
             {"market_type": "forex", "fps": 25.0, "frames": 100.0}, []
         )
@@ -2407,7 +2407,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_approved_strategy_knowledge(), [])
 
     def test_approved_relationship_rechecks_source_duration_at_retrieval(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Relationship duration changes", [],
             {"market_type": "forex", "fps": 25.0, "frames": 100.0}, []
         )
@@ -2450,7 +2450,7 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_approved_strategy_relationships(), [])
 
     def test_approved_relationship_is_excluded_if_source_lesson_becomes_non_forex(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Forex relationship source", [],
             {"market_type": "forex"}, []
         )
@@ -2520,7 +2520,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
 
     def test_approved_knowledge_requires_valid_timestamped_source_span(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Malformed evidence timing", [], {"market_type": "forex"}, []
         )
         result = lesson_database.save_manual_strategy_observation(
@@ -2546,7 +2546,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
 
     def test_approved_knowledge_is_excluded_if_source_lesson_becomes_non_forex(self):
-        lesson_id = lesson_database.save_lesson(
+        lesson_id = save_confirmed_forex_lesson(
             "Verified Forex strategy source", [],
             {"market_type": "forex"}, []
         )
@@ -2747,7 +2747,7 @@ class LessonDatabaseTests(unittest.TestCase):
 
 
     def test_approved_learning_context_excludes_pending_and_otc_knowledge(self):
-        forex_lesson = lesson_database.save_lesson(
+        forex_lesson = save_confirmed_forex_lesson(
             "Context approved Forex", [], {"market_type": "forex"}, []
         )
         pending_lesson = lesson_database.save_lesson(

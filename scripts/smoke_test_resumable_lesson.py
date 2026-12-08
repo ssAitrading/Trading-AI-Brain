@@ -331,7 +331,8 @@ def main():
             "evidence-alignment diagnostics are present": alignment_valid,
             "completed lesson artifact and database record pass integrity checks": final_integrity_valid,
         }
-        checks.update(resume_checks)\n        passed = _print_checks(checks)
+        checks.update(resume_checks)
+        passed = _print_checks(checks)
 
         print(f"\nJob ID: {job_id}")
         print(f"Video duration: {video_duration:.2f}s" if video_duration else "Video duration: unavailable")

@@ -775,7 +775,7 @@ class LessonDatabaseTests(unittest.TestCase):
                 "rule_text": "Wait for a confirmed breakout retest.",
                 "confidence_level": "review",
                 "related_frames": [{"path": "frames/history.jpg", "timestamp": 4.0}]
-            }]
+            }],
             market_type="forex",
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
@@ -854,7 +854,7 @@ class LessonDatabaseTests(unittest.TestCase):
                 "rule_text": "Wait for confirmation after a breakout.",
                 "confidence_level": "review",
                 "related_frames": [{"path": "frames/review.jpg", "timestamp": 8.0}]
-            }]
+            }],
             market_type="forex",
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
@@ -888,7 +888,7 @@ class LessonDatabaseTests(unittest.TestCase):
                 "start": 12.0,
                 "end": 15.0,
                 "related_frames": [{"path": "frames/approved.jpg", "timestamp": 13.0}]
-            }]
+            }],
             market_type="forex",
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]

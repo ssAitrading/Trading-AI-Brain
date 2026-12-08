@@ -804,6 +804,7 @@ else:
                     )
                     continue
                 occurrences = item["evidence"].get("occurrences") or [item["evidence"]]
+                displayed_rule_frame_paths = set()
                 for occurrence_index, occurrence in enumerate(occurrences, start=1):
                     start = occurrence.get("start")
                     end = occurrence.get("end")
@@ -839,14 +840,35 @@ else:
                         )
 
                     for frame in occurrence.get("related_frames", []):
+                        if not isinstance(frame, dict):
+                            continue
                         frame_path = frame.get("path")
-                        if isinstance(frame_path, str) and frame_path and os.path.isfile(frame_path):
-                            st.image(
-                                frame_path,
-                                caption=f"Chart frame at {frame.get('timestamp', '?')}s"
-                            )
-                        elif isinstance(frame_path, str) and frame_path:
-                            st.warning(f"Chart frame unavailable: {frame_path}")
+                        if isinstance(frame_path, str) and frame_path:
+                            displayed_rule_frame_paths.add(frame_path)
+                            if os.path.isfile(frame_path):
+                                st.image(
+                                    frame_path,
+                                    caption=f"Chart frame at {frame.get('timestamp', '?')}s"
+                                )
+                            else:
+                                st.warning(f"Chart frame unavailable: {frame_path}")
+                for frame in item["evidence"].get("related_frames", []):
+                    if not isinstance(frame, dict):
+                        continue
+                    frame_path = frame.get("path")
+                    if (
+                        not isinstance(frame_path, str)
+                        or not frame_path.strip()
+                        or frame_path in displayed_rule_frame_paths
+                    ):
+                        continue
+                    if os.path.isfile(frame_path):
+                        st.image(
+                            frame_path,
+                            caption=f"Top-level chart frame at {frame.get('timestamp', '?')}s"
+                        )
+                    else:
+                        st.warning(f"Top-level chart frame unavailable: {frame_path}")
 
         if not rule["verified"]:
             source_evidence_items = rule["evidence"]

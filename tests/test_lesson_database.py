@@ -850,7 +850,7 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
-        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"]))
+        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"], visual_evidence_reviewed=True))
         history = lesson_database.get_candidate_review_history(candidate["id"])
 
         self.assertEqual(len(history), 1)
@@ -861,6 +861,58 @@ class LessonDatabaseTests(unittest.TestCase):
             "frames/history.jpg"
         )
         self.assertIsInstance(history[0]["trading_rule_id"], int)
+
+    def test_candidate_with_linked_frames_requires_explicit_visual_review(self):
+        lesson_database.save_lesson_with_rules(
+            "Visual review gate", [], {
+                "market_type": "forex",
+                "transcription_review_status": "reviewed_against_audio"
+            }, [],
+            [{
+                "rule_text": "Wait for a confirmed breakout retest.",
+                "confidence_level": "review",
+                "occurrences": [{
+                    "related_frames": [{"path": "frames/review.jpg", "timestamp": 4.0}]
+                }]
+            }],
+            market_type="forex",
+        )
+        candidate = lesson_database.get_pending_rule_candidates()[0]
+
+        self.assertFalse(lesson_database.approve_review_candidate(candidate["id"], visual_evidence_reviewed=True))
+        self.assertEqual(len(lesson_database.get_pending_rule_candidates()), 1)
+        self.assertTrue(
+            lesson_database.approve_review_candidate(
+                candidate["id"], visual_evidence_reviewed=True
+            )
+        )
+        history = lesson_database.get_candidate_review_history(candidate["id"])
+        attestation = history[0]["evidence"]["review_attestation"]
+        self.assertTrue(attestation["audio_checked_against_source"])
+        self.assertTrue(attestation["linked_chart_frames_checked"])
+        self.assertEqual(attestation["visual_evidence_status"], "reviewed")
+
+    def test_candidate_without_linked_frames_records_visual_evidence_unavailable(self):
+        lesson_database.save_lesson_with_rules(
+            "No linked frames", [], {
+                "market_type": "forex",
+                "transcription_review_status": "reviewed_against_audio"
+            }, [],
+            [{
+                "rule_text": "Wait for confirmation after a breakout.",
+                "confidence_level": "review"
+            }],
+            market_type="forex",
+        )
+        candidate = lesson_database.get_pending_rule_candidates()[0]
+
+        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"], visual_evidence_reviewed=True))
+        history = lesson_database.get_candidate_review_history(candidate["id"])
+        attestation = history[0]["evidence"]["review_attestation"]
+        self.assertFalse(attestation["linked_chart_frames_checked"])
+        self.assertEqual(
+            attestation["visual_evidence_status"], "no_linked_chart_frames"
+        )
 
     def test_duplicate_candidate_approval_is_recorded_as_duplicate(self):
         rule_text = "Wait for a confirmed retest after breakout."
@@ -877,7 +929,7 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
-        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"]))
+        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"], visual_evidence_reviewed=True))
         history = lesson_database.get_candidate_review_history(candidate["id"])
 
         self.assertEqual(len(history), 1)
@@ -929,7 +981,7 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
-        approved = lesson_database.approve_review_candidate(candidate["id"])
+        approved = lesson_database.approve_review_candidate(candidate["id"], visual_evidence_reviewed=True)
 
         with database_connection(self.database_path) as connection:
             saved = connection.execute(
@@ -963,7 +1015,7 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
-        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"]))
+        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"], visual_evidence_reviewed=True))
 
         with database_connection(self.database_path) as connection:
             rule_id = connection.execute(
@@ -997,7 +1049,7 @@ class LessonDatabaseTests(unittest.TestCase):
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
-        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"]))
+        self.assertTrue(lesson_database.approve_review_candidate(candidate["id"], visual_evidence_reviewed=True))
 
         with database_connection(self.database_path) as connection:
             rule_row = connection.execute(

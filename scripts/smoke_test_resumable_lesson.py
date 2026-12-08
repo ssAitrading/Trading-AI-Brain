@@ -27,6 +27,7 @@ from completed_job_integrity import verify_completed_job
 import lesson_job_runner
 from lesson_job_runner import process_lesson_resumable
 from processing_jobs import STAGES, get_job
+from moviepy.config import FFMPEG_BINARY
 
 
 def _finite_number(value):
@@ -108,15 +109,11 @@ def main():
     video_path = Path(args.video).expanduser().resolve()
     if not video_path.is_file():
         parser.error(f"Video file not found: {video_path}")
-    missing_tools = [
-        executable for executable in ("ffmpeg", "ffprobe")
-        if shutil.which(executable) is None
-    ]
-    if missing_tools:
+    ffmpeg_path = Path(FFMPEG_BINARY).expanduser()
+    if not ffmpeg_path.is_file() and shutil.which(str(FFMPEG_BINARY)) is None:
         parser.error(
-            "Missing required system executable(s): "
-            + ", ".join(missing_tools)
-            + ". Install FFmpeg and ensure both ffmpeg and ffprobe are on PATH."
+            "FFmpeg is unavailable. Install project requirements so the "
+            "bundled imageio-ffmpeg executable is available, or install FFmpeg on PATH."
         )
 
     original_cwd = Path.cwd()

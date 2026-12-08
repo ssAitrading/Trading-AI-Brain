@@ -1256,18 +1256,22 @@ def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
             if normalized in existing:
                 rule_id = existing[normalized]
                 status = 'duplicate'
-                canonical_has_frames = _rule_has_linked_frame_evidence(
-                    cursor, rule_id
+                canonical_visual_reviewed = (
+                    _rule_chart_evidence_reviewed_for_current_source(
+                        cursor, rule_id, lesson_id, evidence,
+                        visual_evidence_reviewed,
+                    )
                 )
                 canonical_audio_reviewed = _rule_all_sources_audio_reviewed(
                     cursor, rule_id
                 )
-                if canonical_has_frames or not canonical_audio_reviewed:
+                if not canonical_visual_reviewed or not canonical_audio_reviewed:
                     evidence["review_attestation"][
                         "canonical_rule_review_status"
                     ] = (
                         "existing_chart_evidence_not_reviewed"
-                        if canonical_has_frames else "all_source_audio_not_reviewed"
+                        if not canonical_visual_reviewed
+                        else "all_source_audio_not_reviewed"
                     )
                 else:
                     cursor.execute(
@@ -1449,13 +1453,25 @@ def approve_review_rule(rule, lesson_id, visual_evidence_reviewed=False):
 
             if normalized in existing_rules:
                 rule_id = existing_rules[normalized]
-                if (
-                    not _rule_has_linked_frame_evidence(cursor, rule_id)
-                    and _rule_all_sources_audio_reviewed(cursor, rule_id)
-                ):
+                canonical_visual_reviewed = (
+                    _rule_chart_evidence_reviewed_for_current_source(
+                        cursor, rule_id, lesson_id, rule,
+                        visual_evidence_reviewed,
+                    )
+                )
+                canonical_audio_reviewed = _rule_all_sources_audio_reviewed(
+                    cursor, rule_id
+                )
+                if canonical_visual_reviewed and canonical_audio_reviewed:
                     cursor.execute(
                         "UPDATE trading_rules SET verified = 1 WHERE id = ?",
                         (rule_id,)
+                    )
+                else:
+                    rule["review_attestation"]["canonical_rule_review_status"] = (
+                        "existing_chart_evidence_not_reviewed"
+                        if not canonical_visual_reviewed
+                        else "all_source_audio_not_reviewed"
                     )
                 evidence_added = _save_rule_evidence(cursor, rule_id, lesson_id, rule)
                 message = (

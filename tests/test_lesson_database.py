@@ -1515,6 +1515,43 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(trading_rule_count, 0)
         self.assertEqual(review_candidate_count, 0)
 
+    def test_lesson_ingestion_rejects_conflicting_source_market_metadata(self):
+        for explicit_market, source_market in (
+            ("forex", "otc"),
+            ("otc", "forex"),
+            ("forex", "unknown"),
+        ):
+            with self.subTest(explicit_market=explicit_market, source_market=source_market):
+                with self.assertRaisesRegex(ValueError, "conflicts with video_info"):
+                    lesson_database.save_lesson_with_rules(
+                        "Conflicting market metadata",
+                        [],
+                        {"market_type": source_market},
+                        [],
+                        [{
+                            "rule_text": "Wait for a confirmed breakout.",
+                            "confidence_level": "strong"
+                        }],
+                        market_type=explicit_market,
+                    )
+
+        with database_connection(self.database_path) as connection:
+            count = connection.execute(
+                "SELECT COUNT(*) FROM lessons"
+            ).fetchone()[0]
+        self.assertEqual(count, 0)
+
+    def test_lesson_ingestion_rejects_invalid_source_market_metadata(self):
+        with self.assertRaisesRegex(ValueError, "video_info.market_type"):
+            lesson_database.save_lesson_with_rules(
+                "Invalid source market metadata",
+                [],
+                {"market_type": None},
+                [],
+                [],
+                market_type="forex",
+            )
+
     def test_lesson_ingestion_rejects_unsupported_market_type_before_saving(self):
         with self.assertRaises(ValueError):
             lesson_database.save_lesson_with_rules(

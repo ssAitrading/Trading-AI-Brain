@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse
 import uvicorn
 
 from processing_jobs import (
-    ProcessingJobError, create_job, fail_job, get_job, validate_job_source,
+    ProcessingJobError, create_job, fail_job, get_job,
 )
 from resumable_upload import (
     DEFAULT_CHUNK_SIZE,
@@ -244,7 +244,6 @@ async def process_video(
             job = get_job(job_id.strip())
             if job is None:
                 raise HTTPException(404, "Processing Job ID was not found.")
-            validate_job_source(job, str(video_path))
             job_id = job["job_id"]
         else:
             job = create_job(str(video_path), lesson_name)

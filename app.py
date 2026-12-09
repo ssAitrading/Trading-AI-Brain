@@ -41,6 +41,24 @@ else:
 
 st.info("Signal generation is not enabled yet: a trusted platform quote provider and tested evaluator using approved teacher rules are still required. The bot never places orders.")
 
+st.subheader("Generate Signal")
+analysis_minutes = st.selectbox(
+    "Analysis duration",
+    options=[5, 10, 15],
+    format_func=lambda minutes: f"{minutes} minutes",
+    help="The bot will observe fresh live-market data for the full selected window before evaluating a signal.",
+)
+st.button(
+    "Generate Signal",
+    disabled=True,
+    help="Enabled after a trusted live quote provider and tested evaluator using approved teacher rules are configured.",
+)
+st.caption(
+    f"Selected analysis window: {analysis_minutes} minutes. "
+    "Signal generation is currently locked because the live data provider "
+    "and approved-rule evaluator are not configured. No simulated signals are shown."
+)
+
 st.write(
     "Upload your teacher's trading lesson video. "
     "Choose the correct Urdu or English audio track before processing."

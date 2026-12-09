@@ -126,5 +126,59 @@ class SignalSessionTests(unittest.TestCase):
         self.assertEqual(result["samples_collected"], 3)
 
 
+    def test_repeated_quote_timestamp_aborts_without_evaluation(self):
+        clock = FakeClock()
+        snapshot = self.snapshot()
+        calls = []
+
+        def provider():
+            calls.append(clock.value)
+            return snapshot
+
+        result = generate_signal_over_window(
+            provider,
+            evaluator=lambda *_: self.fail("Repeated quote must not reach evaluator"),
+            analysis_minutes=5, poll_interval_seconds=1,
+            monotonic=clock.monotonic, sleep=clock.sleep,
+        )
+        self.assertEqual(result["status"], "NO_SIGNAL")
+        self.assertEqual(result["samples_collected"], 1)
+        self.assertIn("timestamps did not advance", result["reason"])
+
+    def test_instrument_change_aborts_analysis_session(self):
+        clock = FakeClock()
+        calls = []
+
+        def provider():
+            calls.append(clock.value)
+            if len(calls) == 1:
+                return self.snapshot()
+            return self.snapshot(instrument="GBP/USD")
+
+        result = generate_signal_over_window(
+            provider,
+            evaluator=lambda *_: self.fail("Changed instrument must not reach evaluator"),
+            analysis_minutes=5, poll_interval_seconds=1,
+            monotonic=clock.monotonic, sleep=clock.sleep,
+        )
+        self.assertEqual(result["status"], "NO_SIGNAL")
+        self.assertEqual(result["samples_collected"], 1)
+        self.assertIn("changed during analysis", result["reason"])
+
+    def test_provider_exception_aborts_safely(self):
+        clock = FakeClock()
+
+        def provider():
+            raise OSError("feed disconnected")
+
+        result = generate_signal_over_window(
+            provider, evaluator=lambda *_: self.fail("Disconnected feed must not reach evaluator"),
+            analysis_minutes=5, monotonic=clock.monotonic, sleep=clock.sleep,
+        )
+        self.assertEqual(result["status"], "NO_SIGNAL")
+        self.assertEqual(result["samples_collected"], 0)
+        self.assertIn("feed disconnected", result["reason"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -8,11 +8,12 @@ from signal_evaluator import load_signal_evaluator
 
 
 class SignalEvaluatorLoaderTests(unittest.TestCase):
-    def test_missing_configuration_disables_evaluator(self):
+    def test_missing_configuration_uses_builtin_structured_evaluator(self):
         with patch.dict(os.environ, {}, clear=True):
             evaluator, message = load_signal_evaluator()
-        self.assertIsNone(evaluator)
-        self.assertIn("No approved-strategy evaluator", message)
+        self.assertTrue(callable(evaluator))
+        self.assertEqual(evaluator.__name__, "evaluate_approved_window")
+        self.assertIn("structured", message)
 
     def test_invalid_spec_is_rejected(self):
         for spec in ("", "bad-spec", ":evaluate", "module:", "module:bad-name"):

@@ -32,7 +32,13 @@
 by unit tests for invalid windows, missing dependencies, OTC rejection,
 full-window timing, repeated quotes, feed changes, and provider disconnects.
 
+`get_signal_ready_strategies()` now exposes only records that are separately
+approved for signal use, with confirmed live Binary Options source metadata,
+human-reviewed entry/expiry/audio/chart evidence, and existing chart files.
+The app displays the count of these records.
+
 The real provider and a strategy-specific window evaluator are not configured.
 Therefore the app must keep signal generation disabled until both are connected
 and validated. The UI should not pretend that a countdown or signal is running
-while those dependencies are absent.
+while those dependencies are absent. The current 42-minute lesson observations
+remain pending and do not count as signal-ready strategies.

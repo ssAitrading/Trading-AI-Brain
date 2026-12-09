@@ -13,12 +13,14 @@ def load_signal_evaluator(spec=None):
     configured = spec if spec is not None else os.environ.get(
         "TRADING_AI_SIGNAL_EVALUATOR", ""
     )
-    if not isinstance(configured, str) or not configured.strip():
+    if spec is None and not configured.strip():
         from structured_signal_evaluator import evaluate_approved_window
         return evaluate_approved_window, (
             "Built-in deterministic evaluator loaded; only explicit structured "
             "human-approved candle conditions are supported."
         )
+    if not isinstance(configured, str) or not configured.strip():
+        return None, "Evaluator setting must use python.module:callable format."
     configured = configured.strip()
     if configured.count(":") != 1:
         return None, "Evaluator setting must use python.module:callable format."

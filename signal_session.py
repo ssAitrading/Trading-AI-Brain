@@ -47,10 +47,30 @@ def generate_signal_over_window(
 
     deadline = clock() + analysis_minutes * 60
     snapshots = []
+    session_identity = None
+    previous_quote_timestamp = None
     while True:
         try:
             snapshot = validate_live_snapshot(provider())
-        except (LiveMarketUnavailable, TypeError, ValueError) as error:
+            identity = (
+                snapshot["provider"],
+                snapshot["platform"].casefold().strip(),
+                snapshot["instrument"].casefold().strip(),
+                snapshot["candle_interval_seconds"],
+            )
+            if session_identity is None:
+                session_identity = identity
+            elif identity != session_identity:
+                raise LiveMarketUnavailable(
+                    "Market-data source, platform, instrument, or candle interval changed during analysis."
+                )
+            if (previous_quote_timestamp is not None
+                    and snapshot["timestamp"] <= previous_quote_timestamp):
+                raise LiveMarketUnavailable(
+                    "Live quote timestamps did not advance during analysis."
+                )
+            previous_quote_timestamp = snapshot["timestamp"]
+        except Exception as error:
             return {"status": "NO_SIGNAL", "reason": str(error),
                     "market_type": "binary_options_live",
                     "analysis_window_minutes": analysis_minutes,

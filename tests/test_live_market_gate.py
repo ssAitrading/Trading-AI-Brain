@@ -197,6 +197,7 @@ class LiveMarketGateTests(unittest.TestCase):
                              "entry_conditions_reviewed": True,
                              "expiry_reviewed": True,
                              "chart_frames_reviewed": True,
+                             "structured_logic_reviewed": True,
                              "approved_for_signal_generation": True
                          },
             "source_lesson_id": 1,
@@ -246,6 +247,7 @@ class LiveMarketGateTests(unittest.TestCase):
                              "entry_conditions_reviewed": True,
                              "expiry_reviewed": True,
                              "chart_frames_reviewed": True,
+                             "structured_logic_reviewed": True,
                              "approved_for_signal_generation": True
                          },
             "source_lesson_id": 1,
@@ -283,6 +285,7 @@ class LiveMarketGateTests(unittest.TestCase):
                              "entry_conditions_reviewed": True,
                              "expiry_reviewed": True,
                              "chart_frames_reviewed": True,
+                             "structured_logic_reviewed": True,
                              "approved_for_signal_generation": True
                          },
                                  "human_verified": True, "needs_human_review": False,
@@ -314,6 +317,7 @@ class LiveMarketGateTests(unittest.TestCase):
                              "entry_conditions_reviewed": True,
                              "expiry_reviewed": True,
                              "chart_frames_reviewed": True,
+                             "structured_logic_reviewed": True,
                              "approved_for_signal_generation": True
                          },
                          "human_verified": False, "needs_human_review": False,
@@ -342,6 +346,7 @@ class LiveMarketGateTests(unittest.TestCase):
                              "entry_conditions_reviewed": True,
                              "expiry_reviewed": True,
                              "chart_frames_reviewed": True,
+                             "structured_logic_reviewed": True,
                              "approved_for_signal_generation": True
                          },
                                  "human_verified": True, "needs_human_review": False,
@@ -389,6 +394,7 @@ class LiveMarketGateTests(unittest.TestCase):
                              "entry_conditions_reviewed": True,
                              "expiry_reviewed": True,
                              "chart_frames_reviewed": True,
+                             "structured_logic_reviewed": True,
                              "approved_for_signal_generation": True
                          },
                                  "human_verified": True, "needs_human_review": False,
@@ -417,6 +423,7 @@ class LiveMarketGateTests(unittest.TestCase):
                              "entry_conditions_reviewed": True,
                              "expiry_reviewed": True,
                              "chart_frames_reviewed": True,
+                             "structured_logic_reviewed": True,
                              "approved_for_signal_generation": True
                          },
                                  "human_verified": True, "needs_human_review": False,
@@ -452,6 +459,7 @@ class LiveMarketGateTests(unittest.TestCase):
                              "entry_conditions_reviewed": True,
                              "expiry_reviewed": True,
                              "chart_frames_reviewed": True,
+                             "structured_logic_reviewed": True,
                              "approved_for_signal_generation": True
                          },
                                  "human_verified": True, "needs_human_review": False,
@@ -482,6 +490,7 @@ class LiveMarketGateTests(unittest.TestCase):
                              "entry_conditions_reviewed": True,
                              "expiry_reviewed": True,
                              "chart_frames_reviewed": True,
+                             "structured_logic_reviewed": True,
                              "approved_for_signal_generation": True
                          },
                                  "human_verified": True, "needs_human_review": False,

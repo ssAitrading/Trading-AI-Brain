@@ -23,6 +23,19 @@ class PlatformProviderSelectionTests(unittest.TestCase):
         loader.assert_called_once_with("test_quotex_adapter:fetch")
         self.assertIn("Quotex", message)
 
+    def test_selected_provider_rejects_snapshot_from_another_platform(self):
+        config = {"Quotex": "test_quotex_adapter:fetch"}
+        wrong_platform_snapshot = {
+            "platform": "Pocket Option",
+            "market_type": "binary_options_live",
+            "is_otc": False,
+        }
+        with patch("platform_providers.load_live_provider") as loader:
+            loader.return_value = (lambda: wrong_platform_snapshot, "loaded")
+            provider, _ = load_selected_platform_provider("Quotex", config)
+        with self.assertRaisesRegex(ValueError, "Selected platform is Quotex"):
+            provider()
+
     def test_missing_selected_platform_adapter_fails_closed(self):
         provider, message = load_selected_platform_provider("IQ Option", {
             "Quotex": "feeds.quotex:fetch"

@@ -7,6 +7,9 @@ import uuid
 import streamlit as st
 from video_processor import list_audio_tracks
 from market_data import get_market_status
+from platform_providers import SUPPORTED_PLATFORMS, load_selected_platform_provider
+from signal_evaluator import load_signal_evaluator
+from lesson_database import get_signal_ready_strategies
 
 from lesson_job_runner import process_lesson_resumable
 from processing_jobs import get_job, initialize_job_store, list_recoverable_jobs
@@ -71,15 +74,48 @@ st.title("📈 TRADING AI BRAIN")
 st.success("System Started Successfully!")
 st.write("Version: 0.2")
 
-market_status = get_market_status()
+st.header("🌐 Trading Platform")
+selected_platform = st.selectbox(
+    "Today's platform",
+    options=SUPPORTED_PLATFORMS,
+    help="Only the platform selected here is queried during this session.",
+)
+live_provider, provider_message = load_selected_platform_provider(selected_platform)
+signal_evaluator, evaluator_message = load_signal_evaluator()
+market_status = get_market_status(provider=live_provider)
 if market_status.get("market_open") is True:
-    st.success("Live Binary Options market is open.")
+    st.success("Selected live Binary Options instrument is open.")
 elif market_status.get("status") == "closed":
-    st.info("The selected live Binary Options instrument is closed. No signals will be generated.")
+    st.info("The selected live instrument is closed. No signals will be generated.")
 else:
-    st.warning("Live market status is unavailable. Signal generation is disabled until a trusted live quote/status provider is configured.")
+    st.warning("Live market status is unavailable. " + provider_message)
 
-st.info("Signal generation is not enabled yet: a trusted platform quote provider and tested evaluator using approved teacher rules are still required. The bot never places orders.")
+try:
+    signal_ready_strategies = get_signal_ready_strategies()
+    st.caption(f"Signal-ready, evidence-approved strategies: {len(signal_ready_strategies)}")
+except Exception:
+    signal_ready_strategies = []
+    st.warning("Approved strategy readiness could not be checked. Signal generation remains disabled.")
+
+st.caption("Selected platform: " + selected_platform)
+st.caption("Live feed: " + provider_message)
+st.caption("Strategy evaluator: " + evaluator_message)
+
+st.header("📡 Generate Signal")
+analysis_minutes = st.selectbox(
+    "Analysis duration",
+    options=[5, 10, 15],
+    format_func=lambda minutes: f"{minutes} minutes",
+)
+st.button(
+    "Generate Signal",
+    disabled=True,
+    help="Remains locked until a trusted platform feed, approved strategy, evaluator, and end-to-end tests are validated.",
+)
+st.caption(
+    f"Selected analysis duration: {analysis_minutes} minutes. "
+    "No simulated signals are generated. The bot never places orders."
+)
 
 st.divider()
 

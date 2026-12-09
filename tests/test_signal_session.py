@@ -1,4 +1,5 @@
 import unittest
+import tempfile
 from datetime import datetime, timezone
 
 from signal_session import generate_signal_over_window
@@ -80,15 +81,47 @@ class SignalSessionTests(unittest.TestCase):
             evaluator_calls.append((clock.value, len(snapshots)))
             return {"direction": "NO_TRADE"}
 
-        result = generate_signal_over_window(
-            provider, evaluator=evaluator, analysis_minutes=5,
-            poll_interval_seconds=150, monotonic=clock.monotonic,
-            sleep=clock.sleep,
-        )
+        with tempfile.NamedTemporaryFile() as frame:
+            approved_strategy = {
+                "status": "approved",
+                "source_market_type": "binary_options_live",
+                "source_market_confirmed": True,
+                "strategy": {
+                    "market_type": "binary_options_live",
+                    "eligible_for_strategy_learning": True,
+                    "human_verified": True,
+                    "needs_human_review": False,
+                    "signal_approved": True,
+                    "signal_approval": {
+                        "source_excerpt_reviewed": True,
+                        "entry_conditions_reviewed": True,
+                        "expiry_reviewed": True,
+                        "chart_frames_reviewed": True,
+                        "approved_for_signal_generation": True,
+                    },
+                    "parse_status": "explicit_conditional",
+                    "condition": "reviewed price condition",
+                    "action": "reviewed entry action",
+                    "expiry_seconds": 60,
+                    "source_lesson_id": 1,
+                    "source_evidence": {
+                        "evidence_checked": True,
+                        "source_excerpt": "human-reviewed teacher excerpt",
+                        "start": 1.0, "end": 2.0,
+                        "related_frames": [{"path": frame.name, "timestamp": 1.5}],
+                        "review_attestation": {"linked_chart_frames_checked": True},
+                    },
+                },
+            }
+            result = generate_signal_over_window(
+                provider, approved_strategy=approved_strategy, evaluator=evaluator,
+                analysis_minutes=5, poll_interval_seconds=150,
+                monotonic=clock.monotonic, sleep=clock.sleep,
+            )
         self.assertEqual(clock.value, 300)
         self.assertEqual(len(provider_calls), 3)
         self.assertEqual(evaluator_calls, [(300, 3)])
-        self.assertEqual(result["status"], "NO_SIGNAL")
+        self.assertEqual(result["status"], "SIGNAL")
         self.assertEqual(result["analysis_window_minutes"], 5)
         self.assertEqual(result["samples_collected"], 3)
 

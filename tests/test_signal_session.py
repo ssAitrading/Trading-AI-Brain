@@ -79,7 +79,7 @@ class SignalSessionTests(unittest.TestCase):
 
         def evaluator(snapshots, strategy):
             evaluator_calls.append((clock.value, len(snapshots)))
-            return {"direction": "NO_TRADE"}
+            return {"direction": "CALL", "entry_price": 1.1, "expiry_seconds": 60}
 
         with tempfile.NamedTemporaryFile() as frame:
             approved_strategy = {

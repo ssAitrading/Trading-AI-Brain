@@ -8,6 +8,7 @@ from lesson_processor import process_lesson
 from lesson_database import get_signal_ready_strategies
 from market_data import get_market_status
 from live_provider import load_live_provider
+from signal_evaluator import load_signal_evaluator
 from video_processor import list_audio_tracks
 
 
@@ -34,6 +35,7 @@ st.subheader("Teacher Lesson Video Upload")
 st.caption("Live Binary Options only. OTC is not supported.")
 
 live_provider, provider_message = load_live_provider()
+signal_evaluator, evaluator_message = load_signal_evaluator()
 market_status = get_market_status(provider=live_provider)
 if market_status.get("market_open") is True:
     st.success("Live Binary Options market is open.")
@@ -49,7 +51,9 @@ except Exception:
     signal_ready_strategies = []
     st.warning("Approved strategy readiness could not be checked. Signal generation remains disabled.")
 
-st.info("Signal generation is not enabled yet: a working, validated quote feed and tested evaluator using approved teacher rules are still required. The bot never places orders.")
+st.caption("Live feed: " + provider_message)
+st.caption("Strategy evaluator: " + evaluator_message)
+st.info("Signal generation remains locked until the live feed, approved teacher strategy, evaluator, and complete timed-session workflow are all validated. The bot never places orders.")
 
 st.subheader("Generate Signal")
 analysis_minutes = st.selectbox(
@@ -65,8 +69,8 @@ st.button(
 )
 st.caption(
     f"Selected analysis window: {analysis_minutes} minutes. "
-    "Signal generation is currently locked because the live data provider "
-    "and approved-rule evaluator are not configured. No simulated signals are shown."
+    "Signal generation is locked pending end-to-end validation of the live feed, "
+    "approved-rule evaluator, and timed-session workflow. No simulated signals are shown."
 )
 
 st.write(

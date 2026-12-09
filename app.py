@@ -7,6 +7,7 @@ import streamlit as st
 from lesson_processor import process_lesson
 from lesson_database import get_signal_ready_strategies
 from market_data import get_market_status
+from live_provider import load_live_provider
 from video_processor import list_audio_tracks
 
 
@@ -32,13 +33,14 @@ st.title("🧠 Trading AI Brain")
 st.subheader("Teacher Lesson Video Upload")
 st.caption("Live Binary Options only. OTC is not supported.")
 
-market_status = get_market_status()
+live_provider, provider_message = load_live_provider()
+market_status = get_market_status(provider=live_provider)
 if market_status.get("market_open") is True:
     st.success("Live Binary Options market is open.")
 elif market_status.get("status") == "closed":
     st.info("The selected live Binary Options instrument is closed. No signals will be generated.")
 else:
-    st.warning("Live market status is unavailable. Signal generation is disabled until a trusted live quote/status provider is configured.")
+    st.warning("Live market status is unavailable. " + provider_message)
 
 try:
     signal_ready_strategies = get_signal_ready_strategies()
@@ -47,7 +49,7 @@ except Exception:
     signal_ready_strategies = []
     st.warning("Approved strategy readiness could not be checked. Signal generation remains disabled.")
 
-st.info("Signal generation is not enabled yet: a trusted platform quote provider and tested evaluator using approved teacher rules are still required. The bot never places orders.")
+st.info("Signal generation is not enabled yet: a working, validated quote feed and tested evaluator using approved teacher rules are still required. The bot never places orders.")
 
 st.subheader("Generate Signal")
 analysis_minutes = st.selectbox(

@@ -45,7 +45,7 @@ jobs:
           rule_extractor.py transcription.py video_processor.py visual_analyzer.py
           scripts/smoke_test_lesson.py scripts/smoke_test_resumable_lesson.py scripts/evaluate_rule_benchmark.py
           strategy_understanding.py strategy_relationships.py learner_pipeline.py
-          resumable_upload.py upload_server.py processing_jobs.py lesson_job_runner.py completed_job_integrity.py chunked_transcription.py evidence_alignment.py market_data.py signal_engine.py signal_session.py tests/test_signal_session.py tests/test_signal_readiness.py tests/test_live_market_gate.py tests/test_market_type_guard.py tests/test_video_processor.py tests/test_chunked_transcription.py tests/test_resumable_upload.py tests/test_processing_jobs.py tests/test_evidence_alignment.py tests/test_upload_server.py tests/test_lesson_job_runner.py tests/test_resumable_acceptance.py
+          resumable_upload.py upload_server.py processing_jobs.py lesson_job_runner.py completed_job_integrity.py chunked_transcription.py evidence_alignment.py market_data.py live_provider.py signal_engine.py signal_session.py tests/test_live_provider.py tests/test_signal_session.py tests/test_signal_readiness.py tests/test_live_market_gate.py tests/test_market_type_guard.py tests/test_video_processor.py tests/test_chunked_transcription.py tests/test_resumable_upload.py tests/test_processing_jobs.py tests/test_evidence_alignment.py tests/test_upload_server.py tests/test_lesson_job_runner.py tests/test_resumable_acceptance.py
 
       - name: Run lesson learning unit tests
         run: python -m unittest discover -s tests -v

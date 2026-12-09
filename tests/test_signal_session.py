@@ -97,6 +97,7 @@ class SignalSessionTests(unittest.TestCase):
                         "entry_conditions_reviewed": True,
                         "expiry_reviewed": True,
                         "chart_frames_reviewed": True,
+                        "structured_logic_reviewed": True,
                         "approved_for_signal_generation": True,
                     },
                     "parse_status": "explicit_conditional",

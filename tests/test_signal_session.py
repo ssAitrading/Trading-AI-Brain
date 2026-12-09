@@ -179,6 +179,26 @@ class SignalSessionTests(unittest.TestCase):
         self.assertEqual(result["samples_collected"], 0)
         self.assertIn("feed disconnected", result["reason"])
 
+    def test_non_finite_poll_intervals_are_rejected_without_waiting(self):
+        clock = FakeClock()
+        for interval in (float("nan"), float("inf"), float("-inf"), True, 0):
+            result = generate_signal_over_window(
+                lambda: self.snapshot(), evaluator=lambda *_: {},
+                poll_interval_seconds=interval,
+                monotonic=clock.monotonic, sleep=clock.sleep,
+            )
+            self.assertEqual(result["status"], "NO_SIGNAL")
+            self.assertIn("positive finite", result["reason"])
+        self.assertEqual(clock.value, 0)
+
+    def test_invalid_monotonic_clock_fails_closed(self):
+        result = generate_signal_over_window(
+            lambda: self.snapshot(), evaluator=lambda *_: {},
+            monotonic=lambda: float("nan"), sleep=lambda _seconds: None,
+        )
+        self.assertEqual(result["status"], "NO_SIGNAL")
+        self.assertIn("clock returned an invalid", result["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -45,4 +45,18 @@ def load_selected_platform_provider(platform, config=None):
     provider, message = load_live_provider(spec)
     if provider is None:
         return None, f"{platform}: {message}"
-    return provider, f"{platform}: {message}"
+
+    def selected_platform_provider():
+        snapshot = provider()
+        if not isinstance(snapshot, dict):
+            return snapshot
+        reported_platform = snapshot.get("platform")
+        if (not isinstance(reported_platform, str)
+                or reported_platform.casefold().strip() != platform.casefold()):
+            raise ValueError(
+                f"Selected platform is {platform}, but the feed reported "
+                f"{reported_platform!r}."
+            )
+        return snapshot
+
+    return selected_platform_provider, f"{platform}: {message}"

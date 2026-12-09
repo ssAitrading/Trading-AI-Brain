@@ -14,7 +14,11 @@ def load_signal_evaluator(spec=None):
         "TRADING_AI_SIGNAL_EVALUATOR", ""
     )
     if not isinstance(configured, str) or not configured.strip():
-        return None, "No approved-strategy evaluator is configured."
+        from structured_signal_evaluator import evaluate_approved_window
+        return evaluate_approved_window, (
+            "Built-in deterministic evaluator loaded; only explicit structured "
+            "human-approved candle conditions are supported."
+        )
     configured = configured.strip()
     if configured.count(":") != 1:
         return None, "Evaluator setting must use python.module:callable format."

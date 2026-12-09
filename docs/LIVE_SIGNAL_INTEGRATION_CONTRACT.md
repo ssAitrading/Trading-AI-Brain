@@ -1,9 +1,10 @@
 # Live provider and strategy evaluator integration contract
 
-This project intentionally ships with **no enabled market-data provider and no
-built-in signal evaluator**. Do not replace these missing integrations with
-Yahoo Finance, random candles, demo data, inferred market-open status, or OTC
-quotes.
+This project ships with **no enabled market-data provider**. It includes a
+built-in deterministic evaluator for the narrow structured rule format in
+`docs/STRUCTURED_SIGNAL_LOGIC.md`; it never interprets free-text teacher rules.
+Do not replace the missing market feed with Yahoo Finance, random candles,
+demo data, inferred market-open status, or OTC quotes.
 
 ## Live quote provider
 
@@ -35,7 +36,9 @@ that a platform's displayed price is an independently verified quote.
 
 ## Teacher strategy evaluator
 
-Configure a separately tested callable using:
+The built-in evaluator is loaded by default and supports only the structured
+OHLC conditions documented in `docs/STRUCTURED_SIGNAL_LOGIC.md`. A different
+separately tested evaluator may be configured using:
 
 `TRADING_AI_SIGNAL_EVALUATOR=your_package.your_module:evaluate_window`
 
@@ -58,8 +61,10 @@ expiry before accepting CALL/PUT.
 
 ## Current readiness
 
-Both adapters are loader-tested and fail closed when absent. This does **not**
-mean either integration is operational. The Generate Signal button remains
-disabled until real provider integration, evaluator validation, approved
-signal-ready teacher rules, and end-to-end testing are complete. No broker
+The platform-specific provider adapters are loader-tested and fail closed when
+absent. The built-in evaluator is unit-tested but cannot produce a signal unless
+an approved strategy contains reviewed structured logic. This does **not** mean
+the full system is operational. The Generate Signal button remains disabled
+until real provider integration, approved signal-ready teacher rules, and
+end-to-end testing are complete. No broker
 orders are ever placed by this workflow.

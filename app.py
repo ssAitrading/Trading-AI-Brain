@@ -7,7 +7,7 @@ import streamlit as st
 from lesson_processor import process_lesson
 from lesson_database import get_signal_ready_strategies
 from market_data import get_market_status
-from live_provider import load_live_provider
+from platform_providers import SUPPORTED_PLATFORMS, load_selected_platform_provider
 from signal_evaluator import load_signal_evaluator
 from video_processor import list_audio_tracks
 
@@ -34,7 +34,13 @@ st.title("🧠 Trading AI Brain")
 st.subheader("Teacher Lesson Video Upload")
 st.caption("Live Binary Options only. OTC is not supported.")
 
-live_provider, provider_message = load_live_provider()
+st.subheader("Select Trading Platform")
+selected_platform = st.selectbox(
+    "Today's platform",
+    options=SUPPORTED_PLATFORMS,
+    help="Only the selected platform's live feed will be used in this session.",
+)
+live_provider, provider_message = load_selected_platform_provider(selected_platform)
 signal_evaluator, evaluator_message = load_signal_evaluator()
 market_status = get_market_status(provider=live_provider)
 if market_status.get("market_open") is True:
@@ -51,6 +57,7 @@ except Exception:
     signal_ready_strategies = []
     st.warning("Approved strategy readiness could not be checked. Signal generation remains disabled.")
 
+st.caption("Selected platform: " + selected_platform)
 st.caption("Live feed: " + provider_message)
 st.caption("Strategy evaluator: " + evaluator_message)
 st.info("Signal generation remains locked until the live feed, approved teacher strategy, evaluator, and complete timed-session workflow are all validated. The bot never places orders.")

@@ -2,7 +2,9 @@
 
 The built-in evaluator is deterministic and does not parse teacher free text.
 A strategy can use it only after its structured logic has been added to the
-strategy record and explicitly reviewed/approved by a human.
+strategy record and explicitly reviewed/approved by a human. The signal approval
+record must include `structured_logic_reviewed: true` in addition to the
+source excerpt, entry conditions, expiry, and chart-frame review attestations.
 
 Supported schema:
 

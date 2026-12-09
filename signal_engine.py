@@ -103,6 +103,14 @@ def generate_signal(market_data, *, approved_strategy=None, evaluator=None):
         return {"status": "NO_SIGNAL",
                 "reason": "Strategy evaluator returned no valid CALL/PUT decision.",
                 "market_type": "binary_options_live"}
+    reviewed_logic = strategy.get("signal_logic")
+    if (not isinstance(reviewed_logic, dict)
+            or reviewed_logic.get("version") != 1
+            or reviewed_logic.get("direction") not in ("CALL", "PUT")
+            or result.get("direction") != reviewed_logic.get("direction")):
+        return {"status": "NO_SIGNAL",
+                "reason": "Evaluator direction does not match the explicitly reviewed structured strategy logic.",
+                "market_type": "binary_options_live"}
     expiry = result.get("expiry_seconds")
     entry = result.get("entry_price")
     if (isinstance(expiry, bool) or not isinstance(expiry, int) or expiry <= 0

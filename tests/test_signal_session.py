@@ -1,0 +1,97 @@
+import unittest
+from datetime import datetime, timezone
+
+from signal_session import generate_signal_over_window
+
+
+class FakeClock:
+    def __init__(self):
+        self.value = 0.0
+
+    def monotonic(self):
+        return self.value
+
+    def sleep(self, seconds):
+        self.value += seconds
+
+
+class SignalSessionTests(unittest.TestCase):
+    def snapshot(self, **updates):
+        value = {
+            "market_type": "binary_options_live",
+            "is_otc": False,
+            "market_open": True,
+            "provider": "test-feed",
+            "platform": "Quotex",
+            "instrument": "EUR/USD",
+            "timestamp": datetime.now(timezone.utc),
+            "candle_interval_seconds": 60,
+            "candles": [{
+                "timestamp": datetime.now(timezone.utc),
+                "open": 1.0, "high": 1.2, "low": 0.9, "close": 1.1,
+            }],
+        }
+        value.update(updates)
+        return value
+
+    def test_only_5_10_or_15_minute_windows_are_allowed(self):
+        result = generate_signal_over_window(
+            lambda: self.snapshot(), analysis_minutes=7,
+            evaluator=lambda *_: {"direction": "CALL"},
+        )
+        self.assertEqual(result["status"], "NO_SIGNAL")
+        self.assertIn("5, 10, or 15", result["reason"])
+
+    def test_missing_provider_or_evaluator_fails_without_waiting(self):
+        clock = FakeClock()
+        missing_provider = generate_signal_over_window(
+            None, evaluator=lambda *_: {}, monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        )
+        missing_evaluator = generate_signal_over_window(
+            lambda: self.snapshot(), evaluator=None, monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        )
+        self.assertEqual(missing_provider["status"], "NO_SIGNAL")
+        self.assertEqual(missing_evaluator["status"], "NO_SIGNAL")
+        self.assertEqual(clock.value, 0)
+
+    def test_otc_or_unavailable_snapshot_aborts_session(self):
+        clock = FakeClock()
+        calls = []
+        result = generate_signal_over_window(
+            lambda: self.snapshot(is_otc=True),
+            evaluator=lambda *_: self.fail("OTC must never reach evaluator"),
+            analysis_minutes=5, monotonic=clock.monotonic, sleep=clock.sleep,
+        )
+        self.assertEqual(result["status"], "NO_SIGNAL")
+        self.assertEqual(result["samples_collected"], 0)
+
+    def test_window_evaluator_runs_only_after_full_selected_window(self):
+        clock = FakeClock()
+        provider_calls = []
+        evaluator_calls = []
+
+        def provider():
+            provider_calls.append(clock.value)
+            return self.snapshot()
+
+        def evaluator(snapshots, strategy):
+            evaluator_calls.append((clock.value, len(snapshots)))
+            return {"direction": "NO_TRADE"}
+
+        result = generate_signal_over_window(
+            provider, evaluator=evaluator, analysis_minutes=5,
+            poll_interval_seconds=150, monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        )
+        self.assertEqual(clock.value, 300)
+        self.assertEqual(len(provider_calls), 3)
+        self.assertEqual(evaluator_calls, [(300, 3)])
+        self.assertEqual(result["status"], "NO_SIGNAL")
+        self.assertEqual(result["analysis_window_minutes"], 5)
+        self.assertEqual(result["samples_collected"], 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

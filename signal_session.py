@@ -3,6 +3,8 @@
 A selected 5/10/15-minute window is fully observed before the window evaluator
 can emit CALL/PUT. This module never connects to a broker or places an order.
 """
+import math
+
 from market_data import LiveMarketUnavailable, validate_live_snapshot
 from signal_engine import generate_signal
 
@@ -41,11 +43,16 @@ def generate_signal_over_window(
                 "market_type": "binary_options_live"}
     if (isinstance(poll_interval_seconds, bool)
             or not isinstance(poll_interval_seconds, (int, float))
+            or not math.isfinite(poll_interval_seconds)
             or poll_interval_seconds <= 0):
-        return {"status": "NO_SIGNAL", "reason": "Polling interval must be positive.",
+        return {"status": "NO_SIGNAL", "reason": "Polling interval must be a positive finite number.",
                 "market_type": "binary_options_live"}
 
-    deadline = clock() + analysis_minutes * 60
+    start = clock()
+    if isinstance(start, bool) or not isinstance(start, (int, float)) or not math.isfinite(start):
+        return {"status": "NO_SIGNAL", "reason": "Monotonic clock returned an invalid value.",
+                "market_type": "binary_options_live"}
+    deadline = start + analysis_minutes * 60
     snapshots = []
     session_identity = None
     previous_quote_timestamp = None
@@ -76,7 +83,13 @@ def generate_signal_over_window(
                     "analysis_window_minutes": analysis_minutes,
                     "samples_collected": len(snapshots)}
         snapshots.append(snapshot)
-        remaining = deadline - clock()
+        current = clock()
+        if isinstance(current, bool) or not isinstance(current, (int, float)) or not math.isfinite(current):
+            return {"status": "NO_SIGNAL", "reason": "Monotonic clock returned an invalid value.",
+                    "market_type": "binary_options_live",
+                    "analysis_window_minutes": analysis_minutes,
+                    "samples_collected": len(snapshots)}
+        remaining = deadline - current
         if remaining <= 0:
             break
         pause(min(float(poll_interval_seconds), remaining))

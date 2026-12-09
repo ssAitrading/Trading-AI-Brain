@@ -62,6 +62,7 @@ def generate_signal(market_data, *, approved_strategy=None, evaluator=None):
         and strategy["signal_approval"].get("entry_conditions_reviewed") is True
         and strategy["signal_approval"].get("expiry_reviewed") is True
         and strategy["signal_approval"].get("chart_frames_reviewed") is True
+        and strategy["signal_approval"].get("structured_logic_reviewed") is True
         and strategy["signal_approval"].get("approved_for_signal_generation") is True
         and strategy.get("parse_status") in ("explicit_conditional", "explicit_until_then")
         and isinstance(strategy.get("condition"), str)

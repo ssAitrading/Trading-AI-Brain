@@ -2,9 +2,10 @@
 
 # Step 4 — Implementation Audit
 
-**Status:** Initial code audit complete; implementation not yet accepted.
-**Branch:** `step-4-historical-backtesting`
-**Priority:** Build the complete video-to-learning workflow before the owner's one-video end-to-end acceptance test.
+**Status:** Build-first implementation is in progress; not yet accepted for merge.
+**Active branch:** `binary-options-live-market` (PR #4).
+**Automated validation:** 445 unit tests passed in the latest successful CI run. This does not replace the owner's one-video end-to-end acceptance test.
+**Priority:** Finish code-side checks, then run the already-uploaded representative video through the complete resumable workflow.
 
 ## Findings from the current branch
 

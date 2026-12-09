@@ -21,13 +21,16 @@
   examples before enabling the UI button.
 - If data becomes unavailable, stale, closed, or OTC at any point, the session
   ends with **NO TRADE**. Never fill the selected time with simulated data.
+- Provider, platform, instrument, and candle interval must remain unchanged;
+  every quote timestamp must advance. A repeated quote or feed/instrument switch
+  aborts the session rather than being counted as new analysis.
 - No automatic broker login, order placement, or real-money execution.
 
 ## Implementation status
 `signal_session.py` implements the timed collection boundary and accepts only
 5/10/15-minute windows. It evaluates only after the full window. It is covered
-by unit tests for invalid windows, missing dependencies, OTC rejection, and
-full-window timing.
+by unit tests for invalid windows, missing dependencies, OTC rejection,
+full-window timing, repeated quotes, feed changes, and provider disconnects.
 
 The real provider and a strategy-specific window evaluator are not configured.
 Therefore the app must keep signal generation disabled until both are connected

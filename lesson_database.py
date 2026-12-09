@@ -2170,6 +2170,63 @@ def get_strategy_records(status=None):
         connection.close()
 
 
+def get_signal_ready_strategies():
+    """Return approved, separately signal-authorized live Binary Options records.
+
+    This is a readiness filter, not a strategy evaluator. signal_engine performs
+    the same safety checks again immediately before producing any signal.
+    """
+    ready = []
+    for record in get_strategy_records("approved"):
+        strategy = record.get("strategy")
+        if not isinstance(strategy, dict):
+            continue
+        approval = strategy.get("signal_approval")
+        evidence = strategy.get("source_evidence")
+        if not isinstance(approval, dict) or not isinstance(evidence, dict):
+            continue
+        if not (
+            record.get("status") == "approved"
+            and record.get("source_market_type") == "binary_options_live"
+            and record.get("source_market_confirmed") is True
+            and strategy.get("market_type") == "binary_options_live"
+            and strategy.get("eligible_for_strategy_learning") is True
+            and strategy.get("human_verified") is True
+            and strategy.get("needs_human_review") is False
+            and strategy.get("signal_approved") is True
+            and approval.get("approved_for_signal_generation") is True
+            and approval.get("source_excerpt_reviewed") is True
+            and approval.get("entry_conditions_reviewed") is True
+            and approval.get("expiry_reviewed") is True
+            and approval.get("chart_frames_reviewed") is True
+            and strategy.get("parse_status") in ("explicit_conditional", "explicit_until_then")
+            and isinstance(strategy.get("condition"), str)
+            and bool(strategy["condition"].strip())
+            and isinstance(strategy.get("action"), str)
+            and bool(strategy["action"].strip())
+            and type(strategy.get("expiry_seconds")) is int
+            and strategy["expiry_seconds"] > 0
+            and type(strategy.get("source_lesson_id")) is int
+            and strategy["source_lesson_id"] == record.get("source_lesson_id")
+            and evidence.get("evidence_checked") is True
+            and _has_valid_source_span(evidence)
+            and isinstance(evidence.get("source_excerpt"), str)
+            and bool(evidence["source_excerpt"].strip())
+        ):
+            continue
+        attestation = evidence.get("review_attestation")
+        if not isinstance(attestation, dict) or attestation.get("linked_chart_frames_checked") is not True:
+            continue
+        frame_paths = _candidate_evidence_frame_paths(evidence)
+        if not frame_paths or not all(os.path.isfile(path) for path in frame_paths):
+            continue
+        if (record.get("source_duration") is not None
+                and evidence["end"] > record["source_duration"]):
+            continue
+        ready.append(record)
+    return ready
+
+
 def approve_strategy_record(record_id, visual_evidence_reviewed=False):
     """Approve an eligible strategy only after required audio and chart checks."""
     if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id <= 0:

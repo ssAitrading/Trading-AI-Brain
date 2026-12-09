@@ -100,6 +100,15 @@ class SignalSessionTests(unittest.TestCase):
                         "structured_logic_reviewed": True,
                         "approved_for_signal_generation": True,
                     },
+                    "signal_logic": {
+                        "version": 1,
+                        "direction": "CALL",
+                        "conditions": [{
+                            "left": "latest.close",
+                            "operator": "gt",
+                            "right": {"field": "previous.close"},
+                        }],
+                    },
                     "parse_status": "explicit_conditional",
                     "condition": "reviewed price condition",
                     "action": "reviewed entry action",

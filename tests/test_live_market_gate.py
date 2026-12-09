@@ -468,11 +468,24 @@ class LiveMarketGateTests(unittest.TestCase):
                                                      "start": 1.0, "end": 2.0,
                                 "related_frames": [{"path": self.chart_frame, "timestamp": 1.5}],
                                 "review_attestation": {"linked_chart_frames_checked": True}}}}
+        strategy["strategy"]["signal_logic"] = {
+            "version": 1, "direction": "CALL",
+            "conditions": [{"left": "latest.close", "operator": "gt",
+                            "right": {"field": "previous.close"}}],
+        }
         result = generate_signal(self.snapshot(), approved_strategy=strategy,
                                  evaluator=lambda *_: {"direction": "CALL", "reason": "test",
                                                        "entry_price": 1.1, "expiry_seconds": 60})
         self.assertEqual(result["status"], "SIGNAL")
         self.assertEqual(result["direction"], "CALL")
+
+        wrong_direction = generate_signal(
+            self.snapshot(), approved_strategy=strategy,
+            evaluator=lambda *_: {"direction": "PUT", "entry_price": 1.1,
+                                  "expiry_seconds": 60},
+        )
+        self.assertEqual(wrong_direction["status"], "NO_SIGNAL")
+        self.assertIn("does not match", wrong_direction["reason"])
 
         unreviewed = {**strategy, "strategy": dict(strategy["strategy"])}
         unreviewed["strategy"]["signal_approval"] = dict(

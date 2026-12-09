@@ -474,6 +474,18 @@ class LiveMarketGateTests(unittest.TestCase):
         self.assertEqual(result["status"], "SIGNAL")
         self.assertEqual(result["direction"], "CALL")
 
+        unreviewed = {**strategy, "strategy": dict(strategy["strategy"])}
+        unreviewed["strategy"]["signal_approval"] = dict(
+            unreviewed["strategy"]["signal_approval"]
+        )
+        unreviewed["strategy"]["signal_approval"].pop("structured_logic_reviewed")
+        blocked = generate_signal(
+            self.snapshot(), approved_strategy=unreviewed,
+            evaluator=lambda *_: self.fail("Unreviewed structured logic must not run"),
+        )
+        self.assertEqual(blocked["status"], "NO_SIGNAL")
+        self.assertIn("evidence-backed", blocked["reason"])
+
 
     def test_signal_rejects_non_positive_or_non_finite_entry_price(self):
         strategy = {"status": "approved", "source_market_type": "binary_options_live",

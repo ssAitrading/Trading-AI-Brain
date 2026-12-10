@@ -2736,7 +2736,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
-            "source_evidence": {"evidence_type": "manual", "evidence_checked": True}
+            "source_evidence": reviewed_manual_source_evidence()
         }
         first_id = lesson_database.save_strategy_record(dict(
             base, source_rule_text="Live Binary Options support reaction."

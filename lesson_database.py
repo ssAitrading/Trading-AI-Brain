@@ -1076,8 +1076,14 @@ def _candidate_evidence_has_complete_source(evidence, video_info=None):
     for item in source_items:
         if not isinstance(item, dict):
             return False
-        excerpt = item.get("transcript_context") or item.get("source_excerpt") or item.get("transcript_excerpt")
-        start, end = item.get("start"), item.get("end")
+        excerpt = (
+            item.get("transcript_context")
+            or item.get("source_excerpt")
+            or item.get("transcript_excerpt")
+            or evidence.get("source_excerpt")
+        )
+        start = item.get("start", evidence.get("start"))
+        end = item.get("end", evidence.get("end"))
         if not (isinstance(excerpt, str) and excerpt.strip()
                 and _has_valid_source_span({"start": start, "end": end})):
             return False
@@ -2323,14 +2329,20 @@ def approve_strategy_record(record_id, visual_evidence_reviewed=False):
             source_evidence = structured.get("source_evidence", {})
             if not isinstance(source_evidence, dict):
                 return False
-            # A strategy cannot be approved without a complete source excerpt
-            # and finite, in-range source timestamps.
+            # The extracted teacher wording is the source excerpt when the
+            # structured parser did not duplicate it into the evidence object.
+            # Approval still requires a human audio review and valid source span.
+            if not isinstance(source_evidence.get("source_excerpt"), str) or not source_evidence["source_excerpt"].strip():
+                extracted_excerpt = structured.get("source_rule_text")
+                if isinstance(extracted_excerpt, str) and extracted_excerpt.strip():
+                    source_evidence["source_excerpt"] = extracted_excerpt.strip()
             if not (
                 _has_valid_source_span(source_evidence)
                 and isinstance(source_evidence.get("source_excerpt"), str)
                 and source_evidence["source_excerpt"].strip()
             ):
                 return False
+            structured["source_evidence"] = source_evidence
             # If the source has reliable duration metadata, never approve
             # evidence that points beyond the actual lesson recording.
             if _has_valid_source_span(source_evidence):

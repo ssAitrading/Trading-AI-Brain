@@ -1455,10 +1455,12 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(saved_context["transcript_context"], "")
         self.assertEqual(pending_context["transcript_context"], "")
 
-    def test_review_candidate_approval_survives_malformed_evidence_json(self):
+    def test_review_candidate_with_malformed_evidence_json_fails_closed(self):
         lesson_id = lesson_database.save_lesson_with_rules(
-            "Malformed approval evidence", [], {"market_type": "binary_options_live", "transcription_review_status": "reviewed_against_audio"}, []
-        , [], market_type="binary_options_live")
+            "Malformed approval evidence", [],
+            {"market_type": "binary_options_live",
+             "transcription_review_status": "reviewed_against_audio"}, [],
+            [], market_type="binary_options_live")
         rule_text = "Wait for confirmation after a breakout."
         with database_connection(self.database_path) as connection:
             cursor = connection.cursor()
@@ -1467,33 +1469,18 @@ class LessonDatabaseTests(unittest.TestCase):
                 (source_lesson_id, rule_text, normalized_text, evidence_json)
                 VALUES (?, ?, ?, ?)
             """, (
-                lesson_id,
-                rule_text,
-                " ".join(rule_text.casefold().split()),
-                "{invalid-json"
+                lesson_id, rule_text,
+                " ".join(rule_text.casefold().split()), "{invalid-json"
             ))
             candidate_id = cursor.lastrowid
 
-        approved = lesson_database.approve_review_candidate(candidate_id)
-        saved_evidence = lesson_database.get_trading_rule_evidence(1)
-
-        self.assertTrue(approved)
-        self.assertEqual(len(saved_evidence), 1)
-        self.assertEqual(saved_evidence[0]["evidence"], {
-            "start": None,
-            "end": None,
-            "source_segment_index": None,
-            "sentence_index": None,
-            "related_frames": [],
-            "occurrences": [],
-            "review_attestation": {
-                "audio_checked_against_source": True,
-                "linked_chart_frames_checked": False,
-                "visual_evidence_status": "no_linked_chart_frames"
-            },
-            "evidence_type": "lesson_evidence"
-        })
-        self.assertEqual(lesson_database.get_pending_rule_candidates(), [])
+        self.assertFalse(lesson_database.approve_review_candidate(candidate_id))
+        self.assertEqual(len(lesson_database.get_pending_rule_candidates()), 1)
+        with database_connection(self.database_path) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM trading_rules").fetchone()[0],
+                0
+            )
 
     def test_malformed_transcription_diagnostics_are_normalized(self):
         lesson_database.save_lesson_with_rules(
@@ -1697,6 +1684,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "entry_conditions_reviewed": True,
             "expiry_reviewed": True,
             "chart_frames_reviewed": True,
+            "signal_direction": "CALL",
         }
         self.assertFalse(lesson_database.approve_strategy_for_signals(
             **{**arguments, "expiry_seconds": 0}
@@ -1716,6 +1704,8 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertTrue(signal_ready["signal_approval"]["source_excerpt_reviewed"])
         self.assertTrue(signal_ready["signal_approval"]["entry_conditions_reviewed"])
         self.assertTrue(signal_ready["signal_approval"]["expiry_reviewed"])
+        self.assertTrue(signal_ready["signal_approval"]["structured_logic_reviewed"])
+        self.assertEqual(signal_ready["signal_logic"], {"version": 1, "direction": "CALL"})
 
         self.assertTrue(lesson_database.revoke_strategy_signal_approval(pending["id"]))
         revoked = lesson_database.get_strategy_records("approved")[0]["strategy"]

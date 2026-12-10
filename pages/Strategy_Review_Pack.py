@@ -1,5 +1,6 @@
 """Download a compact evidence pack for assistant-led strategy review."""
 import streamlit as st
+import wave
 
 from lesson_database import get_all_lessons, get_lesson_evidence
 from strategy_review_export import build_strategy_review_pack

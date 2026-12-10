@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi import BackgroundTasks, HTTPException
@@ -39,6 +40,28 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(upload_server._is_upload_authorized("short", "short"))
         self.assertFalse(upload_server._is_upload_authorized("a" * 40, "b" * 40))
         self.assertTrue(upload_server._is_upload_authorized("a" * 40, "a" * 40))
+
+    async def test_api_middleware_fails_closed_when_server_token_is_missing(self):
+        request = SimpleNamespace(url=SimpleNamespace(path="/api/videos"), method="GET", headers={})
+        with patch.dict("os.environ", {}, clear=True):
+            response = await upload_server.require_upload_api_token(request, lambda _: None)
+        self.assertEqual(response.status_code, 503)
+
+    async def test_api_middleware_rejects_missing_or_incorrect_token(self):
+        request = SimpleNamespace(url=SimpleNamespace(path="/api/videos"), method="GET",
+                                  headers={"x-upload-token": "wrong"})
+        with patch.dict("os.environ", {"TRADING_AI_UPLOAD_TOKEN": "s" * 40}, clear=True):
+            response = await upload_server.require_upload_api_token(request, lambda _: None)
+        self.assertEqual(response.status_code, 401)
+
+    async def test_api_middleware_allows_exact_configured_token(self):
+        request = SimpleNamespace(url=SimpleNamespace(path="/api/videos"), method="GET",
+                                  headers={"x-upload-token": "s" * 40})
+        async def next_handler(_):
+            return "allowed"
+        with patch.dict("os.environ", {"TRADING_AI_UPLOAD_TOKEN": "s" * 40}, clear=True):
+            response = await upload_server.require_upload_api_token(request, next_handler)
+        self.assertEqual(response, "allowed")
 
     def test_upload_page_uses_tab_scoped_token_and_never_local_storage_for_secret(self):
         self.assertIn("TRADING_AI_UPLOAD_TOKEN", upload_server.PAGE)

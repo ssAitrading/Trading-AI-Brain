@@ -1309,7 +1309,8 @@ else:
                 )
                 signal_direction = st.selectbox(
                     "Explicit human-reviewed signal direction",
-                    options=["CALL", "PUT"],
+                    options=["Select direction", "CALL", "PUT"],
+                    index=0,
                     key=f"signal_direction_{approved_item['id']}",
                     help="Select only the direction explicitly supported by the reviewed lesson setup; the bot will not infer it."
                 )

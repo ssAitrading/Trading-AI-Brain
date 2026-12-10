@@ -436,6 +436,51 @@ class LiveMarketGateTests(unittest.TestCase):
                                  evaluator=lambda *_: {"direction": "CALL"})
         self.assertEqual(result["status"], "NO_SIGNAL")
 
+    def test_evaluator_cannot_fabricate_entry_price(self):
+        strategy = {
+            "status": "approved",
+            "source_market_type": "binary_options_live",
+            "source_market_confirmed": True,
+            "strategy": {
+                "market_type": "binary_options_live",
+                "eligible_for_strategy_learning": True,
+                "human_verified": True,
+                "needs_human_review": False,
+                "signal_approved": True,
+                "signal_approval": {
+                    "source_excerpt_reviewed": True,
+                    "entry_conditions_reviewed": True,
+                    "expiry_reviewed": True,
+                    "chart_frames_reviewed": True,
+                    "structured_logic_reviewed": True,
+                    "approved_for_signal_generation": True,
+                },
+                "signal_logic": {"version": 1, "direction": "CALL"},
+                "parse_status": "explicit_conditional",
+                "condition": "price closes above the reviewed level",
+                "action": "enter after the reviewed confirmation",
+                "expiry_seconds": 60,
+                "source_lesson_id": 1,
+                "source_evidence": {
+                    "evidence_checked": True,
+                    "source_excerpt": "checked teacher excerpt",
+                    "start": 1.0,
+                    "end": 2.0,
+                    "related_frames": [{"path": self.chart_frame}],
+                    "review_attestation": {"linked_chart_frames_checked": True},
+                },
+            },
+        }
+        result = generate_signal(
+            self.snapshot(),
+            approved_strategy=strategy,
+            evaluator=lambda *_: {
+                "direction": "CALL", "entry_price": 9.99, "expiry_seconds": 60
+            },
+        )
+        self.assertEqual(result["status"], "NO_SIGNAL")
+        self.assertIn("does not match", result["reason"])
+
     def test_open_notification_waits_until_delivery_callback_is_available(self):
         watcher = MarketOpenWatcher()
         opened = self.snapshot()

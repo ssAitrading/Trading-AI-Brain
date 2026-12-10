@@ -718,6 +718,7 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
             evidence = {
                 "start": rule.get("start"),
                 "end": rule.get("end"),
+                "source_excerpt": rule.get("source_excerpt"),
                 "source_segment_index": rule.get("source_segment_index"),
                 "sentence_index": rule.get("sentence_index"),
                 "timestamp_precision": rule.get("timestamp_precision", "unknown"),

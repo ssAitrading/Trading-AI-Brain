@@ -1,6 +1,6 @@
 # Step 5 — Demo and Paper Trading
 
-**Status:** Paper-trading core implementation in progress. No real-money or broker execution.
+**Status (December 10, 2026):** Paper-trading core and read-only status panel are implemented and merged. Step 5 is **not operationally complete**: Quotex was selected as the first platform, but a compliant, trusted live-data path is not available for activation. No real-money or broker execution.
 
 ## Scope and safety
 
@@ -17,13 +17,26 @@
 
 `paper_trading.py` provides a local SQLite paper ledger, duplicate-signal protection, expiry enforcement, fixed-stake outcomes, UTC daily accounting, and hard stops for maximum trades/day, maximum daily paper loss, and consecutive losses. Performance summaries explicitly identify results as non-real-money.
 
+## Quotex decision and compliance gate
+
+Quotex is the selected first platform for project research. This is a platform-selection decision only; it does **not** authorize a technical connection or imply that Quotex is safe or approved for use in Pakistan.
+
+- Quotex's own platform guide says use of automated trading software or bots is prohibited and may lead to account restrictions or suspension. The project will not use reverse-engineered WebSockets, browser automation, scraping, broker credentials, session cookies, or SSIDs to access Quotex.
+- Pakistan's SECP April 9, 2025 public warning explicitly names Qxbroker (Quotex) as not authorized to operate in Pakistan and advises the public not to open accounts, deposit funds, or share personal/financial information with it.
+- Therefore, no Quotex connector, live feed, or signal delivery will be enabled. This is a deliberate fail-closed safety decision, not an unfinished coding task that can responsibly be bypassed.
+
+Official references:
+- Quotex platform guide, Security and Account Restrictions: https://blog.quotex.com/qx-academy/quotex-platform-guide/
+- SECP press release, April 9, 2025: https://www.secp.gov.pk/wp-content/uploads/2025/04/Press-Release-SECP-Cautions-Public-Against-Illegal-Offshore-Trading-and-Investment-Platforms-002.pdf
+
 ## Remaining acceptance gates
 
-1. Integrate the ledger into the app UI with clear DEMO/PAPER labels and manual review of settlement quotes.
-2. Select one platform and validate a permitted, trustworthy live quote/status provider. Do not use simulated candles as live data.
-3. Validate platform-specific expiry and tie/payout rules before interpreting paper results.
-4. Add end-to-end tests using a controlled provider fixture, then perform a short owner-observed demo session.
-5. Do not enable any real live signal workflow while provider, strategy approval, or delivery dependencies are missing.
+1. Keep the paper ledger and read-only DEMO/PAPER status panel available; do not imply that the panel is receiving live data.
+2. Do not connect to Quotex unless its current written terms explicitly permit the exact read-only integration and the applicable Pakistan regulatory position is independently cleared.
+3. If a lawful, permitted independent data source is considered later, validate its non-OTC instrument mapping and compare its prices with an independently lawful reference; it must not be represented as an official Quotex feed.
+4. Validate expiry, settlement, tie, and payout rules before interpreting paper results. No provider or payout value may be invented.
+5. Add controlled end-to-end tests and a short owner-observed paper session only after a compliant data source and separately approved signal-ready teacher strategy exist.
+6. Keep live signals, market-open notifications, and any broker integration disabled while provider, legal, strategy, and delivery gates are missing.
 
 ## Interpretation
 

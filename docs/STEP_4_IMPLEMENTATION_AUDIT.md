@@ -437,3 +437,10 @@ The owner completed a second real-video acceptance run on the approximately 42-m
 **What this proves:** durable processing, transcript timestamp/coverage integrity, frame-file/timestamp integrity, evidence-link presence, and completed database/artifact integrity. It does not prove Urdu transcription accuracy, teacher-intent interpretation, chart semantics, candidate correctness, strategy profitability, or signal readiness. Audio and chart evidence still require human review.
 
 **Current remaining blockers:** no trusted platform-specific live quote/status provider is configured; no teacher strategy has completed the separate signal-approval workflow; no production notification channel is configured. The Generate Signal UI therefore remains deliberately disabled and the signal engine remains fail-closed. The next project work is code-side review and tests; do not ask the owner to run another video test until a specific gap is demonstrated.
+
+
+## Upload API access control — December 10, 2026
+
+The resumable upload API previously had no authentication. It now fails closed unless the server has a high-entropy `TRADING_AI_UPLOAD_TOKEN` of at least 32 characters configured. Every API, job-status, upload, processing, and documentation route requires the matching `X-Upload-Token` header; comparison uses constant-time `hmac.compare_digest`. The static landing page contains no lesson data and prompts for the token; the browser keeps it in tab-scoped `sessionStorage` only and attaches it to API requests. A missing/short server token returns HTTP 503, and a missing/incorrect request token returns HTTP 401. The browser must be used over HTTPS or a trusted private Codespaces-forwarded port; do not expose the service publicly without TLS and secret management.
+
+Regression coverage checks missing/short token rejection, mismatched token rejection, exact-match acceptance, and tab-scoped browser token handling. CI must pass before this change is considered validated. The owner must set the same random token in the server environment and browser prompt before using the upload service.

@@ -20,6 +20,16 @@ def database_connection(database_path):
         connection.close()
 
 
+def reviewed_manual_source_evidence(excerpt="Teacher source wording checked by reviewer."):
+    return {
+        "evidence_type": "manually_reviewed_lesson_observation",
+        "evidence_checked": True,
+        "source_excerpt": excerpt,
+        "start": 1.0,
+        "end": 2.0,
+    }
+
+
 def save_confirmed_binary_options_live_lesson(name, transcript=None, video_info=None, frames=None):
     info = dict(video_info or {})
     info["market_type"] = "binary_options_live"
@@ -2155,7 +2165,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
-            "source_evidence": {}
+            "source_evidence": reviewed_manual_source_evidence()
         }
         first_id = lesson_database.save_strategy_record(dict(
             base_record, source_rule_text="Support holds before reversal."
@@ -2273,7 +2283,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
-            "source_evidence": {},
+            "source_evidence": reviewed_manual_source_evidence(),
         }
         first_id = lesson_database.save_strategy_record(dict(
             base_record, source_rule_text="First duration-checked strategy."
@@ -2310,7 +2320,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
-            "source_evidence": {}
+            "source_evidence": reviewed_manual_source_evidence()
         }
         first_id = lesson_database.save_strategy_record(dict(
             base_record, source_rule_text="First verified strategy."
@@ -2439,7 +2449,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
-            "source_evidence": {}
+            "source_evidence": reviewed_manual_source_evidence()
         }
         first_id = lesson_database.save_strategy_record(dict(
             base_record, source_rule_text="First approved strategy."
@@ -2494,7 +2504,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
-            "source_evidence": {}
+            "source_evidence": reviewed_manual_source_evidence()
         }
         first_id = lesson_database.save_strategy_record(dict(
             base_record, source_rule_text="First strategy."
@@ -2545,7 +2555,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
-            "source_evidence": {}
+            "source_evidence": reviewed_manual_source_evidence()
         })
 
         self.assertTrue(lesson_database.approve_strategy_record(record_id))

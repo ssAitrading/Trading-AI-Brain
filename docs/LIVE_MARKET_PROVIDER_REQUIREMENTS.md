@@ -40,7 +40,7 @@ The current code validates these platform labels but does not claim that a worki
 
 Do not enable live signals or market-open notifications until the provider, platform/instrument mapping, OTC exclusion, quote comparison, polling cadence, and notification delivery have all passed documented tests.
 
-## Preliminary provider research — December 9, 2026 (not approved)
+## Preliminary provider research — December 9, 2026 (superseded; no provider approved)
 
 ### Quotex-specific candidate: OTCharts
 
@@ -73,3 +73,17 @@ No provider has been selected or configured. Before any adapter is enabled, coll
 
 Approving a strategy as a human-reviewed learning observation does **not** authorize executable signals. A second, revocable approval is required. It records the exact teacher wording, the human-reviewed entry condition and action, the exact expiry duration, and separate attestations that the source excerpt, entry setup, expiry, and every linked chart frame were checked. All linked chart files must still exist; any linked canonical trading rule must already be verified. The signal engine independently rechecks these fields and returns `NO_SIGNAL` if any are missing or revoked.
 
+
+## Quotex selection and current integration decision — December 10, 2026
+
+Quotex is the project's selected first platform for research context, but this is not approval to connect to it.
+
+The official Quotex platform guide currently lists “using automated trading software or bots” among prohibited actions and warns that violations may lead to restrictions or account suspension. Accordingly, the project must not use reverse-engineered WebSockets, browser automation, scraping, broker credentials, session cookies, or SSIDs to obtain Quotex data. A read-only label does not override the platform's published restriction.
+
+Separately, Pakistan's SECP April 9, 2025 press release explicitly identifies Qxbroker (Quotex) as not authorized to operate in Pakistan and advises the public not to open accounts, deposit funds, or share personal/financial information with it. This warning is a material legal/regulatory risk for the owner and must not be hidden by technical implementation.
+
+Official references:
+- Quotex platform guide, Security and Account Restrictions: https://blog.quotex.com/qx-academy/quotex-platform-guide/
+- SECP press release, April 9, 2025: https://www.secp.gov.pk/wp-content/uploads/2025/04/Press-Release-SECP-Cautions-Public-Against-Illegal-Offshore-Trading-and-Investment-Platforms-002.pdf
+
+**Decision:** Do not implement or enable a Quotex connector. Keep the live market provider unset and return NO_SIGNAL until a source is demonstrably permitted for the intended use and the applicable regulatory concerns have been independently resolved. Never label generic FX data as a verified Quotex quote feed. The previously described OTCharts option remains unapproved and must not be used as a shortcut around these gates.

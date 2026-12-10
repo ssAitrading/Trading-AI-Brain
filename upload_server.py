@@ -128,6 +128,24 @@ PAGE = """
 <script>
 let uploadedFilename = "";
 const CHUNK_SIZE = 1048576;
+// Keep the secret in this browser tab only; never write it to localStorage.
+const nativeFetch = window.fetch.bind(window);
+window.fetch = async function(input, init={}) {
+ let token = sessionStorage.getItem("trading-ai-upload-token");
+ if (!token) {
+  token = prompt("Enter your private Trading AI upload access token (set TRADING_AI_UPLOAD_TOKEN on the server):");
+  if (!token) throw new Error("Private upload token is required.");
+  sessionStorage.setItem("trading-ai-upload-token", token);
+ }
+ const headers = new Headers(init.headers || {});
+ headers.set("X-Upload-Token", token);
+ const response = await nativeFetch(input, {...init, headers});
+ if (response.status === 401) {
+  sessionStorage.removeItem("trading-ai-upload-token");
+  throw new Error("Upload token rejected. Reload the page and enter the correct token.");
+ }
+ return response;
+};
 function sessionKey(file){return "trading-ai-upload:"+[file.name,file.size,file.lastModified].join(":")}
 async function sha256Hex(blob){
  const digest=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());

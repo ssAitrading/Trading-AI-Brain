@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from resumable_upload import (
+    MAX_UPLOAD_SIZE_BYTES,
     UploadError,
     create_upload_session,
     finalize_upload,

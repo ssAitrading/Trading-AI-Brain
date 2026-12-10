@@ -513,10 +513,11 @@ def _save_rule_evidence(cursor, rule_id, lesson_id, rule):
             and isinstance(item.get("transcript_context"), str)
             and item.get("transcript_context").strip()
         ), "")
+    source_excerpt = first_context or rule.get("source_excerpt") or ""
     evidence = {
         "start": rule.get("start"),
         "end": rule.get("end"),
-        "source_excerpt": first_context or rule.get("rule_text", ""),
+        "source_excerpt": source_excerpt,
         "source_segment_index": rule.get("source_segment_index"),
         "sentence_index": rule.get("sentence_index"),
         "related_frames": rule.get("related_frames", []),
@@ -1269,9 +1270,9 @@ def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
                 return False
             if not isinstance(evidence, dict):
                 return False
-            # The candidate's extracted teacher sentence is the source excerpt;
-            # retain it explicitly while still requiring finite source times.
-            evidence.setdefault("source_excerpt", rule_text)
+            # Only source wording captured from transcript context or an
+            # explicitly reviewed excerpt qualifies; never substitute a
+            # normalized strategy label for the teacher's source wording.
             if not _candidate_evidence_has_complete_source(evidence, video_info):
                 return False
             has_linked_frames = _candidate_evidence_has_frames(evidence)
@@ -2333,18 +2334,22 @@ def approve_strategy_record(record_id, visual_evidence_reviewed=False):
             source_evidence = structured.get("source_evidence", {})
             if not isinstance(source_evidence, dict):
                 return False
-            # The extracted teacher wording is the source excerpt when the
-            # structured parser did not duplicate it into the evidence object.
-            # Approval still requires a human audio review and valid source span.
+            # Structured records retain the original transcript occurrence
+            # context. Validate every occurrence and its source span; do not
+            # promote the normalized strategy label into a source excerpt.
+            if not _candidate_evidence_has_complete_source(source_evidence, video_info):
+                return False
             if not isinstance(source_evidence.get("source_excerpt"), str) or not source_evidence["source_excerpt"].strip():
-                extracted_excerpt = structured.get("source_rule_text")
-                if isinstance(extracted_excerpt, str) and extracted_excerpt.strip():
-                    source_evidence["source_excerpt"] = extracted_excerpt.strip()
-            if not (
-                _has_valid_source_span(source_evidence)
-                and isinstance(source_evidence.get("source_excerpt"), str)
-                and source_evidence["source_excerpt"].strip()
-            ):
+                occurrences = source_evidence.get("occurrences", [])
+                if isinstance(occurrences, list):
+                    source_evidence["source_excerpt"] = next((
+                        item.get("transcript_context", "").strip()
+                        for item in occurrences
+                        if isinstance(item, dict)
+                        and isinstance(item.get("transcript_context"), str)
+                        and item.get("transcript_context").strip()
+                    ), "")
+            if not isinstance(source_evidence.get("source_excerpt"), str) or not source_evidence["source_excerpt"].strip():
                 return False
             structured["source_evidence"] = source_evidence
             # If the source has reliable duration metadata, never approve

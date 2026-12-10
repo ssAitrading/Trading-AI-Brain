@@ -122,6 +122,11 @@ def generate_signal(market_data, *, approved_strategy=None, evaluator=None):
         return {"status": "NO_SIGNAL",
                 "reason": "Signal is missing a valid positive finite entry price.",
                 "market_type": "binary_options_live"}
+    latest_close = snapshot["candles"][-1]["close"]
+    if not math.isclose(entry, latest_close, rel_tol=1e-9, abs_tol=1e-12):
+        return {"status": "NO_SIGNAL",
+                "reason": "Evaluator entry price does not match the latest validated live candle close.",
+                "market_type": "binary_options_live"}
     return {
         "status": "SIGNAL",
         "direction": result["direction"],

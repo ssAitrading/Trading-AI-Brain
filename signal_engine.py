@@ -4,6 +4,7 @@ A live quote alone is not a strategy. Signal generation remains disabled until
 teacher rules are explicitly approved and a tested strategy evaluator is wired in.
 """
 import os
+import math
 
 from market_data import LiveMarketUnavailable, _is_finite_number, validate_live_snapshot
 

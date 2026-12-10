@@ -25,11 +25,15 @@ video and the same Job ID. Do not clear the Job ID when resuming; use the
 “Start New Lesson / Clear Saved Job ID” control only when starting a different
 lesson.
 
-Run this upload service only on a **private/restricted forwarded port** in
-your development environment. The service currently has no user authentication
-or authorization; do not change the forwarded-port visibility to public or
-expose port 8000 directly to the internet. Anyone who can reach the service
-could upload files and request lesson processing.
+The upload API requires a shared bearer token configured as
+`TRADING_AI_UPLOAD_TOKEN` (at least 32 characters). Set it as a Codespaces
+secret/environment variable; never commit it or paste it into source control.
+The browser uploader stores the token in session storage and sends it in the
+`X-Upload-Token` header. The static landing page is public, but API and
+processing routes require the token. This is shared-token access control, not
+per-user authentication, ownership, or authorization. Continue to expose port
+8000 only through a private/restricted forwarded port; do not expose it
+directly to the internet. Uploads are limited to 4 GiB total and 1 MiB chunks.
 
 Run this service with **one Uvicorn worker**. Its duplicate-job scheduling
 guard is process-local; multiple workers could each schedule the same job.

@@ -1,9 +1,10 @@
+import hmac
 import os
 import threading
 from pathlib import Path
 
 from fastapi import BackgroundTasks, FastAPI, Request, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 import uvicorn
 
 from processing_jobs import (
@@ -25,6 +26,36 @@ CHUNK_DIR.mkdir(parents=True, exist_ok=True)
 VIDEO_DIR.mkdir(parents=True, exist_ok=True)
 _ACTIVE_JOB_IDS = set()
 _ACTIVE_JOB_LOCK = threading.Lock()
+UPLOAD_TOKEN_ENV = "TRADING_AI_UPLOAD_TOKEN"
+UPLOAD_TOKEN_HEADER = "x-upload-token"
+
+
+def _is_upload_authorized(configured_token, supplied_token):
+    """Require a configured high-entropy token and compare it in constant time."""
+    return (
+        isinstance(configured_token, str)
+        and len(configured_token) >= 32
+        and isinstance(supplied_token, str)
+        and hmac.compare_digest(configured_token, supplied_token)
+    )
+
+
+@app.middleware("http")
+async def require_upload_api_token(request, call_next):
+    # The static page contains no lesson data; every API/docs route is protected.
+    if request.url.path == "/" and request.method == "GET":
+        return await call_next(request)
+    configured_token = os.environ.get(UPLOAD_TOKEN_ENV, "")
+    if len(configured_token) < 32:
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Upload API is locked: configure a random "
+                               "TRADING_AI_UPLOAD_TOKEN (at least 32 characters)."},
+        )
+    supplied_token = request.headers.get(UPLOAD_TOKEN_HEADER, "")
+    if not _is_upload_authorized(configured_token, supplied_token):
+        return JSONResponse(status_code=401, content={"detail": "Unauthorized upload API request."})
+    return await call_next(request)
 
 
 def _public_job_status(job):

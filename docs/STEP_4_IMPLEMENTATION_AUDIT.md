@@ -1,15 +1,20 @@
 > **Current scope — 2026-12-10:** Live Binary Options only; OTC is excluded. Legacy Forex records remain excluded pending evidence-based re-review. No trusted platform quote/status provider or notification delivery channel is configured; therefore real live signal generation and automatic notifications remain disabled.
 >
-> **Latest Step 4 safety-fix branch:** `step-4-safety-fixes`, based on remote commit `3471a30e20ed791bfb326d97d284319a8528036c`. The changes add fail-closed evidence validation, persist explicit signal direction and approval metadata, bind evaluator entry price to the latest validated candle close, enforce upload size/chunk limits, and correct the shared-token upload documentation. Regression validation is pending; do not treat this branch as merge-ready until CI passes and the branch comparison/conflicts are reviewed.
+> **Step 4 safety fixes merged:** Pull request #5 was merged into `binary-options-live-market` as commit `f6d6088ec79514081264827e6b50e1001bee877c` on 2026-12-10. The merge-commit CI completed successfully: 452 unit tests passed. The PR head also passed the same 452-test suite before merge.
 >
-> **Previously completed acceptance:** GitHub Actions run 1210 passed, and the owner completed a representative 42-minute Quotex video acceptance run with 10/10 processing integrity/coverage checks. These results confirm processing integrity only—not Urdu transcription accuracy, chart-semantic understanding, strategy correctness, live provider readiness, or profitability. No additional long video run is currently required.
+> **Implemented:** fail-closed malformed/incomplete evidence approval; source excerpts and finite timestamps retained/validated; explicit human-reviewed CALL/PUT direction persisted through database and UI; readiness checks require structured logic; evaluator entry price must match the latest validated candle close; upload sizes are capped at 4 GiB with streamed 1 MiB chunks; shared-token upload documentation corrected.
+>
+> **Acceptance limits:** The representative 42-minute Quotex video run completed 10/10 processing integrity/coverage checks. This confirms processing integrity only—not Urdu transcription accuracy, chart-semantic understanding, strategy correctness, live provider readiness, or profitability. No additional long video run is currently required.
+>
+> **Still intentionally disabled:** No trusted platform live quote/status provider or notification delivery channel is configured. Therefore real live signal generation and notifications remain disabled. OTC remains excluded; automatic order execution remains out of scope.
 
 # Step 4 — Implementation Audit
 
-**Status:** Safety-fix implementation in progress; not accepted for merge.
-**Working branch:** `step-4-safety-fixes`.
-**Validation:** Earlier CI and real-media acceptance results are historical baselines. New regression tests must pass on this branch before merge.
-**Priority:** Close evidence approval, signal approval, upload-boundary, and documentation gaps; preserve fail-closed live-market behavior.
+**Status:** Code-side Step 4 safety work complete and merged.
+**Integrated branch:** `binary-options-live-market`.
+**Merge commit:** `f6d6088ec79514081264827e6b50e1001bee877c`.
+**Validation:** 452/452 unit tests passed on both the PR head and merge commit; compilation step passed.
+**Remaining operational dependency:** Trusted live platform data provider and notification delivery are not configured. Do not enable live signals until those providers are separately validated.
 
 ## Findings from the current branch
 

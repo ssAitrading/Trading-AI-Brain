@@ -14,6 +14,8 @@ from pathlib import Path
 
 
 DEFAULT_CHUNK_SIZE = 1024 * 1024
+MAX_CHUNK_SIZE = 1024 * 1024
+MAX_UPLOAD_SIZE_BYTES = 4 * 1024 * 1024 * 1024
 MAX_FILENAME_LENGTH = 180
 
 
@@ -60,8 +62,10 @@ def _validate_manifest(manifest: dict, session_dir: Path) -> dict:
     chunk_size = manifest.get("chunk_size")
     total_chunks = manifest.get("total_chunks")
     if (
-        isinstance(expected_size, bool) or not isinstance(expected_size, int) or expected_size <= 0
-        or isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size <= 0
+        isinstance(expected_size, bool) or not isinstance(expected_size, int)
+        or expected_size <= 0 or expected_size > MAX_UPLOAD_SIZE_BYTES
+        or isinstance(chunk_size, bool) or not isinstance(chunk_size, int)
+        or chunk_size <= 0 or chunk_size > MAX_CHUNK_SIZE
         or isinstance(total_chunks, bool) or not isinstance(total_chunks, int)
         or total_chunks != (expected_size + chunk_size - 1) // chunk_size
     ):
@@ -127,8 +131,11 @@ def create_upload_session(
     safe_name = _safe_filename(filename)
     if isinstance(expected_size, bool) or not isinstance(expected_size, int) or expected_size <= 0:
         raise UploadError("expected_size must be a positive integer.")
-    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size <= 0:
-        raise UploadError("chunk_size must be a positive integer.")
+    if expected_size > MAX_UPLOAD_SIZE_BYTES:
+        raise UploadError("Video exceeds the 4 GiB upload limit.")
+    if (isinstance(chunk_size, bool) or not isinstance(chunk_size, int)
+            or chunk_size <= 0 or chunk_size > MAX_CHUNK_SIZE):
+        raise UploadError("chunk_size must be between 1 byte and 1 MiB.")
     if expected_sha256 is not None:
         if not isinstance(expected_sha256, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", expected_sha256):
             raise UploadError("expected_sha256 must be a 64-character SHA-256 hex digest.")

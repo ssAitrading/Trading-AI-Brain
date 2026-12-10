@@ -11,6 +11,7 @@ on:
       - binary-options-live-market
       - step-4-safety-fixes
       - step-5-paper-trading
+      - step-5-independent-forex-reference
   pull_request:
     branches:
       - main
@@ -49,8 +50,8 @@ jobs:
           scripts/smoke_test_lesson.py scripts/smoke_test_resumable_lesson.py scripts/evaluate_rule_benchmark.py
           strategy_understanding.py strategy_relationships.py learner_pipeline.py
           resumable_upload.py upload_server.py processing_jobs.py lesson_job_runner.py completed_job_integrity.py chunked_transcription.py evidence_alignment.py
-          market_data.py live_provider.py platform_providers.py signal_evaluator.py structured_signal_evaluator.py signal_engine.py signal_session.py
-          paper_trading.py tests/test_paper_trading.py tests/test_live_provider.py tests/test_platform_providers.py
+          market_data.py live_provider.py platform_providers.py twelve_data_reference.py signal_evaluator.py structured_signal_evaluator.py signal_engine.py signal_session.py
+          paper_trading.py tests/test_twelve_data_reference.py tests/test_paper_trading.py tests/test_live_provider.py tests/test_platform_providers.py
           tests/test_signal_evaluator.py tests/test_structured_signal_evaluator.py tests/test_signal_session.py tests/test_signal_readiness.py
           tests/test_live_market_gate.py tests/test_market_type_guard.py tests/test_video_processor.py tests/test_chunked_transcription.py
           tests/test_resumable_upload.py tests/test_processing_jobs.py tests/test_evidence_alignment.py tests/test_upload_server.py

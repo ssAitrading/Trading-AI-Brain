@@ -13,6 +13,12 @@
 - Outcomes are resolved only after the approved expiry using an externally supplied settlement quote. Missing settlement data leaves a trade pending.
 - A tie at the entry price is recorded as PUSH with zero profit/loss. This is a configurable research convention, not a claim about any platform's settlement policy.
 
+## Independent Forex reference adapter (implemented; not a Quotex connector)
+
+`twelve_data_reference.py` adds an optional Twelve Data REST adapter for timestamped 1-, 5-, and 15-minute Forex reference candles. It requires `TWELVE_DATA_API_KEY` in the private runtime environment, rejects OTC-labelled symbols, validates returned symbol/OHLC/timestamps/freshness, and never returns the Binary Options snapshot shape accepted by the signal engine. The Streamlit panel is user-triggered and read-only. It explicitly states that this source cannot confirm Quotex prices, Quotex instrument availability, platform open status, or binary OTC status. It is not connected to signal generation or paper-trade intake.
+
+The Basic plan currently advertises real-time Forex data and limited API credits; Twelve Data's individual plans are licensed for personal/internal use, not public redistribution. Verify current plan limits and terms before use. No subscription or paid upgrade is authorized by this code change.
+
 ## Implemented core
 
 `paper_trading.py` provides a local SQLite paper ledger, duplicate-signal protection, expiry enforcement, fixed-stake outcomes, UTC daily accounting, and hard stops for maximum trades/day, maximum daily paper loss, and consecutive losses. Performance summaries explicitly identify results as non-real-money.
@@ -31,11 +37,11 @@ Official references:
 
 ## Remaining acceptance gates
 
-1. Keep the paper ledger and read-only DEMO/PAPER status panel available; do not imply that the panel is receiving live data.
-2. Do not connect to Quotex unless its current written terms explicitly permit the exact read-only integration and the applicable Pakistan regulatory position is independently cleared.
-3. If a lawful, permitted independent data source is considered later, validate its non-OTC instrument mapping and compare its prices with an independently lawful reference; it must not be represented as an official Quotex feed.
+1. Add the user's Twelve Data API key to the private runtime environment (never commit or paste it into chat), then verify that the optional reference panel retrieves fresh non-OTC Forex candles.
+2. Compare independent reference prices with the teacher/platform screen manually over a representative window, recording differences and timestamps. This does not authorize use of Quotex or establish that the sources match.
+3. Do not connect to Quotex unless its current written terms explicitly permit the exact read-only integration and the applicable Pakistan regulatory position is independently cleared.
 4. Validate expiry, settlement, tie, and payout rules before interpreting paper results. No provider or payout value may be invented.
-5. Add controlled end-to-end tests and a short owner-observed paper session only after a compliant data source and separately approved signal-ready teacher strategy exist.
+5. Add controlled end-to-end tests and a short owner-observed paper session only after a compliant Binary Options data source, explicit platform status, and separately approved signal-ready teacher strategy exist.
 6. Keep live signals, market-open notifications, and any broker integration disabled while provider, legal, strategy, and delivery gates are missing.
 
 ## Interpretation

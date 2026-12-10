@@ -87,3 +87,18 @@ Official references:
 - SECP press release, April 9, 2025: https://www.secp.gov.pk/wp-content/uploads/2025/04/Press-Release-SECP-Cautions-Public-Against-Illegal-Offshore-Trading-and-Investment-Platforms-002.pdf
 
 **Decision:** Do not implement or enable a Quotex connector. Keep the live market provider unset and return NO_SIGNAL until a source is demonstrably permitted for the intended use and the applicable regulatory concerns have been independently resolved. Never label generic FX data as a verified Quotex quote feed. The previously described OTCharts option remains unapproved and must not be used as a shortcut around these gates.
+
+
+## Independent Forex reference source (December 10, 2026)
+
+Twelve Data documents real-time Forex market data and a REST time-series endpoint. Its Basic individual tier advertises real-time Forex data with an 8-credit/minute API quota and 800 API credits/day. Individual plans are for personal/internal use; Basic is not licensed for commercial use. Full WebSocket streaming requires Pro individual or higher; this implementation intentionally uses the REST endpoint and does not require a paid WebSocket plan.
+
+The adapter is an independent reference feed only. It must never be represented as a Quotex quote, a Binary Options market-open status, or evidence that a platform instrument is non-OTC. It is not connected to `market_data`, the signal engine, or paper-trade intake. Manual price comparison and platform/legal clearance remain mandatory.
+
+References:
+- https://twelvedata.com/pricing
+- https://twelvedata.com/docs/websocket/websocket-getting-started
+- https://twelvedata.com/docs/
+- https://support.twelvedata.com/en/articles/5332349-commercial-and-personal-usage
+
+Set `TWELVE_DATA_API_KEY` only as a private environment variable or Codespaces secret. Never commit it, put it in screenshots, or paste it into chat. No paid subscription is required or authorized by this code change; check current plan quotas and permissions before upgrading.

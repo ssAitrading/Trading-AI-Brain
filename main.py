@@ -10,6 +10,7 @@ from market_data import get_market_status
 from platform_providers import SUPPORTED_PLATFORMS, load_selected_platform_provider
 from signal_evaluator import load_signal_evaluator
 from lesson_database import get_signal_ready_strategies
+from twelve_data_reference import ReferenceFeedUnavailable, fetch_reference_candles
 
 from lesson_job_runner import process_lesson_resumable
 from processing_jobs import get_job, initialize_job_store, list_recoverable_jobs
@@ -100,6 +101,52 @@ except Exception:
 st.caption("Selected platform: " + selected_platform)
 st.caption("Live feed: " + provider_message)
 st.caption("Strategy evaluator: " + evaluator_message)
+
+with st.expander("🌍 Independent Forex Reference Feed (Twelve Data)"):
+    st.caption(
+        "Optional reference prices only — NOT a Quotex feed, NOT proof that a "
+        "Quotex instrument is open, and NEVER used to generate Binary Options signals."
+    )
+    reference_symbol = st.text_input(
+        "Forex reference pair",
+        value="EUR/USD",
+        key="twelve_data_reference_symbol",
+    )
+    reference_interval = st.selectbox(
+        "Reference candle interval",
+        options=["1min", "5min", "15min"],
+        key="twelve_data_reference_interval",
+    )
+    if st.button("Fetch independent reference candles", key="fetch_twelve_data_reference"):
+        if not os.environ.get("TWELVE_DATA_API_KEY", "").strip():
+            st.warning(
+                "Twelve Data is not configured. Add TWELVE_DATA_API_KEY as a private "
+                "Codespaces secret/environment variable; never paste the key into chat or source code."
+            )
+        else:
+            try:
+                reference_data = fetch_reference_candles(
+                    symbol=reference_symbol,
+                    interval=reference_interval,
+                    outputsize=20,
+                )
+                st.metric(
+                    "Latest independent reference close",
+                    reference_data["latest_close"],
+                )
+                st.caption(
+                    f"{reference_data['source']} · {reference_data['symbol']} · "
+                    f"{reference_data['interval']} · "
+                    f"{reference_data['latest_timestamp'].isoformat()}"
+                )
+                st.dataframe(reference_data["candles"], use_container_width=True)
+                st.info(
+                    "Reference feed received. This does not verify Quotex prices, "
+                    "binary-option availability, platform open status, or OTC status. "
+                    "Signal generation remains disabled."
+                )
+            except ReferenceFeedUnavailable as reference_error:
+                st.warning("Independent reference feed unavailable: " + str(reference_error))
 
 st.header("📡 Generate Signal")
 analysis_minutes = st.selectbox(

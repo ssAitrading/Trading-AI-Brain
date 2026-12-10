@@ -1876,6 +1876,8 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": rule_text,
                 "confidence_level": "strong",
+                "source_excerpt": rule_text,
+                "start": 4.0, "end": 6.0,
                 "related_frames": [{"path": "frames/source_one.jpg", "timestamp": 5.0}]
             }],
             market_type="binary_options_live"
@@ -1887,6 +1889,8 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": rule_text,
                 "confidence_level": "strong",
+                "source_excerpt": rule_text,
+                "start": 7.0, "end": 9.0,
                 "related_frames": [{"path": "frames/source_two.jpg", "timestamp": 8.0}]
             }],
             market_type="binary_options_live"
@@ -1935,7 +1939,9 @@ class LessonDatabaseTests(unittest.TestCase):
             [],
             [{
                 "rule_text": "Wait for a candle close beyond resistance.",
-                "confidence_level": "strong"
+                "confidence_level": "strong",
+                "source_excerpt": "Wait for a candle close beyond resistance.",
+                "start": 1.0, "end": 2.0
             }],
             market_type="binary_options_live"
         )

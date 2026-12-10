@@ -1267,8 +1267,12 @@ def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
                 evidence = json.loads(evidence_json) if evidence_json else {}
             except (TypeError, json.JSONDecodeError):
                 return False
-            if (not isinstance(evidence, dict)
-                    or not _candidate_evidence_has_complete_source(evidence, video_info)):
+            if not isinstance(evidence, dict):
+                return False
+            # The candidate's extracted teacher sentence is the source excerpt;
+            # retain it explicitly while still requiring finite source times.
+            evidence.setdefault("source_excerpt", rule_text)
+            if not _candidate_evidence_has_complete_source(evidence, video_info):
                 return False
             has_linked_frames = _candidate_evidence_has_frames(evidence)
             if visual_evidence_reviewed is not True and visual_evidence_reviewed is not False:

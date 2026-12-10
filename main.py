@@ -1769,3 +1769,52 @@ else:
                     st.info("Relationship rejected; its evidence was retained.")
                 st.rerun()
         st.divider()
+
+
+# Step 5 — safe paper-trading status panel.
+# This panel is intentionally read-only until a trusted live provider and
+# signal-ready teacher strategy have both been independently validated.
+st.divider()
+st.header("🧪 Step 5 — Demo / Paper Trading")
+st.caption(
+    "Paper-only research ledger. No broker connection, no real funds, "
+    "no automatic orders, and no OTC instruments."
+)
+try:
+    from paper_trading import PaperTradingLedger
+
+    paper_db_path = os.path.join(os.path.dirname(__file__), "paper_trading.db")
+    paper_ledger = PaperTradingLedger(
+        paper_db_path,
+        max_trades_per_day=20,
+        max_daily_loss=5.0,
+        max_consecutive_losses=3,
+        fixed_stake=1.0,
+        max_stake=1.0,
+    )
+    paper_risk = paper_ledger.risk_status()
+    paper_performance = paper_ledger.performance_summary()
+    paper_cols = st.columns(4)
+    paper_cols[0].metric("Paper trades", paper_performance["total_trades"])
+    paper_cols[1].metric("Settled", paper_performance["settled_trades"])
+    paper_cols[2].metric("Pending", paper_performance["pending_trades"])
+    paper_cols[3].metric("Net paper P/L", paper_performance["net_paper_profit"])
+    st.write(
+        "Paper risk controls: fixed stake = 1 unit · maximum 20 trades/day · "
+        "maximum daily paper loss = 5 units · stop after 3 consecutive losses."
+    )
+    if paper_risk["allowed"]:
+        st.success("Paper risk limits are clear. This does not mean live data or signals are ready.")
+    else:
+        st.error("Paper trading is stopped: " + " ".join(paper_risk["reasons"]))
+    st.info(
+        "DEMO STATUS: Signal intake remains disabled until a permitted trusted "
+        "platform feed, approved signal-ready teacher strategy, and end-to-end "
+        "validation are available. No simulated candles are presented as live data."
+    )
+    st.caption(
+        "Paper results are not real-money results and do not establish profitability. "
+        "Settlement prices and platform-specific expiry/payout rules require separate validation."
+    )
+except (ImportError, OSError, ValueError, KeyError, TypeError) as paper_error:
+    st.error(f"Paper-trading status is unavailable; no signal was generated: {paper_error}")

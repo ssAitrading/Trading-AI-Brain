@@ -873,6 +873,8 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "Wait for a confirmed breakout retest.",
                 "confidence_level": "review",
+                "source_excerpt": "Wait for a confirmed breakout retest.",
+                "start": 3.0, "end": 5.0,
                 "related_frames": [{"path": "frames/history.jpg", "timestamp": 4.0}]
             }],
             market_type="binary_options_live",
@@ -905,7 +907,11 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "Wait for a confirmed breakout retest.",
                 "confidence_level": "review",
+                "source_excerpt": "Wait for a confirmed breakout retest.",
+                "start": 3.0, "end": 5.0,
                 "occurrences": [{
+                    "transcript_context": "Wait for a confirmed breakout retest.",
+                    "start": 3.0, "end": 5.0,
                     "related_frames": [{"path": "frames/review.jpg", "timestamp": 4.0}]
                 }]
             }],
@@ -939,7 +945,9 @@ class LessonDatabaseTests(unittest.TestCase):
             }, [],
             [{
                 "rule_text": "Wait for confirmation after a breakout.",
-                "confidence_level": "review"
+                "confidence_level": "review",
+                "source_excerpt": "Wait for confirmation after a breakout.",
+                "start": 1.0, "end": 2.0
             }],
             market_type="binary_options_live",
         )
@@ -968,7 +976,8 @@ class LessonDatabaseTests(unittest.TestCase):
                 "market_type": "binary_options_live",
                 "transcription_review_status": "reviewed_against_audio"
             }, [],
-            [{"rule_text": rule_text, "confidence_level": "review"}], market_type="binary_options_live"
+            [{"rule_text": rule_text, "confidence_level": "review",
+              "source_excerpt": rule_text, "start": 6.0, "end": 8.0}], market_type="binary_options_live"
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
@@ -1021,6 +1030,8 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "Wait for confirmation after a breakout.",
                 "confidence_level": "review",
+                "source_excerpt": "Wait for confirmation after a breakout.",
+                "start": 7.0, "end": 9.0,
                 "related_frames": [{"path": "frames/review.jpg", "timestamp": 8.0}]
             }],
             market_type="binary_options_live",
@@ -1053,6 +1064,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "Wait for a candle close after the breakout.",
                 "confidence_level": "review",
+                "source_excerpt": "Wait for a candle close after the breakout.",
                 "start": 12.0,
                 "end": 15.0,
                 "related_frames": [{"path": "frames/approved.jpg", "timestamp": 13.0}]
@@ -1091,6 +1103,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": rule_text,
                 "confidence_level": "review",
+                "source_excerpt": rule_text,
                 "start": 30.0,
                 "end": 33.0,
                 "related_frames": [{"path": "frames/supporting.jpg", "timestamp": 31.0}]

@@ -12,6 +12,7 @@ from processing_jobs import (
 )
 from resumable_upload import (
     DEFAULT_CHUNK_SIZE,
+    MAX_CHUNK_SIZE,
     UploadError,
     create_upload_session,
     finalize_upload,
@@ -339,7 +340,18 @@ async def upload_status(upload_id: str):
 @app.post("/api/uploads/{upload_id}/chunks/{chunk_index}")
 async def upload_chunk(upload_id: str, chunk_index: int, request: Request):
     try:
-        return receive_upload_chunk(CHUNK_DIR, upload_id, chunk_index, await request.body())
+        content_length = request.headers.get("content-length")
+        if content_length is not None:
+            try:
+                declared_length = int(content_length)
+            except (TypeError, ValueError):
+                raise HTTPException(400, "Invalid chunk Content-Length.")
+            if declared_length <= 0 or declared_length > MAX_CHUNK_SIZE:
+                raise HTTPException(413, "Upload chunks may not exceed 1 MiB.")
+        body = await request.body()
+        if not body or len(body) > MAX_CHUNK_SIZE:
+            raise HTTPException(413, "Upload chunks must be between 1 byte and 1 MiB.")
+        return receive_upload_chunk(CHUNK_DIR, upload_id, chunk_index, body)
     except UploadError as error:
         raise HTTPException(400, str(error))
 

@@ -1,11 +1,15 @@
-> **Current scope — 2026-12-08:** Live Binary Options only; OTC is excluded. This audit's earlier Forex-specific notes are historical and superseded. Current code gates are `binary_options_live`; legacy Forex records remain excluded pending evidence-based re-review. The market-data provider and notification channel are not configured, so live signals/notifications remain disabled.
+> **Current scope — 2026-12-10:** Live Binary Options only; OTC is excluded. Legacy Forex records remain excluded pending evidence-based re-review. No trusted platform quote/status provider or notification delivery channel is configured; therefore real live signal generation and automatic notifications remain disabled.
+>
+> **Latest Step 4 safety-fix branch:** `step-4-safety-fixes`, based on remote commit `3471a30e20ed791bfb326d97d284319a8528036c`. The changes add fail-closed evidence validation, persist explicit signal direction and approval metadata, bind evaluator entry price to the latest validated candle close, enforce upload size/chunk limits, and correct the shared-token upload documentation. Regression validation is pending; do not treat this branch as merge-ready until CI passes and the branch comparison/conflicts are reviewed.
+>
+> **Previously completed acceptance:** GitHub Actions run 1210 passed, and the owner completed a representative 42-minute Quotex video acceptance run with 10/10 processing integrity/coverage checks. These results confirm processing integrity only—not Urdu transcription accuracy, chart-semantic understanding, strategy correctness, live provider readiness, or profitability. No additional long video run is currently required.
 
 # Step 4 — Implementation Audit
 
-**Status:** Build-first implementation is in progress; not yet accepted for merge.
-**Active branch:** `binary-options-live-market` (PR #4).
-**Automated validation:** 445 unit tests passed in GitHub Actions run 1192. The owner also completed the representative 42-minute Quotex video acceptance run: all 10 integrity/coverage checks passed. This confirms processing integrity only, not Urdu transcription accuracy or strategy semantics.
-**Priority:** Finish code-side security review and regression checks. No further long video run is requested unless a specific defect is found.
+**Status:** Safety-fix implementation in progress; not accepted for merge.
+**Working branch:** `step-4-safety-fixes`.
+**Validation:** Earlier CI and real-media acceptance results are historical baselines. New regression tests must pass on this branch before merge.
+**Priority:** Close evidence approval, signal approval, upload-boundary, and documentation gaps; preserve fail-closed live-market behavior.
 
 ## Findings from the current branch
 

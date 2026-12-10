@@ -18,6 +18,8 @@ Finish the code-side video-learning and safety work before asking the owner for 
 8. Keep signal generation disabled unless fresh platform-compatible live quotes, explicit open status, approved evidence-backed strategy, tested evaluator, entry price, and expiry are all available.
 9. Add market-open notification only after a reliable provider, polling service, and user-approved delivery channel are configured.
 
-## Owner acceptance
+## Owner acceptance — completed December 10, 2026
 
-The next owner action is one full video test using the already-uploaded video and the correct audio track. This occurs only after code-side tests/audits are complete. The source media must remain outside Git.
+The owner completed the real-video acceptance run using the already-uploaded Quotex lesson and selected audio track. All 10 pipeline integrity/coverage checks passed. The result and its limitations are recorded in `STEP_4_IMPLEMENTATION_AUDIT.md`.
+
+No further video run is currently requested. Human review of the extracted Urdu audio/chart evidence remains a separate semantic-approval task; no candidate is automatically verified or signal-approved. Continue code-side review and regression testing without asking the owner to repeat the long processing run. Keep all source media and generated review artifacts outside Git.

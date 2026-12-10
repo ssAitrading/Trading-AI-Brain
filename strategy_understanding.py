@@ -536,6 +536,7 @@ def build_strategy_record(candidate, market_type=None, human_verified=False):
     evidence_keys = (
         "start",
         "end",
+        "source_excerpt",
         "source_segment_index",
         "sentence_index",
         "related_frames",

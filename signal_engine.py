@@ -4,6 +4,7 @@ A live quote alone is not a strategy. Signal generation remains disabled until
 teacher rules are explicitly approved and a tested strategy evaluator is wired in.
 """
 import os
+import math
 
 from market_data import LiveMarketUnavailable, _is_finite_number, validate_live_snapshot
 
@@ -121,6 +122,11 @@ def generate_signal(market_data, *, approved_strategy=None, evaluator=None):
     if not _is_finite_number(entry) or entry <= 0:
         return {"status": "NO_SIGNAL",
                 "reason": "Signal is missing a valid positive finite entry price.",
+                "market_type": "binary_options_live"}
+    latest_close = snapshot["candles"][-1]["close"]
+    if not math.isclose(entry, latest_close, rel_tol=1e-9, abs_tol=1e-12):
+        return {"status": "NO_SIGNAL",
+                "reason": "Evaluator entry price does not match the latest validated live candle close.",
                 "market_type": "binary_options_live"}
     return {
         "status": "SIGNAL",

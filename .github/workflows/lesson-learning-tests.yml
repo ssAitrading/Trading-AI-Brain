@@ -9,9 +9,11 @@ on:
       - asr-provider-evaluation
       - step-4-historical-backtesting
       - binary-options-live-market
+      - step-4-safety-fixes
   pull_request:
     branches:
       - main
+      - binary-options-live-market
       - safe-improvements/db-integrity-2026-11-29
 
 jobs:

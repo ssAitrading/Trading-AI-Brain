@@ -1307,6 +1307,13 @@ else:
                     value=approved_strategy.get("action") or "",
                     key=f"signal_action_{approved_item['id']}"
                 )
+                signal_direction = st.selectbox(
+                    "Explicit human-reviewed signal direction",
+                    options=["Select direction", "CALL", "PUT"],
+                    index=0,
+                    key=f"signal_direction_{approved_item['id']}",
+                    help="Select only the direction explicitly supported by the reviewed lesson setup; the bot will not infer it."
+                )
                 signal_expiry_text = st.text_input(
                     "Teacher-approved expiry duration (seconds)",
                     value="",
@@ -1361,6 +1368,7 @@ else:
                         entry_conditions_reviewed=entry_conditions_reviewed,
                         expiry_reviewed=expiry_reviewed,
                         chart_frames_reviewed=chart_frames_reviewed,
+                        signal_direction=signal_direction,
                     ):
                         st.success("Strategy separately approved for signal generation.")
                     else:

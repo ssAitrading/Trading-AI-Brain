@@ -503,9 +503,21 @@ def _save_rule_evidence(cursor, rule_id, lesson_id, rule):
     if cursor.fetchone():
         return False
 
+    occurrences = rule.get("occurrences", [])
+    first_context = ""
+    if isinstance(occurrences, list):
+        first_context = next((
+            item.get("transcript_context", "")
+            for item in occurrences
+            if isinstance(item, dict)
+            and isinstance(item.get("transcript_context"), str)
+            and item.get("transcript_context").strip()
+        ), "")
+    source_excerpt = first_context or rule.get("source_excerpt") or ""
     evidence = {
         "start": rule.get("start"),
         "end": rule.get("end"),
+        "source_excerpt": source_excerpt,
         "source_segment_index": rule.get("source_segment_index"),
         "sentence_index": rule.get("sentence_index"),
         "related_frames": rule.get("related_frames", []),
@@ -706,6 +718,7 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
             evidence = {
                 "start": rule.get("start"),
                 "end": rule.get("end"),
+                "source_excerpt": rule.get("source_excerpt"),
                 "source_segment_index": rule.get("source_segment_index"),
                 "sentence_index": rule.get("sentence_index"),
                 "timestamp_precision": rule.get("timestamp_precision", "unknown"),
@@ -1045,6 +1058,42 @@ def get_pending_rule_candidates():
         connection.close()
 
 
+def _candidate_evidence_has_complete_source(evidence, video_info=None):
+    """Require a checked excerpt and valid source timestamps before any approval."""
+    if not isinstance(evidence, dict):
+        return False
+    occurrences = evidence.get("occurrences")
+    if isinstance(occurrences, list) and occurrences:
+        source_items = occurrences
+    else:
+        source_items = [evidence]
+    duration = None
+    if isinstance(video_info, dict):
+        fps, frame_count = video_info.get("fps"), video_info.get("frames")
+        if (_is_finite_nonnegative_number(fps) and fps > 0
+                and _is_finite_nonnegative_number(frame_count) and frame_count > 0):
+            candidate_duration = frame_count / fps
+            if math.isfinite(candidate_duration):
+                duration = candidate_duration
+    for item in source_items:
+        if not isinstance(item, dict):
+            return False
+        excerpt = (
+            item.get("transcript_context")
+            or item.get("source_excerpt")
+            or item.get("transcript_excerpt")
+            or evidence.get("source_excerpt")
+        )
+        start = item.get("start", evidence.get("start"))
+        end = item.get("end", evidence.get("end"))
+        if not (isinstance(excerpt, str) and excerpt.strip()
+                and _has_valid_source_span({"start": start, "end": end})):
+            return False
+        if duration is not None and end > duration:
+            return False
+    return True
+
+
 def _candidate_evidence_has_frames(evidence):
     """Return whether candidate evidence contains at least one linked chart frame."""
     if not isinstance(evidence, dict):
@@ -1219,9 +1268,14 @@ def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
             try:
                 evidence = json.loads(evidence_json) if evidence_json else {}
             except (TypeError, json.JSONDecodeError):
-                evidence = {}
+                return False
             if not isinstance(evidence, dict):
-                evidence = {}
+                return False
+            # Only source wording captured from transcript context or an
+            # explicitly reviewed excerpt qualifies; never substitute a
+            # normalized strategy label for the teacher's source wording.
+            if not _candidate_evidence_has_complete_source(evidence, video_info):
+                return False
             has_linked_frames = _candidate_evidence_has_frames(evidence)
             if visual_evidence_reviewed is not True and visual_evidence_reviewed is not False:
                 return False
@@ -1768,7 +1822,8 @@ def approve_saved_trading_rule(rule_id, visual_evidence_reviewed=False):
                     evidence = json.loads(row[2]) if row[2] else {}
                 except (TypeError, json.JSONDecodeError):
                     return False
-                if not isinstance(video_info, dict) or not isinstance(evidence, dict):
+                if (not isinstance(video_info, dict) or not isinstance(evidence, dict)
+                        or not _candidate_evidence_has_complete_source(evidence, video_info)):
                     return False
                 if (
                     video_info.get("market_type") != "binary_options_live"
@@ -2199,6 +2254,10 @@ def get_signal_ready_strategies():
             and approval.get("entry_conditions_reviewed") is True
             and approval.get("expiry_reviewed") is True
             and approval.get("chart_frames_reviewed") is True
+            and approval.get("structured_logic_reviewed") is True
+            and isinstance(strategy.get("signal_logic"), dict)
+            and strategy["signal_logic"].get("version") == 1
+            and strategy["signal_logic"].get("direction") in ("CALL", "PUT")
             and strategy.get("parse_status") in ("explicit_conditional", "explicit_until_then")
             and isinstance(strategy.get("condition"), str)
             and bool(strategy["condition"].strip())
@@ -2276,6 +2335,24 @@ def approve_strategy_record(record_id, visual_evidence_reviewed=False):
             source_evidence = structured.get("source_evidence", {})
             if not isinstance(source_evidence, dict):
                 return False
+            # Structured records retain the original transcript occurrence
+            # context. Validate every occurrence and its source span; do not
+            # promote the normalized strategy label into a source excerpt.
+            if not _candidate_evidence_has_complete_source(source_evidence, video_info):
+                return False
+            if not isinstance(source_evidence.get("source_excerpt"), str) or not source_evidence["source_excerpt"].strip():
+                occurrences = source_evidence.get("occurrences", [])
+                if isinstance(occurrences, list):
+                    source_evidence["source_excerpt"] = next((
+                        item.get("transcript_context", "").strip()
+                        for item in occurrences
+                        if isinstance(item, dict)
+                        and isinstance(item.get("transcript_context"), str)
+                        and item.get("transcript_context").strip()
+                    ), "")
+            if not isinstance(source_evidence.get("source_excerpt"), str) or not source_evidence["source_excerpt"].strip():
+                return False
+            structured["source_evidence"] = source_evidence
             # If the source has reliable duration metadata, never approve
             # evidence that points beyond the actual lesson recording.
             if _has_valid_source_span(source_evidence):
@@ -2713,8 +2790,11 @@ def approve_strategy_for_signals(
     entry_conditions_reviewed=False,
     expiry_reviewed=False,
     chart_frames_reviewed=False,
+    signal_direction=None,
 ):
     """Separately approve an already-reviewed strategy for executable signal generation."""
+    if signal_direction not in ("CALL", "PUT"):
+        return False
     if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id <= 0:
         return False
     if isinstance(expiry_seconds, bool) or not isinstance(expiry_seconds, int) or expiry_seconds <= 0:
@@ -2815,12 +2895,14 @@ def approve_strategy_for_signals(
             structured["parse_status"] = "explicit_conditional"
             structured["expiry_seconds"] = expiry_seconds
             structured["signal_approved"] = True
+            structured["signal_logic"] = {"version": 1, "direction": signal_direction}
             structured["signal_approval"] = {
                 "approved_for_signal_generation": True,
                 "source_excerpt_reviewed": True,
                 "entry_conditions_reviewed": True,
                 "expiry_reviewed": True,
                 "chart_frames_reviewed": True,
+                "structured_logic_reviewed": True,
                 "approved_at": datetime.now(timezone.utc).isoformat(),
             }
             cursor.execute("""

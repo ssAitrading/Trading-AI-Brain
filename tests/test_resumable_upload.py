@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from resumable_upload import (
+    MAX_UPLOAD_SIZE_BYTES,
     UploadError,
     create_upload_session,
     finalize_upload,
@@ -28,6 +29,16 @@ class ResumableUploadTests(unittest.TestCase):
             chunk_size=chunk_size,
             expected_sha256=hashlib.sha256(data).hexdigest(),
         ), data
+
+    def test_upload_rejects_size_and_chunk_limit_bypasses(self):
+        with self.assertRaisesRegex(UploadError, "4 GiB"):
+            create_upload_session(
+                self.root, "too-large.mp4", MAX_UPLOAD_SIZE_BYTES + 1
+            )
+        with self.assertRaisesRegex(UploadError, "1 MiB"):
+            create_upload_session(
+                self.root, "oversized-chunk.mp4", 10, chunk_size=1024 * 1024 + 1
+            )
 
     def test_upload_can_resume_using_status_and_missing_chunks(self):
         session, data = self.make_session()

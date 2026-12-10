@@ -20,6 +20,16 @@ def database_connection(database_path):
         connection.close()
 
 
+def reviewed_manual_source_evidence(excerpt="Teacher source wording checked by reviewer."):
+    return {
+        "evidence_type": "manually_reviewed_lesson_observation",
+        "evidence_checked": True,
+        "source_excerpt": excerpt,
+        "start": 1.0,
+        "end": 2.0,
+    }
+
+
 def save_confirmed_binary_options_live_lesson(name, transcript=None, video_info=None, frames=None):
     info = dict(video_info or {})
     info["market_type"] = "binary_options_live"
@@ -873,6 +883,8 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "Wait for a confirmed breakout retest.",
                 "confidence_level": "review",
+                "source_excerpt": "Wait for a confirmed breakout retest.",
+                "start": 3.0, "end": 5.0,
                 "related_frames": [{"path": "frames/history.jpg", "timestamp": 4.0}]
             }],
             market_type="binary_options_live",
@@ -905,7 +917,11 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "Wait for a confirmed breakout retest.",
                 "confidence_level": "review",
+                "source_excerpt": "Wait for a confirmed breakout retest.",
+                "start": 3.0, "end": 5.0,
                 "occurrences": [{
+                    "transcript_context": "Wait for a confirmed breakout retest.",
+                    "start": 3.0, "end": 5.0,
                     "related_frames": [{"path": "frames/review.jpg", "timestamp": 4.0}]
                 }]
             }],
@@ -939,7 +955,9 @@ class LessonDatabaseTests(unittest.TestCase):
             }, [],
             [{
                 "rule_text": "Wait for confirmation after a breakout.",
-                "confidence_level": "review"
+                "confidence_level": "review",
+                "source_excerpt": "Wait for confirmation after a breakout.",
+                "start": 1.0, "end": 2.0
             }],
             market_type="binary_options_live",
         )
@@ -968,7 +986,8 @@ class LessonDatabaseTests(unittest.TestCase):
                 "market_type": "binary_options_live",
                 "transcription_review_status": "reviewed_against_audio"
             }, [],
-            [{"rule_text": rule_text, "confidence_level": "review"}], market_type="binary_options_live"
+            [{"rule_text": rule_text, "confidence_level": "review",
+              "source_excerpt": rule_text, "start": 6.0, "end": 8.0}], market_type="binary_options_live"
         )
         candidate = lesson_database.get_pending_rule_candidates()[0]
 
@@ -1021,6 +1040,8 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "Wait for confirmation after a breakout.",
                 "confidence_level": "review",
+                "source_excerpt": "Wait for confirmation after a breakout.",
+                "start": 7.0, "end": 9.0,
                 "related_frames": [{"path": "frames/review.jpg", "timestamp": 8.0}]
             }],
             market_type="binary_options_live",
@@ -1053,6 +1074,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "Wait for a candle close after the breakout.",
                 "confidence_level": "review",
+                "source_excerpt": "Wait for a candle close after the breakout.",
                 "start": 12.0,
                 "end": 15.0,
                 "related_frames": [{"path": "frames/approved.jpg", "timestamp": 13.0}]
@@ -1091,6 +1113,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": rule_text,
                 "confidence_level": "review",
+                "source_excerpt": rule_text,
                 "start": 30.0,
                 "end": 33.0,
                 "related_frames": [{"path": "frames/supporting.jpg", "timestamp": 31.0}]
@@ -1455,10 +1478,12 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(saved_context["transcript_context"], "")
         self.assertEqual(pending_context["transcript_context"], "")
 
-    def test_review_candidate_approval_survives_malformed_evidence_json(self):
+    def test_review_candidate_with_malformed_evidence_json_fails_closed(self):
         lesson_id = lesson_database.save_lesson_with_rules(
-            "Malformed approval evidence", [], {"market_type": "binary_options_live", "transcription_review_status": "reviewed_against_audio"}, []
-        , [], market_type="binary_options_live")
+            "Malformed approval evidence", [],
+            {"market_type": "binary_options_live",
+             "transcription_review_status": "reviewed_against_audio"}, [],
+            [], market_type="binary_options_live")
         rule_text = "Wait for confirmation after a breakout."
         with database_connection(self.database_path) as connection:
             cursor = connection.cursor()
@@ -1467,33 +1492,18 @@ class LessonDatabaseTests(unittest.TestCase):
                 (source_lesson_id, rule_text, normalized_text, evidence_json)
                 VALUES (?, ?, ?, ?)
             """, (
-                lesson_id,
-                rule_text,
-                " ".join(rule_text.casefold().split()),
-                "{invalid-json"
+                lesson_id, rule_text,
+                " ".join(rule_text.casefold().split()), "{invalid-json"
             ))
             candidate_id = cursor.lastrowid
 
-        approved = lesson_database.approve_review_candidate(candidate_id)
-        saved_evidence = lesson_database.get_trading_rule_evidence(1)
-
-        self.assertTrue(approved)
-        self.assertEqual(len(saved_evidence), 1)
-        self.assertEqual(saved_evidence[0]["evidence"], {
-            "start": None,
-            "end": None,
-            "source_segment_index": None,
-            "sentence_index": None,
-            "related_frames": [],
-            "occurrences": [],
-            "review_attestation": {
-                "audio_checked_against_source": True,
-                "linked_chart_frames_checked": False,
-                "visual_evidence_status": "no_linked_chart_frames"
-            },
-            "evidence_type": "lesson_evidence"
-        })
-        self.assertEqual(lesson_database.get_pending_rule_candidates(), [])
+        self.assertFalse(lesson_database.approve_review_candidate(candidate_id))
+        self.assertEqual(len(lesson_database.get_pending_rule_candidates()), 1)
+        with database_connection(self.database_path) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM trading_rules").fetchone()[0],
+                0
+            )
 
     def test_malformed_transcription_diagnostics_are_normalized(self):
         lesson_database.save_lesson_with_rules(
@@ -1621,6 +1631,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "On 15m trend, wait for breakout and retest at support.",
                 "confidence_level": "review",
+                "source_excerpt": "Breakout and retest on 15m at support.",
                 "start": 10.0,
                 "end": 15.0,
                 "source_segment_index": 0,
@@ -1660,6 +1671,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "Wait for a confirmed breakout retest before entering.",
                 "confidence_level": "review",
+                "source_excerpt": "Teacher explains the confirmed breakout retest before entering.",
                 "start": 2.0,
                 "end": 5.0,
                 "related_frames": [{"path": frame_path, "timestamp": 3.0}]
@@ -1697,6 +1709,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "entry_conditions_reviewed": True,
             "expiry_reviewed": True,
             "chart_frames_reviewed": True,
+            "signal_direction": "CALL",
         }
         self.assertFalse(lesson_database.approve_strategy_for_signals(
             **{**arguments, "expiry_seconds": 0}
@@ -1716,6 +1729,8 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertTrue(signal_ready["signal_approval"]["source_excerpt_reviewed"])
         self.assertTrue(signal_ready["signal_approval"]["entry_conditions_reviewed"])
         self.assertTrue(signal_ready["signal_approval"]["expiry_reviewed"])
+        self.assertTrue(signal_ready["signal_approval"]["structured_logic_reviewed"])
+        self.assertEqual(signal_ready["signal_logic"], {"version": 1, "direction": "CALL"})
 
         self.assertTrue(lesson_database.revoke_strategy_signal_approval(pending["id"]))
         revoked = lesson_database.get_strategy_records("approved")[0]["strategy"]
@@ -1731,6 +1746,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "Wait for a confirmed breakout retest.",
                 "confidence_level": "review",
+                "source_excerpt": "Teacher explains the confirmed breakout retest.",
                 "start": 2.0,
                 "end": 5.0,
                 "related_frames": [{"path": "frames/setup.jpg", "timestamp": 3.0}]
@@ -1757,6 +1773,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "If price reaches support, wait for confirmation.",
                 "confidence_level": "strong",
+                "source_excerpt": "If price reaches support, wait for confirmation.",
                 "start": 3.0,
                 "end": 6.0
             }],
@@ -1785,6 +1802,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "Wait for a confirmed retest before entering.",
                 "confidence_level": "strong",
+                "source_excerpt": "Wait for a confirmed retest before entering.",
                 "start": 3.0,
                 "end": 6.0,
                 "related_frames": [{"path": "frames/strong.jpg", "timestamp": 4.0}]
@@ -1808,6 +1826,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": rule_text,
                 "confidence_level": "strong",
+                "source_excerpt": rule_text,
                 "start": 3.0,
                 "end": 6.0,
                 "related_frames": [{"path": "frames/first_strong.jpg", "timestamp": 4.0}]
@@ -1821,6 +1840,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": rule_text,
                 "confidence_level": "strong",
+                "source_excerpt": rule_text,
                 "start": 8.0,
                 "end": 11.0
             }],
@@ -1863,6 +1883,8 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": rule_text,
                 "confidence_level": "strong",
+                "source_excerpt": rule_text,
+                "start": 4.0, "end": 6.0,
                 "related_frames": [{"path": "frames/source_one.jpg", "timestamp": 5.0}]
             }],
             market_type="binary_options_live"
@@ -1874,6 +1896,8 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": rule_text,
                 "confidence_level": "strong",
+                "source_excerpt": rule_text,
+                "start": 7.0, "end": 9.0,
                 "related_frames": [{"path": "frames/source_two.jpg", "timestamp": 8.0}]
             }],
             market_type="binary_options_live"
@@ -1922,7 +1946,9 @@ class LessonDatabaseTests(unittest.TestCase):
             [],
             [{
                 "rule_text": "Wait for a candle close beyond resistance.",
-                "confidence_level": "strong"
+                "confidence_level": "strong",
+                "source_excerpt": "Wait for a candle close beyond resistance.",
+                "start": 1.0, "end": 2.0
             }],
             market_type="binary_options_live"
         )
@@ -2152,7 +2178,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
-            "source_evidence": {}
+            "source_evidence": reviewed_manual_source_evidence()
         }
         first_id = lesson_database.save_strategy_record(dict(
             base_record, source_rule_text="Support holds before reversal."
@@ -2202,12 +2228,12 @@ class LessonDatabaseTests(unittest.TestCase):
         beyond_id = lesson_database.save_strategy_record(dict(
             base_record,
             source_rule_text="Evidence extends beyond source duration.",
-            source_evidence={"start": 1.0, "end": 4.01},
+            source_evidence={"start": 1.0, "end": 4.01, "source_excerpt": "Evidence extends beyond source duration."},
         ))
         boundary_id = lesson_database.save_strategy_record(dict(
             base_record,
             source_rule_text="Evidence ends at source duration.",
-            source_evidence={"start": 1.0, "end": 4.0},
+            source_evidence={"start": 1.0, "end": 4.0, "source_excerpt": "Evidence ends at source duration."},
         ))
 
         self.assertFalse(lesson_database.approve_strategy_record(beyond_id))
@@ -2270,7 +2296,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
-            "source_evidence": {},
+            "source_evidence": reviewed_manual_source_evidence(),
         }
         first_id = lesson_database.save_strategy_record(dict(
             base_record, source_rule_text="First duration-checked strategy."
@@ -2307,7 +2333,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
-            "source_evidence": {}
+            "source_evidence": reviewed_manual_source_evidence()
         }
         first_id = lesson_database.save_strategy_record(dict(
             base_record, source_rule_text="First verified strategy."
@@ -2436,7 +2462,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
-            "source_evidence": {}
+            "source_evidence": reviewed_manual_source_evidence()
         }
         first_id = lesson_database.save_strategy_record(dict(
             base_record, source_rule_text="First approved strategy."
@@ -2491,7 +2517,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
-            "source_evidence": {}
+            "source_evidence": reviewed_manual_source_evidence()
         }
         first_id = lesson_database.save_strategy_record(dict(
             base_record, source_rule_text="First strategy."
@@ -2542,7 +2568,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
-            "source_evidence": {}
+            "source_evidence": reviewed_manual_source_evidence()
         })
 
         self.assertTrue(lesson_database.approve_strategy_record(record_id))
@@ -2717,7 +2743,7 @@ class LessonDatabaseTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "eligible_for_strategy_learning": True,
             "human_verified": False,
-            "source_evidence": {"evidence_type": "manual", "evidence_checked": True}
+            "source_evidence": reviewed_manual_source_evidence()
         }
         first_id = lesson_database.save_strategy_record(dict(
             base, source_rule_text="Live Binary Options support reaction."

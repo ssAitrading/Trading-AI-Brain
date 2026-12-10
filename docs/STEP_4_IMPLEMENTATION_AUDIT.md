@@ -420,3 +420,20 @@ The previously supplied `strategy_audio_review.zip` was located and its contents
 
 Latest code and documentation verification: **402 unit tests passed** on commit `e756b83c5566cb8387a88e387ec806aedda824c7` (push run `48264001988`). This verifies the automated suite only; it does not complete teacher-audio/chart review, select a live provider, or enable live signals.
 
+
+
+## Latest resumable Binary Options teacher-video acceptance — December 10, 2026
+
+The owner completed a second real-video acceptance run on the approximately 42-minute Quotex candlestick-psychology lesson using audio track index 0.
+
+- Processing Job ID: `e95912a09c1c4441824dc99fdcfdeea4`.
+- All seven durable processing stages completed.
+- Acceptance harness: **10/10 integrity and coverage checks passed**.
+- Video/audio duration: 2,533.00 / 2,533.06 seconds.
+- Transcript: 733 timestamped segments; extracted chart frames: 525.
+- Extracted rule items: 29 total — 1 strong candidate stored with `verified=0`, plus 28 review candidates. None is approved for signal generation by this test.
+- Artifacts remain in the owner's Codespaces workspace under `resumable_lesson_acceptance_z8wfnjoo`; no video or media artifacts were committed.
+
+**What this proves:** durable processing, transcript timestamp/coverage integrity, frame-file/timestamp integrity, evidence-link presence, and completed database/artifact integrity. It does not prove Urdu transcription accuracy, teacher-intent interpretation, chart semantics, candidate correctness, strategy profitability, or signal readiness. Audio and chart evidence still require human review.
+
+**Current remaining blockers:** no trusted platform-specific live quote/status provider is configured; no teacher strategy has completed the separate signal-approval workflow; no production notification channel is configured. The Generate Signal UI therefore remains deliberately disabled and the signal engine remains fail-closed. The next project work is code-side review and tests; do not ask the owner to run another video test until a specific gap is demonstrated.

@@ -34,6 +34,18 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
             ],
         }
 
+    def test_upload_auth_requires_long_configured_token_and_exact_match(self):
+        self.assertFalse(upload_server._is_upload_authorized("", "x" * 40))
+        self.assertFalse(upload_server._is_upload_authorized("short", "short"))
+        self.assertFalse(upload_server._is_upload_authorized("a" * 40, "b" * 40))
+        self.assertTrue(upload_server._is_upload_authorized("a" * 40, "a" * 40))
+
+    def test_upload_page_uses_tab_scoped_token_and_never_local_storage_for_secret(self):
+        self.assertIn("TRADING_AI_UPLOAD_TOKEN", upload_server.PAGE)
+        self.assertIn("sessionStorage", upload_server.PAGE)
+        self.assertIn("X-Upload-Token", upload_server.PAGE)
+        self.assertNotIn('localStorage.setItem("trading-ai-upload-token"', upload_server.PAGE)
+
     def test_upload_page_explains_resume_and_supports_clearing_job_id(self):
         self.assertIn("same original video", upload_server.PAGE)
         self.assertIn("clearProcessingJob", upload_server.PAGE)

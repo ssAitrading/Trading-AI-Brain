@@ -1631,6 +1631,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "On 15m trend, wait for breakout and retest at support.",
                 "confidence_level": "review",
+                "source_excerpt": "Breakout and retest on 15m at support.",
                 "start": 10.0,
                 "end": 15.0,
                 "source_segment_index": 0,
@@ -1670,6 +1671,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "Wait for a confirmed breakout retest before entering.",
                 "confidence_level": "review",
+                "source_excerpt": "Teacher explains the confirmed breakout retest before entering.",
                 "start": 2.0,
                 "end": 5.0,
                 "related_frames": [{"path": frame_path, "timestamp": 3.0}]
@@ -1744,6 +1746,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "Wait for a confirmed breakout retest.",
                 "confidence_level": "review",
+                "source_excerpt": "Teacher explains the confirmed breakout retest.",
                 "start": 2.0,
                 "end": 5.0,
                 "related_frames": [{"path": "frames/setup.jpg", "timestamp": 3.0}]
@@ -1770,6 +1773,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "If price reaches support, wait for confirmation.",
                 "confidence_level": "strong",
+                "source_excerpt": "If price reaches support, wait for confirmation.",
                 "start": 3.0,
                 "end": 6.0
             }],
@@ -1798,6 +1802,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": "Wait for a confirmed retest before entering.",
                 "confidence_level": "strong",
+                "source_excerpt": "Wait for a confirmed retest before entering.",
                 "start": 3.0,
                 "end": 6.0,
                 "related_frames": [{"path": "frames/strong.jpg", "timestamp": 4.0}]
@@ -1821,6 +1826,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": rule_text,
                 "confidence_level": "strong",
+                "source_excerpt": rule_text,
                 "start": 3.0,
                 "end": 6.0,
                 "related_frames": [{"path": "frames/first_strong.jpg", "timestamp": 4.0}]
@@ -1834,6 +1840,7 @@ class LessonDatabaseTests(unittest.TestCase):
             [{
                 "rule_text": rule_text,
                 "confidence_level": "strong",
+                "source_excerpt": rule_text,
                 "start": 8.0,
                 "end": 11.0
             }],
@@ -2221,12 +2228,12 @@ class LessonDatabaseTests(unittest.TestCase):
         beyond_id = lesson_database.save_strategy_record(dict(
             base_record,
             source_rule_text="Evidence extends beyond source duration.",
-            source_evidence={"start": 1.0, "end": 4.01},
+            source_evidence={"start": 1.0, "end": 4.01, "source_excerpt": "Evidence extends beyond source duration."},
         ))
         boundary_id = lesson_database.save_strategy_record(dict(
             base_record,
             source_rule_text="Evidence ends at source duration.",
-            source_evidence={"start": 1.0, "end": 4.0},
+            source_evidence={"start": 1.0, "end": 4.0, "source_excerpt": "Evidence ends at source duration."},
         ))
 
         self.assertFalse(lesson_database.approve_strategy_record(beyond_id))

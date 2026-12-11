@@ -21,10 +21,14 @@ class ReferenceFeedUnavailable(RuntimeError):
 SUPPORTED_INTERVALS = {"1min": 60, "5min": 300, "15min": 900}
 CURRENCY_CODES = frozenset("USD EUR GBP JPY CHF CAD AUD NZD CNY HKD SGD INR MXN BRL ZAR TRY SEK NOK DKK PLN CZK HUF ILS KRW THB MYR IDR PHP AED SAR QAR KWD BHD OMR EGP RUB CNH".split())
 
-def is_forex_pair(value):
-    if not isinstance(value, str): return False
+def normalize_forex_pair(value):
+    if not isinstance(value, str): return None
     compact = value.strip().upper().replace("/", "").replace("-", "").replace("_", "")
-    return len(compact) == 6 and compact[:3] in CURRENCY_CODES and compact[3:] in CURRENCY_CODES and compact[:3] != compact[3:]
+    if len(compact) != 6 or compact[:3] not in CURRENCY_CODES or compact[3:] not in CURRENCY_CODES or compact[:3] == compact[3:]: return None
+    return compact[:3] + "/" + compact[3:]
+
+def is_forex_pair(value):
+    return normalize_forex_pair(value) is not None
 
 API_URL = "https://api.twelvedata.com/time_series"
 
@@ -86,7 +90,7 @@ def fetch_reference_candles(
         raise ReferenceFeedUnavailable("Reference request timeout must be positive.")
 
     params = urlencode({
-        "symbol": symbol.strip().upper().replace("-", "/").replace("_", "/"),
+        "symbol": normalize_forex_pair(symbol),
         "interval": interval,
         "outputsize": outputsize,
         "timezone": "UTC",
@@ -117,7 +121,7 @@ def fetch_reference_candles(
     if not isinstance(meta, dict) or not isinstance(values, list) or len(values) < 2:
         raise ReferenceFeedUnavailable("Twelve Data returned incomplete reference candle data.")
     returned_symbol = meta.get("symbol")
-    if not isinstance(returned_symbol, str) or returned_symbol.casefold().replace("-", "/").replace("_", "/") != symbol.strip().casefold().replace("-", "/").replace("_", "/"):
+    if not isinstance(returned_symbol, str) or normalize_forex_pair(returned_symbol) != normalize_forex_pair(symbol):
         raise ReferenceFeedUnavailable("Twelve Data returned a different Forex symbol.")
 
     candles = []

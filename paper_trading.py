@@ -3,7 +3,7 @@
 No broker connectivity, order placement, or real-money functionality exists.
 """
 from __future__ import annotations
-import json, math, re, sqlite3
+import json, math, sqlite3
 from datetime import datetime, timezone
 
 CURRENCIES = frozenset("USD EUR GBP JPY CHF CAD AUD NZD CNY HKD SGD INR MXN BRL ZAR TRY SEK NOK DKK PLN CZK HUF ILS KRW THB MYR IDR PHP AED SAR QAR KWD BHD OMR EGP RUB CNH".split())
@@ -97,7 +97,9 @@ class PaperTradingLedger:
         if not isinstance(platform,str) or platform.casefold().strip() not in PLATFORMS: raise PaperTradingError("A supported platform identity is required.")
         if platform.casefold().strip()=="quotex": raise PaperTradingError("Quotex paper intake is disabled pending compliance clearance.")
         if not _is_forex_pair(instrument): raise PaperTradingError("Only valid Forex currency pairs are permitted.")
-        if signal.get("platform") != platform or signal.get("instrument","").upper().replace("-","/") != instrument.upper().replace("-","/"):
+        if (signal.get("platform") != platform or not isinstance(signal.get("instrument"), str)
+                or signal["instrument"].upper().replace("-", "/").replace("_", "/")
+                != instrument.upper().replace("-", "/").replace("_", "/")):
             raise PaperTradingError("Signal platform and instrument must exactly match the paper-trade request.")
         entry=_number(signal.get("entry_price"),"entry_price")
         expiry=signal.get("expiry_seconds")

@@ -12,7 +12,7 @@ class LiveMarketUnavailable(RuntimeError):
     """Raised when verified live Binary Options market data is unavailable."""
 
 
-SUPPORTED_PLATFORMS = {"quotex", "pocket option", "binomo", "olymp trade", "iq option"}
+SUPPORTED_PLATFORMS = {"pocket option", "binomo", "olymp trade", "iq option"}
 SUPPORTED_CANDLE_INTERVALS = {60, 300, 900}
 CURRENCY_CODES = frozenset("USD EUR GBP JPY CHF CAD AUD NZD CNY HKD SGD INR MXN BRL ZAR TRY SEK NOK DKK PLN CZK HUF ILS KRW THB MYR IDR PHP AED SAR QAR KWD BHD OMR EGP RUB CNH".split())
 
@@ -72,7 +72,7 @@ def validate_live_snapshot(snapshot, *, now=None, max_age_seconds=10):
         raise LiveMarketUnavailable("A named market-data provider is required.")
     platform = snapshot.get("platform")
     if not isinstance(platform, str) or platform.casefold().strip() not in SUPPORTED_PLATFORMS:
-        raise LiveMarketUnavailable("A supported Binary Options platform must be identified.")
+        raise LiveMarketUnavailable("A supported, compliance-cleared Binary Options platform must be identified; Quotex is disabled.")
     if not is_forex_pair(snapshot.get("instrument")):
         raise LiveMarketUnavailable("Only valid six-letter Forex currency pairs are allowed; OTC and non-Forex instruments are prohibited.")
     timestamp = _parse_timestamp(snapshot.get("timestamp"), "Live quote")

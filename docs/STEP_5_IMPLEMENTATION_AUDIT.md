@@ -1,6 +1,6 @@
 # Step 5 — Demo and Paper Trading
 
-**Status (December 11, 2026):** Paper-trading core and read-only status panel are implemented. A Step 5 safety-hardening change is under review in PR #9; it has not yet passed CI or been merged. Step 5 is **not operationally complete**: Quotex was selected as the first platform, but a compliant, trusted live-data path is not available for activation. No real-money or broker execution.
+**Status (December 11, 2026):** Paper-trading core and read-only status panel are implemented. PR #9, “Harden Step 5 Forex paper-trading safeguards,” was merged in commit `69e033f93c8c9a00a055d4734a3c64a41e67f1c6`. GitHub Actions run #1268 passed compilation and all **471 unit tests**. Step 5 is **not operationally complete**: no compliant, trusted platform-compatible live-data path is available for activation, and the Quotex adapter remains deliberately disabled. No real-money or broker execution.
 
 ## Scope and safety
 

@@ -207,22 +207,6 @@ with st.expander("🌍 Independent Forex Reference Feed (Twelve Data)"):
             except ReferenceFeedUnavailable as reference_error:
                 st.warning("Independent reference feed unavailable: " + str(reference_error))
 
-st.header("📡 Generate Signal")
-analysis_minutes = st.selectbox(
-    "Analysis duration",
-    options=[5, 10, 15],
-    format_func=lambda minutes: f"{minutes} minutes",
-)
-st.button(
-    "Generate Signal",
-    disabled=True,
-    help="Remains locked until a trusted platform feed, approved strategy, evaluator, and end-to-end tests are validated.",
-)
-st.caption(
-    f"Selected analysis duration: {analysis_minutes} minutes. "
-    "No simulated signals are generated. The bot never places orders."
-)
-
 st.divider()
 
 st.header("🎥 Teacher Lesson Upload")

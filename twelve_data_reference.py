@@ -19,6 +19,13 @@ class ReferenceFeedUnavailable(RuntimeError):
 
 
 SUPPORTED_INTERVALS = {"1min": 60, "5min": 300, "15min": 900}
+CURRENCY_CODES = frozenset("USD EUR GBP JPY CHF CAD AUD NZD CNY HKD SGD INR MXN BRL ZAR TRY SEK NOK DKK PLN CZK HUF ILS KRW THB MYR IDR PHP AED SAR QAR KWD BHD OMR EGP RUB CNH".split())
+
+def is_forex_pair(value):
+    if not isinstance(value, str): return False
+    compact = value.strip().upper().replace("/", "").replace("-", "").replace("_", "")
+    return len(compact) == 6 and compact[:3] in CURRENCY_CODES and compact[3:] in CURRENCY_CODES and compact[:3] != compact[3:]
+
 API_URL = "https://api.twelvedata.com/time_series"
 
 
@@ -67,8 +74,8 @@ def fetch_reference_candles(
     key = api_key if api_key is not None else os.environ.get("TWELVE_DATA_API_KEY")
     if not isinstance(key, str) or not key.strip():
         raise ReferenceFeedUnavailable("Twelve Data API key is not configured.")
-    if not isinstance(symbol, str) or not symbol.strip() or "otc" in symbol.casefold():
-        raise ReferenceFeedUnavailable("A valid non-OTC Forex reference symbol is required.")
+    if not is_forex_pair(symbol):
+        raise ReferenceFeedUnavailable("Only valid Forex currency pairs are allowed; OTC and non-Forex symbols are prohibited.")
     if interval not in SUPPORTED_INTERVALS:
         raise ReferenceFeedUnavailable("Only 1min, 5min, and 15min reference intervals are supported.")
     if type(outputsize) is not int or not 2 <= outputsize <= 5000:
@@ -79,7 +86,7 @@ def fetch_reference_candles(
         raise ReferenceFeedUnavailable("Reference request timeout must be positive.")
 
     params = urlencode({
-        "symbol": symbol.strip(),
+        "symbol": symbol.strip().upper().replace("-", "/").replace("_", "/"),
         "interval": interval,
         "outputsize": outputsize,
         "timezone": "UTC",
@@ -110,7 +117,7 @@ def fetch_reference_candles(
     if not isinstance(meta, dict) or not isinstance(values, list) or len(values) < 2:
         raise ReferenceFeedUnavailable("Twelve Data returned incomplete reference candle data.")
     returned_symbol = meta.get("symbol")
-    if not isinstance(returned_symbol, str) or returned_symbol.casefold() != symbol.strip().casefold():
+    if not isinstance(returned_symbol, str) or returned_symbol.casefold().replace("-", "/").replace("_", "/") != symbol.strip().casefold().replace("-", "/").replace("_", "/"):
         raise ReferenceFeedUnavailable("Twelve Data returned a different Forex symbol.")
 
     candles = []

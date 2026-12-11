@@ -64,6 +64,12 @@ class TwelveDataReferenceTests(unittest.TestCase):
                 fetch_reference_candles("test-secret", symbol="EUR/USD-OTC", now=self.now)
             mocked.assert_not_called()
 
+    def test_non_forex_and_malformed_pairs_rejected(self):
+        for symbol in ("BTC/USD", "EUR", "EUR/EUR", "EUR/USD-OTC", "EUR/USDX"):
+            with self.subTest(symbol=symbol):
+                with self.assertRaises(ReferenceFeedUnavailable):
+                    fetch_reference_candles("test-secret", symbol=symbol, now=self.now)
+
     def test_unsupported_interval_and_bad_output_size_rejected(self):
         with self.assertRaises(ReferenceFeedUnavailable):
             fetch_reference_candles("test-secret", interval="30sec", now=self.now)

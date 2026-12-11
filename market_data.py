@@ -14,6 +14,13 @@ class LiveMarketUnavailable(RuntimeError):
 
 SUPPORTED_PLATFORMS = {"quotex", "pocket option", "binomo", "olymp trade", "iq option"}
 SUPPORTED_CANDLE_INTERVALS = {60, 300, 900}
+CURRENCY_CODES = frozenset("USD EUR GBP JPY CHF CAD AUD NZD CNY HKD SGD INR MXN BRL ZAR TRY SEK NOK DKK PLN CZK HUF ILS KRW THB MYR IDR PHP AED SAR QAR KWD BHD OMR EGP RUB CNH".split())
+
+def is_forex_pair(value):
+    if not isinstance(value, str): return False
+    compact = value.strip().upper().replace("/", "").replace("-", "").replace("_", "")
+    return len(compact) == 6 and compact[:3] in CURRENCY_CODES and compact[3:] in CURRENCY_CODES and compact[:3] != compact[3:]
+
 
 
 def _utc_now():
@@ -66,10 +73,8 @@ def validate_live_snapshot(snapshot, *, now=None, max_age_seconds=10):
     platform = snapshot.get("platform")
     if not isinstance(platform, str) or platform.casefold().strip() not in SUPPORTED_PLATFORMS:
         raise LiveMarketUnavailable("A supported Binary Options platform must be identified.")
-    if not isinstance(snapshot.get("instrument"), str) or not snapshot["instrument"].strip():
-        raise LiveMarketUnavailable("A specific live instrument is required.")
-    if "otc" in snapshot["instrument"].casefold():
-        raise LiveMarketUnavailable("OTC instruments are prohibited, regardless of their label.")
+    if not is_forex_pair(snapshot.get("instrument")):
+        raise LiveMarketUnavailable("Only valid six-letter Forex currency pairs are allowed; OTC and non-Forex instruments are prohibited.")
     timestamp = _parse_timestamp(snapshot.get("timestamp"), "Live quote")
     current = _utc_now() if now is None else now
     if not isinstance(current, datetime) or current.tzinfo is None or current.utcoffset() is None:

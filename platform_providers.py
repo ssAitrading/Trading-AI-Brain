@@ -26,6 +26,9 @@ def load_selected_platform_provider(platform, config=None):
     """
     if platform not in SUPPORTED_PLATFORMS:
         return None, "Unsupported platform selection."
+    if platform.casefold() == "quotex":
+        return None, ("Quotex integration is disabled: platform terms prohibit automated trading software "
+                      "and Pakistan regulatory concerns remain unresolved. No workaround or unofficial adapter is permitted.")
     if config is None:
         raw = os.environ.get("TRADING_AI_LIVE_PROVIDERS", "")
         if not raw.strip():

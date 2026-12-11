@@ -23,7 +23,7 @@ class LiveMarketGateTests(unittest.TestCase):
             "is_otc": False,
             "market_open": True,
             "provider": "test-feed",
-            "platform": "Quotex",
+            "platform": "Pocket Option",
             "instrument": "EUR/USD",
             "timestamp": datetime.now(timezone.utc),
             "candle_interval_seconds": 60,
@@ -46,6 +46,14 @@ class LiveMarketGateTests(unittest.TestCase):
             with self.subTest(updates=updates):
                 with self.assertRaises(LiveMarketUnavailable):
                     validate_live_snapshot(self.snapshot(**updates))
+
+    def test_non_forex_and_quotex_snapshots_are_rejected(self):
+        for instrument in ("BTC/USD", "XAU/USD", "EUR/USD-OTC", "EUR/EUR", "EUR"):
+            with self.subTest(instrument=instrument):
+                with self.assertRaises(LiveMarketUnavailable):
+                    validate_live_snapshot(self.snapshot(instrument=instrument))
+        with self.assertRaises(LiveMarketUnavailable):
+            validate_live_snapshot(self.snapshot(platform="Quotex"))
 
     def test_market_status_distinguishes_explicitly_closed_from_unavailable(self):
         closed = self.snapshot(market_open=False)

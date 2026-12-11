@@ -138,6 +138,9 @@ def generate_signal(market_data, *, approved_strategy=None, evaluator=None):
         "entry_price": entry,
         "expiry_seconds": expiry,
         "timestamp": snapshot["timestamp"].isoformat(),
+        "is_otc": False,
+        "source_evidence_approved": True,
+        "strategy_approved": True,
     }
 
 

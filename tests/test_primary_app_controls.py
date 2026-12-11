@@ -1,0 +1,21 @@
+import unittest
+from pathlib import Path
+
+
+class PrimaryAppControlTests(unittest.TestCase):
+    def test_primary_app_uses_one_selected_platform_feed(self):
+        source = Path("main.py").read_text(encoding="utf-8")
+        self.assertIn("SUPPORTED_PLATFORMS", source)
+        self.assertIn('load_selected_platform_provider(selected_platform)', source)
+        self.assertIn("get_market_status(provider=live_provider)", source)
+
+    def test_primary_app_exposes_timed_signal_choices_but_keeps_generation_locked(self):
+        source = Path("main.py").read_text(encoding="utf-8")
+        self.assertIn("options=[5, 10, 15]", source)
+        self.assertIn('"Generate Signal"', source)
+        self.assertIn("disabled=True", source)
+        self.assertIn("No simulated signals are generated", source)
+
+
+if __name__ == "__main__":
+    unittest.main()

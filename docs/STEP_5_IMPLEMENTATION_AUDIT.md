@@ -47,3 +47,16 @@ Official references:
 ## Interpretation
 
 Paper results are operational/research evidence only. They do not demonstrate profitability, future performance, or readiness for real-money trading.
+
+## Step 1 code-audit updates — December 11, 2026
+
+PR #10 adds the following reviewed code-side corrections on the development branch:
+
+- The primary Streamlit app now calls the existing timed signal-session workflow instead of presenting a permanently disabled Generate Signal button. The control remains disabled unless the selected market is verified open, a provider and evaluator are callable, and a signal-ready teacher strategy is selected.
+- The signal session still validates each live sample throughout the full selected 5/10/15-minute window. Any stale, OTC, changed-instrument, or disconnected feed returns NO_SIGNAL.
+- The app displays a generated CALL/PUT as a manual decision only; it does not place orders or automatically submit trades.
+- Removed the obsolete duplicate, permanently disabled Generate Signal panel.
+- Paper-trade settlement now rejects future-dated settlement timestamps.
+- Regression coverage added for future settlement rejection and the primary signal UI readiness gates.
+
+GitHub Actions run #1272 passed compilation and all **472 unit tests**. This verifies code and mocked test paths only; it does not activate Quotex, approve a data provider, approve teacher strategies, or establish trading performance. PR #10 remains open pending the wider project audit; do not merge it separately before the agreed integration review.

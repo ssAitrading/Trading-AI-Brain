@@ -9,6 +9,7 @@ from video_processor import list_audio_tracks
 from market_data import get_market_status
 from platform_providers import SUPPORTED_PLATFORMS, load_selected_platform_provider
 from signal_evaluator import load_signal_evaluator
+from signal_session import generate_signal_over_window
 from lesson_database import get_signal_ready_strategies
 from twelve_data_reference import ReferenceFeedUnavailable, fetch_reference_candles
 
@@ -102,6 +103,64 @@ st.caption("Selected platform: " + selected_platform)
 st.caption("Live feed: " + provider_message)
 st.caption("Strategy evaluator: " + evaluator_message)
 
+st.header("📡 Generate Signal")
+analysis_minutes = st.selectbox(
+    "Analysis duration",
+    options=[5, 10, 15],
+    format_func=lambda minutes: f"{minutes} minutes",
+)
+selected_strategy_index = None
+if signal_ready_strategies:
+    selected_strategy_index = st.selectbox(
+        "Approved teacher strategy",
+        options=list(range(len(signal_ready_strategies))),
+        format_func=lambda index: (
+            f"Strategy #{signal_ready_strategies[index].get('id')} — "
+            f"{signal_ready_strategies[index].get('strategy', {}).get('condition', 'Reviewed strategy')}"
+        ),
+    )
+else:
+    st.info("No signal-ready teacher strategy is approved yet.")
+
+signal_controls_ready = (
+    market_status.get("market_open") is True
+    and callable(live_provider)
+    and callable(signal_evaluator)
+    and selected_strategy_index is not None
+)
+if st.button("Generate Signal", disabled=not signal_controls_ready):
+    selected_strategy = signal_ready_strategies[selected_strategy_index]
+    with st.spinner(
+        f"Collecting live market observations for {analysis_minutes} minutes..."
+    ):
+        signal_result = generate_signal_over_window(
+            live_provider,
+            approved_strategy=selected_strategy,
+            evaluator=signal_evaluator,
+            analysis_minutes=analysis_minutes,
+        )
+    if signal_result.get("status") == "SIGNAL":
+        st.success(
+            f"{signal_result['direction']} · {signal_result['instrument']} · "
+            f"Entry {signal_result['entry_price']} · "
+            f"Expiry {signal_result['expiry_seconds']} seconds"
+        )
+        st.caption(
+            f"{signal_result.get('analysis_window_minutes')} minute analysis · "
+            f"{signal_result.get('samples_collected')} live samples · "
+            "Manual decision only; no order was placed."
+        )
+    else:
+        st.warning(
+            "NO SIGNAL: " + str(signal_result.get("reason", "The signal gates were not satisfied."))
+        )
+else:
+    st.caption(
+        "Signal generation stays locked unless the selected live market is verified open, "
+        "a trusted provider and tested evaluator are available, and an evidence-approved "
+        "teacher strategy is selected. No broker orders are placed."
+    )
+
 with st.expander("🌍 Independent Forex Reference Feed (Twelve Data)"):
     st.caption(
         "Optional reference prices only — NOT a Quotex feed, NOT proof that a "
@@ -147,22 +206,6 @@ with st.expander("🌍 Independent Forex Reference Feed (Twelve Data)"):
                 )
             except ReferenceFeedUnavailable as reference_error:
                 st.warning("Independent reference feed unavailable: " + str(reference_error))
-
-st.header("📡 Generate Signal")
-analysis_minutes = st.selectbox(
-    "Analysis duration",
-    options=[5, 10, 15],
-    format_func=lambda minutes: f"{minutes} minutes",
-)
-st.button(
-    "Generate Signal",
-    disabled=True,
-    help="Remains locked until a trusted platform feed, approved strategy, evaluator, and end-to-end tests are validated.",
-)
-st.caption(
-    f"Selected analysis duration: {analysis_minutes} minutes. "
-    "No simulated signals are generated. The bot never places orders."
-)
 
 st.divider()
 

@@ -28,6 +28,12 @@ class PaperTradingTests(unittest.TestCase):
  def test_put_loss_and_equal_price_push(self):
   put=dict(self.signal,direction="PUT"); trade=self.record("put",put); self.assertEqual(self.settle(trade)["outcome"],"LOSS")
   push=self.record("push",dict(self.signal)); result=self.ledger.settle_trade(push["id"],1.2,settled_at=self.now+timedelta(seconds=60),settlement_source="fixture",settlement_reference="fixture://tie",settlement_verified=True); self.assertEqual(result["outcome"],"PUSH")
+ def test_rejects_future_settlement_timestamp(self):
+  trade=self.record("future-settlement")
+  future=datetime.now(timezone.utc)+timedelta(minutes=5)
+  with self.assertRaisesRegex(PaperTradingError,"future timestamp"):
+   self.ledger.settle_trade(trade["id"],1.3,settled_at=future,settlement_source="feed",settlement_reference="future/ref",settlement_verified=True)
+
  def test_settlement_requires_provenance_and_verification(self):
   trade=self.record()
   with self.assertRaises(PaperTradingError): self.ledger.settle_trade(trade["id"],1.3,settled_at=self.now+timedelta(seconds=60))

@@ -126,6 +126,8 @@ class PaperTradingLedger:
 
     def settle_trade(self,trade_id,settlement_price,*,settled_at=None,settlement_source=None,settlement_reference=None,settlement_verified=False):
         price=_number(settlement_price,"settlement_price"); settled_at=_now(settled_at)
+        if settled_at > datetime.now(timezone.utc):
+            raise PaperTradingError("Cannot settle a paper trade using a future timestamp.")
         if not isinstance(settlement_source,str) or not settlement_source.strip() or not isinstance(settlement_reference,str) or not settlement_reference.strip() or settlement_verified is not True:
             raise PaperTradingError("Settlement requires a named source, reference, and explicit verification.")
         with self._connect() as db:

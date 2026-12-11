@@ -23,7 +23,7 @@ class SignalSessionTests(unittest.TestCase):
             "is_otc": False,
             "market_open": True,
             "provider": "test-feed",
-            "platform": "Quotex",
+            "platform": "Pocket Option",
             "instrument": "EUR/USD",
             "timestamp": datetime.now(timezone.utc),
             "candle_interval_seconds": 60,

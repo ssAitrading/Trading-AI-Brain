@@ -13,6 +13,8 @@ class PrimaryAppControlTests(unittest.TestCase):
         source = Path("main.py").read_text(encoding="utf-8")
         self.assertIn("options=[5, 10, 15]", source)
         self.assertIn("generate_signal_over_window(", source)
+        self.assertEqual(source.count('st.header("📡 Generate Signal")'), 1)
+        self.assertNotIn("disabled=True", source)
         self.assertIn('market_status.get("market_open") is True', source)
         self.assertIn("callable(live_provider)", source)
         self.assertIn("callable(signal_evaluator)", source)

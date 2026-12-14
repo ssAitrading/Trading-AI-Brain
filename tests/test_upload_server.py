@@ -118,7 +118,7 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
                     "lesson.mp4", "OTC lesson", "otc", tasks
                 )
         self.assertEqual(raised.exception.status_code, 400)
-        self.assertIn("Only live Binary Options", raised.exception.detail)
+        self.assertIn("OTC is prohibited", raised.exception.detail)
         create.assert_not_called()
 
     async def test_existing_active_job_is_not_scheduled_twice(self):

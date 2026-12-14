@@ -3271,5 +3271,61 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertFalse(context["learning_enabled"])
 
 
+    def test_forex_teacher_source_is_saved_pending_without_binary_options_promotion(self):
+        info = {
+            "market_type": "forex",
+            "fps": 25.0,
+            "frames": 250,
+            "transcription_review_status": "needs_audio_review",
+        }
+        candidates = [
+            {
+                "rule_text": "If price reaches support, wait for a candle close.",
+                "confidence_level": "review",
+                "start": 1.0,
+                "end": 3.0,
+                "source_excerpt": "If price reaches support, wait for a candle close.",
+                "related_frames": [],
+                "occurrences": [],
+            },
+            {
+                "rule_text": "If price breaks resistance, enter after confirmation.",
+                "confidence_level": "strong",
+                "start": 4.0,
+                "end": 6.0,
+                "source_excerpt": "If price breaks resistance, enter after confirmation.",
+                "related_frames": [],
+                "occurrences": [],
+            },
+        ]
+        lesson_id = lesson_database.save_lesson_with_rules(
+            "Forex teacher source", [], info, [], candidates,
+            market_type="forex",
+        )
+        saved = lesson_database.get_lesson_evidence(lesson_id)
+        self.assertEqual(saved["video_info"]["market_type"], "forex")
+        self.assertTrue(saved["video_info"]["market_type_explicitly_confirmed"])
+        with database_connection(self.database_path) as connection:
+            rule_count = connection.execute(
+                "SELECT COUNT(*) FROM trading_rules WHERE source_lesson_id = ?",
+                (lesson_id,),
+            ).fetchone()[0]
+            strategy_rows = connection.execute(
+                "SELECT status, structured_json FROM strategy_records WHERE source_lesson_id = ?",
+                (lesson_id,),
+            ).fetchall()
+        self.assertEqual(rule_count, 0)
+        self.assertEqual(len(strategy_rows), 2)
+        for status, payload in strategy_rows:
+            strategy = json.loads(payload)
+            self.assertEqual(status, "pending")
+            self.assertEqual(strategy["market_type"], "forex")
+            self.assertIsNone(strategy["eligible_for_strategy_learning"])
+            self.assertTrue(strategy["needs_human_review"])
+        self.assertFalse(lesson_database.approve_strategy_record(
+            connection_id := 1, visual_evidence_reviewed=True
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()

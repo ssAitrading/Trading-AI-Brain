@@ -6,8 +6,10 @@ from __future__ import annotations
 import json, math, sqlite3
 from datetime import datetime, timezone
 
+from market_data import SUPPORTED_PLATFORMS
+
 CURRENCIES = frozenset("USD EUR GBP JPY CHF CAD AUD NZD CNY HKD SGD INR MXN BRL ZAR TRY SEK NOK DKK PLN CZK HUF ILS KRW THB MYR IDR PHP AED SAR QAR KWD BHD OMR EGP RUB CNH".split())
-PLATFORMS = frozenset(("quotex", "pocket option", "binomo", "olymp trade", "iq option"))
+PLATFORMS = frozenset(SUPPORTED_PLATFORMS)
 
 def _is_forex_pair(value):
     if not isinstance(value, str): return False

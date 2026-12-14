@@ -573,5 +573,7 @@ def build_strategy_record(candidate, market_type=None, human_verified=False):
         "relationships": [],
         "source_evidence": evidence,
         "human_verified": human_verified,
-        "needs_human_review": (not human_verified) or normalized_market is None,
+        "needs_human_review": (
+            (not human_verified) or normalized_market in (None, "forex")
+        ),
     }

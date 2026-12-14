@@ -2,8 +2,9 @@
 
 ## Non-negotiable scope
 
-- Live Binary Options only.
-- OTC is prohibited, including symbols whose names contain an OTC marker.
+- Signal scope: live Binary Options on normal Forex currency pairs only.
+- Teacher-source ingestion may be explicitly labelled `forex` or `binary_options_live`; Forex-source observations remain pending and are not executable Binary Options rules.
+- OTC is prohibited, including symbols whose names contain an OTC marker, at ingestion and signal boundaries.
 - No signal when the selected platform/instrument is closed, stale, or unavailable.
 - No broker login, private session token, or order execution in the current project.
 
@@ -22,13 +23,12 @@ A market-data provider cannot be accepted merely because it returns OHLC values.
 
 ## Supported platform identifiers
 
-- `quotex`
 - `pocket option`
 - `binomo`
 - `olymp trade`
 - `iq option`
 
-The current code validates these platform labels but does not claim that a working quote adapter exists for any of them.
+The current code validates these platform labels but does not claim that a working quote adapter exists for any of them. Quotex is intentionally excluded because its published platform restrictions prohibit automated trading software and Pakistan regulatory concerns remain unresolved; no direct or unofficial connector may be used.
 
 ## Current implementation
 
@@ -74,7 +74,7 @@ No provider has been selected or configured. Before any adapter is enabled, coll
 Approving a strategy as a human-reviewed learning observation does **not** authorize executable signals. A second, revocable approval is required. It records the exact teacher wording, the human-reviewed entry condition and action, the exact expiry duration, and separate attestations that the source excerpt, entry setup, expiry, and every linked chart frame were checked. All linked chart files must still exist; any linked canonical trading rule must already be verified. The signal engine independently rechecks these fields and returns `NO_SIGNAL` if any are missing or revoked.
 
 
-## Quotex selection and current integration decision — December 10, 2026
+## Quotex exclusion and current integration decision — December 10, 2026
 
 Quotex is the project's selected first platform for research context, but this is not approval to connect to it.
 

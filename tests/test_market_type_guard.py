@@ -8,7 +8,7 @@ class MarketTypeGuardTests(unittest.TestCase):
         self.assertEqual(_normalize_market_type(" Binary_Options_Live "), "binary_options_live")
 
     def test_unspecified_market_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "Only live Binary Options"):
+        with self.assertRaisesRegex(ValueError, "Live Forex or Live Binary Options"):
             _normalize_market_type(None)
 
     def test_otc_is_rejected(self):

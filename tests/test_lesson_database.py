@@ -3193,6 +3193,29 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertEqual(lesson_database.get_approved_strategy_relationships(), [])
 
 
+    def test_forex_strategy_record_can_be_saved_only_as_pending_review(self):
+        lesson_id = lesson_database.save_lesson(
+            "Forex source observation", [],
+            {"market_type": "forex", "market_type_explicitly_confirmed": True}, []
+        )
+        record_id = lesson_database.save_strategy_record({
+            "source_rule_text": "Forex observation remains review-only.",
+            "source_lesson_id": lesson_id,
+            "market_type": "forex",
+            "eligible_for_strategy_learning": None,
+            "human_verified": False,
+            "needs_human_review": True,
+            "source_evidence": {},
+        })
+
+        saved = next(
+            item for item in lesson_database.get_strategy_records("pending")
+            if item["id"] == record_id
+        )
+        self.assertEqual(saved["strategy"]["market_type"], "forex")
+        self.assertFalse(lesson_database.approve_strategy_record(record_id))
+        self.assertEqual(lesson_database.get_approved_strategy_knowledge(), [])
+
     def test_strategy_record_cannot_be_created_as_human_verified(self):
         lesson_id = lesson_database.save_lesson(
             "Direct verification bypass", [],

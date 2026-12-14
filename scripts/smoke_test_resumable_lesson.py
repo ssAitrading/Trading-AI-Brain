@@ -5,8 +5,8 @@ It uses an isolated temporary working directory and never copies the source
 video into the repository.
 
 Usage:
-    python scripts/smoke_test_resumable_lesson.py /path/to/lesson.mp4 --audio-track-index 0
-    python scripts/smoke_test_resumable_lesson.py /path/to/lesson.mp4 --audio-track-index 0 --keep-artifacts
+    python scripts/smoke_test_resumable_lesson.py /path/to/lesson.mp4 --market-type forex --audio-track-index 0
+    python scripts/smoke_test_resumable_lesson.py /path/to/lesson.mp4 --market-type forex --audio-track-index 0 --keep-artifacts
 """
 from __future__ import annotations
 

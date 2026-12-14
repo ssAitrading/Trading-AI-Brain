@@ -89,8 +89,10 @@ def _public_job_status(job):
 def _run_background_lesson(video_path, lesson_name, job_id, audio_track_index=0):
     try:
         from lesson_job_runner import process_lesson_resumable
+        job = get_job(job_id)
+        market_type = job.get("market_type") if isinstance(job, dict) else None
         success, message, active_job_id = process_lesson_resumable(
-            video_path, lesson_name, "binary_options_live", job_id,
+            video_path, lesson_name, market_type, job_id,
             audio_track_index=audio_track_index
         )
         if not success:
@@ -116,7 +118,11 @@ PAGE = """
 <label>Existing Processing Job ID (resume with the same original video; leave blank for a new lesson)</label><br><br>
 <input id="jobid" placeholder="Paste Job ID to resume" style="width:100%;padding:10px"><br><br>
 <button type="button" onclick="clearProcessingJob()">Start New Lesson / Clear Saved Job ID</button><br><br>
-<label>Market</label><br><br><select id="market"><option value="binary_options_live">Live Binary Options only — OTC excluded</option></select><br><br>
+<label>Teacher source market</label><br><br><select id="market">
+<option value="forex">Live Forex</option>
+<option value="binary_options_live">Live Binary Options</option>
+</select><br><br>
+<p>Forex lessons are stored as source observations for review only. They are not automatically converted into Binary Options rules or signals. OTC is prohibited.</p>
 <input type="file" id="video" accept=".mp4,.mov,.avi,.mkv,.webm"><br><br>
 <label>Audio track (select Urdu or English before processing)</label><br><br>
 <select id="audio-track" disabled><option value="">Choose an uploaded video first</option></select><br><br>
@@ -379,8 +385,11 @@ async def process_video(
     video_path = VIDEO_DIR / safe_name
     if not video_path.is_file():
         raise HTTPException(404, "Video not found")
-    if not isinstance(market_type, str) or market_type.casefold().strip() != "binary_options_live":
-        raise HTTPException(400, "Only live Binary Options lessons are enabled; OTC is prohibited.")
+    if not isinstance(market_type, str) or market_type.casefold().strip() not in (
+        "forex", "binary_options_live"
+    ):
+        raise HTTPException(400, "Choose a Live Forex or Live Binary Options source lesson; OTC is prohibited.")
+    market_type = market_type.casefold().strip()
     if isinstance(audio_track_index, bool) or audio_track_index < 0:
         raise HTTPException(400, "Audio track index must be non-negative.")
     try:
@@ -398,8 +407,10 @@ async def process_video(
                 raise HTTPException(404, "Processing Job ID was not found.")
             job_id = job["job_id"]
         else:
-            job = create_job(str(video_path), lesson_name)
+            job = create_job(str(video_path), lesson_name, market_type=market_type)
             job_id = job["job_id"]
+        if job.get("market_type", "binary_options_live") != market_type:
+            raise HTTPException(409, "Selected source market does not match this saved Job ID. Resume with its original market selection.")
     except ProcessingJobError as error:
         raise HTTPException(400, str(error))
 

@@ -71,7 +71,6 @@ class ProcessingJobTests(unittest.TestCase):
             }
         self.assertIn("source_sha256", columns)
         self.assertIn("market_type", columns)
-        self.assertIn("market_type", columns)
 
     def test_resume_source_rejects_changed_original_file(self):
         source = Path(self.temp.name) / "source.mp4"

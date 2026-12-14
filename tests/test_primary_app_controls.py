@@ -9,6 +9,12 @@ class PrimaryAppControlTests(unittest.TestCase):
         self.assertIn('load_selected_platform_provider(selected_platform)', source)
         self.assertIn("get_market_status(provider=live_provider)", source)
 
+    def test_forex_observations_are_labelled_pending_not_excluded(self):
+        source = Path("main.py").read_text(encoding="utf-8")
+        self.assertIn("Forex source observation — pending review only", source)
+        self.assertIn("Live Forex source — pending cross-market review", source)
+        self.assertNotIn("Legacy Forex — excluded", source)
+
     def test_primary_app_exposes_timed_signal_choices_but_keeps_generation_locked(self):
         source = Path("main.py").read_text(encoding="utf-8")
         self.assertIn("options=[5, 10, 15]", source)

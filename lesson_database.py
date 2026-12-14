@@ -596,13 +596,14 @@ def save_trading_rules(rules, lesson_id):
 def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, market_type=None, processing_job_id=None):
     """Atomically save a lesson, rule candidates, and structured strategy records.
 
-    market_type is explicit lesson metadata: binary_options_live, otc, or None when unknown.
+    market_type is explicit source metadata: binary_options_live, forex, otc, or None when unknown.
+    Forex-source observations remain pending and are never auto-promoted to Binary Options rules.
     """
     if market_type is not None:
         if not isinstance(market_type, str):
-            raise ValueError("market_type must be binary_options_live, otc, or None")
+            raise ValueError("market_type must be binary_options_live, forex, otc, or None")
         market_type = market_type.casefold().strip()
-        if market_type not in ("binary_options_live", "otc"):
+        if market_type not in ("binary_options_live", "forex", "otc"):
             raise ValueError("market_type must be binary_options_live, otc, or None")
 
     # If the video metadata itself declares a market, it must agree with the
@@ -615,7 +616,7 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
                 "video_info.market_type must be binary_options_live, otc, or unknown"
             )
         source_market = source_market.casefold().strip()
-        if source_market in ("binary_options_live", "otc"):
+        if source_market in ("binary_options_live", "forex", "otc"):
             if market_type != source_market:
                 raise ValueError(
                     "market_type conflicts with video_info.market_type; "
@@ -657,7 +658,7 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
             # and source metadata have passed the consistency checks above.
             persisted_video_info.pop("market_type_explicitly_confirmed", None)
             persisted_video_info["market_type_explicitly_confirmed"] = (
-                market_type in ("binary_options_live", "otc")
+                market_type in ("binary_options_live", "forex", "otc")
             )
 
         cursor.execute("""

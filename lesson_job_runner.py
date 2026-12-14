@@ -228,7 +228,7 @@ def process_lesson_resumable(
     initialize_database()
     try:
         if job_id is None:
-            job = create_job(video_path, lesson_name)
+            job = create_job(video_path, lesson_name, market_type=market_type)
             job_id = job["job_id"]
             try:
                 video_path = validate_job_source(job, video_path)
@@ -239,6 +239,8 @@ def process_lesson_resumable(
             job = get_job(job_id)
             if job is None:
                 return False, "Processing job was not found.", job_id
+            if job.get("market_type", "binary_options_live") != market_type:
+                return False, "Selected source market does not match this saved Job ID.", job_id
             # A resumed job keeps its original lesson identity even if the
             # browser form was edited after the first submission.
             lesson_name = job["lesson_name"]

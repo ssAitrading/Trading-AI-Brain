@@ -1900,12 +1900,13 @@ def save_strategy_record(record):
         raise ValueError("source_rule_id must be a positive integer or None")
 
     market_type = record.get("market_type")
-    if market_type not in ("binary_options_live", "otc", "unknown"):
-        raise ValueError("market_type must be binary_options_live, otc, or unknown")
+    if market_type not in ("binary_options_live", "forex", "otc", "unknown"):
+        raise ValueError("market_type must be binary_options_live, forex, otc, or unknown")
 
     eligible = record.get("eligible_for_strategy_learning")
     expected_eligibility = {
         "binary_options_live": True,
+        "forex": None,
         "otc": False,
         "unknown": None,
     }[market_type]

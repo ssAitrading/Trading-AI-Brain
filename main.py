@@ -180,9 +180,14 @@ processing_job_id = st.text_input(
 ).strip() or None
 
 market_type_label = st.selectbox(
-    "Lesson Market Type",
-    ["Live Binary Options (OTC excluded)"],
-    index=0
+    "Teacher Video Source Market",
+    ["Live Forex (OTC excluded)", "Live Binary Options (OTC excluded)"],
+    index=0,
+    help="Forex teacher videos are stored as source observations for human review only; they are not automatically converted into Binary Options rules or signals."
+)
+lesson_market_type = (
+    "forex" if market_type_label.startswith("Live Forex")
+    else "binary_options_live"
 )
 
 uploaded_file = st.file_uploader(
@@ -225,7 +230,7 @@ if uploaded_file is not None:
 
                 with st.spinner("AI is learning from the lesson..."):
                     success, message, active_job_id = process_lesson_resumable(
-                        video_path, lesson_name, "binary_options_live", processing_job_id,
+                        video_path, lesson_name, lesson_market_type, processing_job_id,
                         audio_track_index=selected_audio_track_index
                     )
 

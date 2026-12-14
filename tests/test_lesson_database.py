@@ -2648,6 +2648,30 @@ class LessonDatabaseTests(unittest.TestCase):
                 evidence_checked=True,
             )
 
+    def test_manual_forex_observation_stays_pending_and_not_learner_eligible(self):
+        lesson_id = lesson_database.save_lesson(
+            "Manual Forex observation", [],
+            {"market_type": "forex", "market_type_explicitly_confirmed": True}, []
+        )
+        result = lesson_database.save_manual_strategy_observation(
+            lesson_id,
+            "Wait for a confirmed Forex support retest.",
+            "Teacher explains the Forex support retest.",
+            start=1,
+            end=2,
+            evidence_checked=True,
+        )
+
+        self.assertTrue(result["saved"])
+        self.assertEqual(result["market_type"], "forex")
+        self.assertEqual(result["status"], "pending")
+        self.assertEqual(lesson_database.get_approved_strategy_knowledge(), [])
+        saved = lesson_database.get_strategy_records("pending")
+        self.assertEqual(saved[0]["strategy"]["market_type"], "forex")
+        self.assertTrue(saved[0]["strategy"]["human_verified"])
+        self.assertTrue(saved[0]["strategy"]["needs_human_review"])
+        self.assertIsNone(saved[0]["strategy"]["eligible_for_strategy_learning"])
+
     def test_manual_observation_handles_non_object_lesson_metadata_safely(self):
         lesson_id = lesson_database.save_lesson(
             "Malformed metadata lesson", [], {"market_type": "binary_options_live"}, []

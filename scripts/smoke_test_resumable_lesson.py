@@ -290,7 +290,8 @@ def main():
             and isinstance(saved_video_info, dict)
             and lesson_data.get("processing_job_id") == job_id
             and lesson_data.get("lesson_id") == saved_stage_output.get("lesson_id")
-            and saved_video_info.get("market_type") == "binary_options_live"
+            and saved_video_info.get("market_type") == args.market_type
+            and job.get("market_type", "binary_options_live") == args.market_type
         )
         try:
             verified_lesson_id = verify_completed_job(job, job_id)

@@ -604,7 +604,7 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
             raise ValueError("market_type must be binary_options_live, forex, otc, or None")
         market_type = market_type.casefold().strip()
         if market_type not in ("binary_options_live", "forex", "otc"):
-            raise ValueError("market_type must be binary_options_live, otc, or None")
+            raise ValueError("market_type must be binary_options_live, forex, otc, or None")
 
     # If the video metadata itself declares a market, it must agree with the
     # explicit ingestion label. Never let a Live Binary Options argument override OTC/unknown
@@ -613,7 +613,7 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
         source_market = video_info.get("market_type")
         if not isinstance(source_market, str):
             raise ValueError(
-                "video_info.market_type must be binary_options_live, otc, or unknown"
+                "video_info.market_type must be binary_options_live, forex, otc, or unknown"
             )
         source_market = source_market.casefold().strip()
         if source_market in ("binary_options_live", "forex", "otc"):

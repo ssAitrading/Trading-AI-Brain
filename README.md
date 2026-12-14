@@ -86,7 +86,7 @@ project dependencies installed:
 
 ```bash
 pip install -r requirements-lesson-test.txt
-python scripts/smoke_test_lesson.py "/path/to/a/short-lesson-video.mp4" --market-type forex --audio-track-index 0
+python scripts/smoke_test_lesson.py "/path/to/a/short-lesson-video.mp4" --market-type binary_options_live --audio-track-index 0
 ```
 
 The test uses real FFmpeg audio extraction with an explicit stream mapping, OpenCV frame extraction,
@@ -143,7 +143,7 @@ python -m pip install -r requirements-lesson-test.txt
 After choosing one representative **live Forex** teacher video (select `forex` as its source market) and inspecting its audio tracks, run:
 
 ```bash
-python scripts/smoke_test_resumable_lesson.py "/path/to/lesson.mp4" --audio-track-index 0 --verify-resume --keep-artifacts
+python scripts/smoke_test_resumable_lesson.py "/path/to/lesson.mp4" --market-type forex --audio-track-index 0 --verify-resume --keep-artifacts
 ```
 
 This performs real audio extraction, chunked Faster-Whisper transcription,

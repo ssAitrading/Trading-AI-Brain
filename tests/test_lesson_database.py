@@ -3311,20 +3311,20 @@ class LessonDatabaseTests(unittest.TestCase):
                 (lesson_id,),
             ).fetchone()[0]
             strategy_rows = connection.execute(
-                "SELECT status, structured_json FROM strategy_records WHERE source_lesson_id = ?",
+                "SELECT id, status, structured_json FROM strategy_records WHERE source_lesson_id = ?",
                 (lesson_id,),
             ).fetchall()
         self.assertEqual(rule_count, 0)
         self.assertEqual(len(strategy_rows), 2)
-        for status, payload in strategy_rows:
+        for record_id, status, payload in strategy_rows:
             strategy = json.loads(payload)
             self.assertEqual(status, "pending")
             self.assertEqual(strategy["market_type"], "forex")
             self.assertIsNone(strategy["eligible_for_strategy_learning"])
             self.assertTrue(strategy["needs_human_review"])
-        self.assertFalse(lesson_database.approve_strategy_record(
-            connection_id := 1, visual_evidence_reviewed=True
-        ))
+            self.assertFalse(lesson_database.approve_strategy_record(
+                record_id, visual_evidence_reviewed=True
+            ))
 
 
 if __name__ == "__main__":

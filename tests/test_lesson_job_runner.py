@@ -116,6 +116,19 @@ class LessonJobRunnerRecoveryTests(unittest.TestCase):
         self.assertEqual(saved["frames"][0]["sample_reason"], "fixed_interval")
         self.assertEqual(mocks["frame_calls"]["count"], 1)
 
+    def test_forex_source_market_is_persisted_through_resumable_pipeline(self):
+        self._install_pipeline_mocks()
+        success, message, job_id = lesson_job_runner.process_lesson_resumable(
+            str(self.video), "Forex teacher lesson", "forex"
+        )
+        self.assertTrue(success, message)
+        job = get_job(job_id)
+        self.assertEqual(job["market_type"], "forex")
+        saved = json.loads(
+            (Path("lesson_output") / job_id / "lesson_data.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(saved["video_info"]["market_type"], "forex")
+
     def test_wrong_reselected_video_is_rejected_and_job_remains_failed(self):
         mocks = self._install_pipeline_mocks(frame_failure_once=True)
         first_success, _, job_id = lesson_job_runner.process_lesson_resumable(

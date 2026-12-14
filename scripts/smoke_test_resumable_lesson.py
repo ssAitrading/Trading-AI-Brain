@@ -1,4 +1,4 @@
-"""Run the resumable lesson pipeline against one local live Binary Options lesson.
+"""Run the resumable lesson pipeline against one local Live Forex or Binary Options source lesson.
 
 This is an owner acceptance helper, not a transcript-accuracy benchmark.
 It uses an isolated temporary working directory and never copies the source
@@ -88,12 +88,18 @@ def _print_checks(checks):
 def main():
     parser = argparse.ArgumentParser(
         description=(
-            "Run the real resumable video-to-lesson pipeline on a live Binary Options "
-            "lesson and verify its durable checkpoints and saved evidence."
+            "Run the real resumable video-to-lesson pipeline on an explicit Live Forex "
+            "or Binary Options source lesson and verify its durable checkpoints and saved evidence."
         )
     )
     parser.add_argument("video", help="Path to one representative local lesson video")
     parser.add_argument("--name", default="Resumable Lesson Acceptance")
+    parser.add_argument(
+        "--market-type",
+        choices=("forex", "binary_options_live"),
+        default="forex",
+        help="Explicit teacher-source market; Forex observations remain pending and cannot become Binary Options signals automatically",
+    )
     parser.add_argument("--audio-track-index", type=int, required=True,
                         help="Zero-based audio track index selected after inspecting the source video")
     parser.add_argument(
@@ -156,7 +162,7 @@ def main():
                 lesson_job_runner, "extract_frames", side_effect=interrupt_once
             ):
                 first_success, first_message, job_id = process_lesson_resumable(
-                    str(video_path), args.name, market_type="binary_options_live", audio_track_index=args.audio_track_index
+                    str(video_path), args.name, market_type=args.market_type, audio_track_index=args.audio_track_index
                 )
                 first_job = get_job(job_id) if job_id else None
                 first_stages = {
@@ -183,7 +189,7 @@ def main():
                     return 1
 
                 success, message, resumed_id = process_lesson_resumable(
-                    str(video_path), args.name, market_type="binary_options_live", job_id=job_id, audio_track_index=args.audio_track_index
+                    str(video_path), args.name, market_type=args.market_type, job_id=job_id, audio_track_index=args.audio_track_index
                 )
                 job_id = resumed_id
                 print(message)
@@ -209,7 +215,7 @@ def main():
                 }
         else:
             success, message, job_id = process_lesson_resumable(
-                str(video_path), args.name, market_type="binary_options_live", audio_track_index=args.audio_track_index
+                str(video_path), args.name, market_type=args.market_type, audio_track_index=args.audio_track_index
             )
             print(message)
 

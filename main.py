@@ -1086,10 +1086,22 @@ else:
     for item in pending_strategy_records:
         strategy = item["strategy"]
         st.subheader(f"Strategy interpretation #{item['id']}")
-        if strategy.get("market_type") != "binary_options_live":
+        source_market_type = strategy.get("market_type", "unknown")
+        if source_market_type == "forex":
+            st.info(
+                "Forex source observation — pending review only. It cannot be "
+                "approved as a Live Binary Options rule or used for signals. "
+                "A separate target-market review is required."
+            )
+        elif source_market_type == "otc":
             st.warning(
-                "Legacy/unsupported market record retained for audit only. "
-                "It is excluded from live Binary Options learning and cannot be approved or used for signals."
+                "OTC source observation is excluded from Live Binary Options "
+                "learning and cannot be approved or used for signals."
+            )
+        elif source_market_type != "binary_options_live":
+            st.warning(
+                "Source market is unknown or unconfirmed. This observation "
+                "remains pending and cannot be approved or used for signals."
             )
         st.write(strategy["source_rule_text"])
 
@@ -1108,9 +1120,13 @@ else:
         ) or "No explicit timeframe"
         stored_market_label = strategy.get("market_type", "unknown")
         if stored_market_label == "forex":
-            stored_market_label = "Legacy Forex — excluded"
+            stored_market_label = "Live Forex source — pending cross-market review"
         elif stored_market_label == "otc":
             stored_market_label = "OTC — excluded"
+        elif stored_market_label == "binary_options_live":
+            stored_market_label = "Live Binary Options"
+        else:
+            stored_market_label = "Unknown — pending scope review"
         st.caption(
             f"Market: {stored_market_label} · "
             f"Concepts: {concept_label} · Timeframes: {timeframe_label}"

@@ -193,10 +193,13 @@ def _sha256_file(path):
 
 
 def _normalize_market_type(market_type):
-    """Accept only live Binary Options lesson context; OTC is never allowed."""
-    if not isinstance(market_type, str) or market_type.casefold().strip() != "binary_options_live":
-        raise ValueError("Only live Binary Options lessons are supported; OTC is disabled.")
-    return "binary_options_live"
+    """Accept explicit Live Forex or Live Binary Options source lessons; reject OTC."""
+    if not isinstance(market_type, str):
+        raise ValueError("Choose an explicit Live Forex or Live Binary Options source; OTC is disabled.")
+    normalized = market_type.casefold().strip()
+    if normalized not in ("forex", "binary_options_live"):
+        raise ValueError("Only Live Forex or Live Binary Options source lessons are supported; OTC is disabled.")
+    return normalized
 
 
 

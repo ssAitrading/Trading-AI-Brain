@@ -15,9 +15,8 @@ class MarketTypeGuardTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "OTC is disabled"):
             _normalize_market_type("otc")
 
-    def test_forex_is_not_a_supported_lesson_scope(self):
-        with self.assertRaises(ValueError):
-            _normalize_market_type("forex")
+    def test_forex_is_supported_as_explicit_teacher_source(self):
+        self.assertEqual(_normalize_market_type(" Forex "), "forex")
 
     def test_upload_processing_api_requires_explicit_market_type(self):
         import ast
@@ -31,7 +30,7 @@ class MarketTypeGuardTests(unittest.TestCase):
         self.assertLess(market_index, first_default_index)
 
     def test_other_markets_are_rejected(self):
-        for value in ("crypto", "stocks", "", 123, True):
+        for value in ("crypto", "stocks", "otc", "", 123, True):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     _normalize_market_type(value)

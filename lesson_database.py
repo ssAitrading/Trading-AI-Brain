@@ -2045,7 +2045,7 @@ def save_manual_strategy_observation(
         if not isinstance(lesson_frames, list):
             lesson_frames = []
         market_type = video_info.get("market_type", "unknown")
-        if market_type not in ("binary_options_live", "otc", "unknown"):
+        if market_type not in ("binary_options_live", "forex", "otc", "unknown"):
             market_type = "unknown"
         if (
             market_type == "binary_options_live"
@@ -2120,7 +2120,7 @@ def save_manual_strategy_observation(
         from strategy_understanding import build_strategy_record
         strategy = build_strategy_record(
             candidate,
-            market_type=market_type if market_type in ("binary_options_live", "otc") else None,
+            market_type=market_type if market_type in ("binary_options_live", "forex", "otc") else None,
             human_verified=evidence_checked,
         )
         strategy["source_evidence"].update(evidence)

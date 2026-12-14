@@ -76,7 +76,7 @@ Approving a strategy as a human-reviewed learning observation does **not** autho
 
 ## Quotex exclusion and current integration decision — December 10, 2026
 
-Quotex is the project's selected first platform for research context, but this is not approval to connect to it.
+Quotex is not a selected or supported project platform. It is explicitly excluded from research integration, data access, and signal generation.
 
 The official Quotex platform guide currently lists “using automated trading software or bots” among prohibited actions and warns that violations may lead to restrictions or account suspension. Accordingly, the project must not use reverse-engineered WebSockets, browser automation, scraping, broker credentials, session cookies, or SSIDs to obtain Quotex data. A read-only label does not override the platform's published restriction.
 

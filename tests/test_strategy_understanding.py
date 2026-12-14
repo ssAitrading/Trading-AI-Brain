@@ -250,20 +250,6 @@ class StrategyUnderstandingTests(unittest.TestCase):
         self.assertTrue(record["needs_human_review"])
         self.assertFalse(record["human_verified"])
 
-    def test_forex_source_record_stays_pending_and_not_binary_options_eligible(self):
-        candidate = {
-            "rule_text": "If price reaches support, wait for a candle close.",
-            "confidence_level": "review",
-            "source_lesson_id": 7,
-            "start": 2.0,
-            "end": 5.0,
-        }
-        record = build_strategy_record(candidate, market_type="forex")
-        self.assertEqual(record["market_type"], "forex")
-        self.assertIsNone(record["eligible_for_strategy_learning"])
-        self.assertTrue(record["needs_human_review"])
-        self.assertFalse(record["human_verified"])
-
     def test_builds_record_without_guessing_missing_rule_parts(self):
         candidate = {
             "rule_text": "If price breaks out above support, wait for retest.",

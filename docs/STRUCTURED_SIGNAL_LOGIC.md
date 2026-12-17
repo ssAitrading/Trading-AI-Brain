@@ -32,8 +32,12 @@ Supported schema:
 Allowed candle references are `latest.open/high/low/close` and
 `previous.open/high/low/close`. Allowed operators are `gt`, `gte`, `lt`,
 `lte`, and `eq`. A right-hand operand is either one allowed candle reference
-or a finite numeric constant. All conditions must pass. The direction must be
-explicitly CALL or PUT and the strategy expiry must be approved.
+or a positive finite numeric constant. Signal approval requires 1–5 explicit
+conditions; missing, malformed, or unsupported conditions are rejected by the
+approval API and the final signal gate. The current approval screen exposes one
+field-to-field OHLC comparison at a time. All saved conditions must pass. The
+direction must be explicitly CALL or PUT and the strategy expiry must be
+approved.
 
 This is an initial narrow evaluator, not a claim that all teacher concepts are
 implemented. It does not yet evaluate support/resistance zones, retests,

@@ -47,17 +47,20 @@ def evaluate_approved_window(snapshots, strategy):
         return {"direction": "NO_TRADE", "reason": "No analysis snapshots."}
     strategy = strategy if isinstance(strategy, dict) else {}
     logic = strategy.get("signal_logic")
-    if not isinstance(logic, dict) or logic.get("version") != 1:
+    if (not isinstance(logic, dict) or type(logic.get("version")) is not int
+            or logic.get("version") != 1):
         return {"direction": "NO_TRADE",
                 "reason": "No supported, human-approved structured signal logic."}
     direction = logic.get("direction")
     conditions = logic.get("conditions")
-    if direction not in ("CALL", "PUT") or not isinstance(conditions, list) or not conditions:
+    if (direction not in ("CALL", "PUT") or not isinstance(conditions, list)
+            or not 1 <= len(conditions) <= 5):
         return {"direction": "NO_TRADE",
                 "reason": "Structured rule direction or conditions are missing."}
 
     candles = snapshots[-1].get("candles") if isinstance(snapshots[-1], dict) else None
-    if not isinstance(candles, list) or len(candles) < 2:
+    if (not isinstance(candles, list) or len(candles) < 2
+            or any(not isinstance(candle, dict) for candle in candles)):
         return {"direction": "NO_TRADE", "reason": "At least two validated candles are required."}
 
     comparisons = {"gt": lambda a, b: a > b,
@@ -78,12 +81,12 @@ def evaluate_approved_window(snapshots, strategy):
             right_spec = condition.get("right")
             if isinstance(right_spec, dict) and set(right_spec) == {"field"}:
                 right = _resolve(right_spec["field"], candles)
-            elif _number(right_spec):
+            elif _number(right_spec) and right_spec > 0:
                 right = right_spec
             else:
                 raise ValueError("Condition right side must be a number or candle field.")
             passed.append(compare(left, right))
-    except (ValueError, TypeError, IndexError) as error:
+    except (ValueError, TypeError, IndexError, AttributeError) as error:
         return {"direction": "NO_TRADE", "reason": str(error)}
 
     if not all(passed):

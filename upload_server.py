@@ -122,7 +122,7 @@ PAGE = """
 <option value="binary_options_live" selected>Live Binary Options</option>
 <option value="forex">Live Forex (review-only source)</option>
 </select><br><br>
-<p>Trading AI Brain is a Binary Options signal system. Choose Live Binary Options for lessons intended to teach its strategies. Forex-source lessons are quarantined for human review only and are never automatically converted into Binary Options rules or signals. OTC is prohibited.</p>
+<p>Trading AI Brain is a Binary Options signal system. Choose Live Binary Options for lessons intended to teach its strategies. Forex-source lessons are quarantined for human review only and are not automatically converted into Binary Options rules or signals. OTC is prohibited.</p>
 <input type="file" id="video" accept=".mp4,.mov,.avi,.mkv,.webm"><br><br>
 <label>Audio track (select Urdu or English before processing)</label><br><br>
 <select id="audio-track" disabled><option value="">Choose an uploaded video first</option></select><br><br>

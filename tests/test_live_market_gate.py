@@ -568,6 +568,22 @@ class LiveMarketGateTests(unittest.TestCase):
         )
         self.assertEqual(blocked_logic["status"], "NO_SIGNAL")
         self.assertIn("does not match", blocked_logic["reason"])
+        malformed_logic = {**strategy, "strategy": dict(strategy["strategy"])}
+        malformed_logic["strategy"]["signal_logic"] = {
+            "version": 1, "direction": "CALL",
+            "conditions": [{
+                "left": ["latest.close"], "operator": "gt",
+                "right": {"field": "previous.close"},
+            }],
+        }
+        blocked_malformed = generate_signal(
+            self.snapshot(), approved_strategy=malformed_logic,
+            evaluator=lambda *_: {
+                "direction": "CALL", "entry_price": 1.1, "expiry_seconds": 60
+            },
+        )
+        self.assertEqual(blocked_malformed["status"], "NO_SIGNAL")
+
 
 
         unreviewed = {**strategy, "strategy": dict(strategy["strategy"])}

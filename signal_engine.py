@@ -134,6 +134,7 @@ def generate_signal(market_data, *, approved_strategy=None, evaluator=None):
                 valid_conditions = False
                 break
     if (not isinstance(reviewed_logic, dict)
+            or type(reviewed_logic.get("version")) is not int
             or reviewed_logic.get("version") != 1
             or reviewed_logic.get("direction") not in ("CALL", "PUT")
             or not valid_conditions

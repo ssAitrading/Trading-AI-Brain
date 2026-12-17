@@ -2793,10 +2793,32 @@ def approve_strategy_for_signals(
     expiry_reviewed=False,
     chart_frames_reviewed=False,
     signal_direction=None,
+    signal_conditions=None,
 ):
     """Separately approve an already-reviewed strategy for executable signal generation."""
     if signal_direction not in ("CALL", "PUT"):
         return False
+    # Executable approval must include explicit OHLC comparisons, not just
+    # free-text wording and a direction. This is the evaluator's actual logic.
+    if not isinstance(signal_conditions, list) or not 1 <= len(signal_conditions) <= 5:
+        return False
+    allowed_fields = {
+        "latest.open", "latest.high", "latest.low", "latest.close",
+        "previous.open", "previous.high", "previous.low", "previous.close",
+    }
+    allowed_operators = {"gt", "gte", "lt", "lte", "eq"}
+    for item in signal_conditions:
+        if not isinstance(item, dict) or set(item) != {"left", "operator", "right"}:
+            return False
+        if item.get("left") not in allowed_fields or item.get("operator") not in allowed_operators:
+            return False
+        right = item.get("right")
+        if isinstance(right, dict):
+            if set(right) != {"field"} or right.get("field") not in allowed_fields:
+                return False
+        elif (isinstance(right, bool) or not isinstance(right, (int, float))
+              or not math.isfinite(right) or right <= 0):
+            return False
     if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id <= 0:
         return False
     if isinstance(expiry_seconds, bool) or not isinstance(expiry_seconds, int) or expiry_seconds <= 0:
@@ -2897,7 +2919,11 @@ def approve_strategy_for_signals(
             structured["parse_status"] = "explicit_conditional"
             structured["expiry_seconds"] = expiry_seconds
             structured["signal_approved"] = True
-            structured["signal_logic"] = {"version": 1, "direction": signal_direction}
+            structured["signal_logic"] = {
+                "version": 1,
+                "direction": signal_direction,
+                "conditions": signal_conditions,
+            }
             structured["signal_approval"] = {
                 "approved_for_signal_generation": True,
                 "source_excerpt_reviewed": True,

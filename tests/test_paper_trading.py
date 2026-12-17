@@ -38,6 +38,12 @@ class PaperTradingTests(unittest.TestCase):
   trade=self.record()
   with self.assertRaises(PaperTradingError): self.ledger.settle_trade(trade["id"],1.3,settled_at=self.now+timedelta(seconds=60))
   with self.assertRaises(PaperTradingError): self.ledger.settle_trade(trade["id"],1.3,settled_at=self.now+timedelta(seconds=60),settlement_source="feed",settlement_reference="ref",settlement_verified=False)
+ def test_rejects_future_settlement_timestamp(self):
+  trade=self.record("future-settlement")
+  future=datetime.now(timezone.utc)+timedelta(hours=1)
+  with self.assertRaises(PaperTradingError):
+   self.ledger.settle_trade(trade["id"],1.3,settled_at=future,settlement_source="fixture",settlement_reference="future://settlement",settlement_verified=True)
+
  def test_expiry_duplicate_and_daily_limit(self):
   trade=self.record()
   with self.assertRaises(PaperTradingError): self.ledger.settle_trade(trade["id"],1.3,settled_at=self.now+timedelta(seconds=59),settlement_source="feed",settlement_reference="ref",settlement_verified=True)

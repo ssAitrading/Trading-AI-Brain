@@ -63,6 +63,17 @@ class LiveMarketGateTests(unittest.TestCase):
         unavailable = get_market_status(lambda: self.snapshot(market_open=None))
         self.assertEqual(unavailable["status"], "unavailable")
 
+    def test_closed_market_status_rejects_non_forex_and_otc_instruments(self):
+        for instrument in ("BTC/USD", "XAU/USD", "EUR/USD-OTC", "EUR/EUR", "EUR"):
+            with self.subTest(instrument=instrument):
+                status = get_market_status(
+                    lambda instrument=instrument: self.snapshot(
+                        market_open=False, instrument=instrument
+                    )
+                )
+                self.assertEqual(status["status"], "unavailable")
+                self.assertFalse(status["market_open"])
+
     def test_stale_or_timezone_naive_data_is_rejected(self):
         with self.assertRaises(LiveMarketUnavailable):
             validate_live_snapshot(self.snapshot(timestamp=datetime.now(timezone.utc)-timedelta(seconds=30)))

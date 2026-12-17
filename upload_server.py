@@ -118,11 +118,11 @@ PAGE = """
 <label>Existing Processing Job ID (resume with the same original video; leave blank for a new lesson)</label><br><br>
 <input id="jobid" placeholder="Paste Job ID to resume" style="width:100%;padding:10px"><br><br>
 <button type="button" onclick="clearProcessingJob()">Start New Lesson / Clear Saved Job ID</button><br><br>
-<label>Teacher source market</label><br><br><select id="market">
-<option value="forex">Live Forex</option>
-<option value="binary_options_live">Live Binary Options</option>
+<label>Teacher lesson type</label><br><br><select id="market">
+<option value="binary_options_live" selected>Live Binary Options</option>
+<option value="forex">Live Forex (review-only source)</option>
 </select><br><br>
-<p>Forex lessons are stored as source observations for review only. They are not automatically converted into Binary Options rules or signals. OTC is prohibited.</p>
+<p>Trading AI Brain is a Binary Options signal system. Choose Live Binary Options for lessons intended to teach its strategies. Forex-source lessons are quarantined for human review only and are never automatically converted into Binary Options rules or signals. OTC is prohibited.</p>
 <input type="file" id="video" accept=".mp4,.mov,.avi,.mkv,.webm"><br><br>
 <label>Audio track (select Urdu or English before processing)</label><br><br>
 <select id="audio-track" disabled><option value="">Choose an uploaded video first</option></select><br><br>

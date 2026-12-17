@@ -116,12 +116,18 @@ def generate_signal(market_data, *, approved_strategy=None, evaluator=None):
             if not isinstance(item, dict) or set(item) != {"left", "operator", "right"}:
                 valid_conditions = False
                 break
-            if item.get("left") not in allowed_fields or item.get("operator") not in ("gt", "gte", "lt", "lte", "eq"):
+            left = item.get("left")
+            operator = item.get("operator")
+            if (not isinstance(left, str) or left not in allowed_fields
+                    or not isinstance(operator, str)
+                    or operator not in ("gt", "gte", "lt", "lte", "eq")):
                 valid_conditions = False
                 break
             right = item.get("right")
             if isinstance(right, dict):
-                if set(right) != {"field"} or right.get("field") not in allowed_fields:
+                right_field = right.get("field")
+                if (set(right) != {"field"} or not isinstance(right_field, str)
+                        or right_field not in allowed_fields):
                     valid_conditions = False
                     break
             elif not (_is_finite_number(right) and right > 0):

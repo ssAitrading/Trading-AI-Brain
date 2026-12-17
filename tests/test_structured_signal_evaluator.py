@@ -67,6 +67,24 @@ class StructuredSignalEvaluatorTests(unittest.TestCase):
         result = evaluate_approved_window(self.snapshots, self.strategy)
         self.assertEqual(result["direction"], "NO_TRADE")
 
+    def test_boolean_logic_version_is_rejected(self):
+        self.strategy["signal_logic"]["version"] = True
+        result = evaluate_approved_window(self.snapshots, self.strategy)
+        self.assertEqual(result["direction"], "NO_TRADE")
+
+    def test_malformed_candle_fails_closed_without_exception(self):
+        malformed = ({"candles": [None, {"open": 1.1, "high": 1.4,
+                                         "low": 1.0, "close": 1.3}]},)
+        result = evaluate_approved_window(malformed, self.strategy)
+        self.assertEqual(result["direction"], "NO_TRADE")
+
+    def test_more_than_five_conditions_are_rejected(self):
+        self.strategy["signal_logic"]["conditions"] = [
+            {"left": "latest.close", "operator": "gt", "right": 0.5}
+        ] * 6
+        result = evaluate_approved_window(self.snapshots, self.strategy)
+        self.assertEqual(result["direction"], "NO_TRADE")
+
 
 if __name__ == "__main__":
     unittest.main()

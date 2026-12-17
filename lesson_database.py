@@ -2227,6 +2227,45 @@ def get_strategy_records(status=None):
         connection.close()
 
 
+def _has_valid_signal_logic(logic):
+    """Match the final signal engine's strict structured-rule schema."""
+    if (
+        not isinstance(logic, dict)
+        or type(logic.get("version")) is not int
+        or logic.get("version") != 1
+        or logic.get("direction") not in ("CALL", "PUT")
+    ):
+        return False
+    conditions = logic.get("conditions")
+    if not isinstance(conditions, list) or not 1 <= len(conditions) <= 5:
+        return False
+    allowed_fields = {
+        "latest.open", "latest.high", "latest.low", "latest.close",
+        "previous.open", "previous.high", "previous.low", "previous.close",
+    }
+    allowed_operators = {"gt", "gte", "lt", "lte", "eq"}
+    for item in conditions:
+        if not isinstance(item, dict) or set(item) != {"left", "operator", "right"}:
+            return False
+        if (
+            not isinstance(item.get("left"), str)
+            or item["left"] not in allowed_fields
+            or item.get("operator") not in allowed_operators
+        ):
+            return False
+        right = item.get("right")
+        if isinstance(right, dict):
+            if (
+                set(right) != {"field"}
+                or not isinstance(right.get("field"), str)
+                or right["field"] not in allowed_fields
+            ):
+                return False
+        elif not (_is_finite_nonnegative_number(right) and right > 0):
+            return False
+    return True
+
+
 def get_signal_ready_strategies():
     """Return approved, separately signal-authorized live Binary Options records.
 
@@ -2257,11 +2296,7 @@ def get_signal_ready_strategies():
             and approval.get("expiry_reviewed") is True
             and approval.get("chart_frames_reviewed") is True
             and approval.get("structured_logic_reviewed") is True
-            and isinstance(strategy.get("signal_logic"), dict)
-            and strategy["signal_logic"].get("version") == 1
-            and strategy["signal_logic"].get("direction") in ("CALL", "PUT")
-            and isinstance(strategy["signal_logic"].get("conditions"), list)
-            and 1 <= len(strategy["signal_logic"]["conditions"]) <= 5
+            and _has_valid_signal_logic(strategy.get("signal_logic"))
             and strategy.get("parse_status") in ("explicit_conditional", "explicit_until_then")
             and isinstance(strategy.get("condition"), str)
             and bool(strategy["condition"].strip())

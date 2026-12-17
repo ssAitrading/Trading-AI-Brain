@@ -2260,6 +2260,8 @@ def get_signal_ready_strategies():
             and isinstance(strategy.get("signal_logic"), dict)
             and strategy["signal_logic"].get("version") == 1
             and strategy["signal_logic"].get("direction") in ("CALL", "PUT")
+            and isinstance(strategy["signal_logic"].get("conditions"), list)
+            and 1 <= len(strategy["signal_logic"]["conditions"]) <= 5
             and strategy.get("parse_status") in ("explicit_conditional", "explicit_until_then")
             and isinstance(strategy.get("condition"), str)
             and bool(strategy["condition"].strip())

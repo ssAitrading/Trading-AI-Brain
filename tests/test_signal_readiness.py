@@ -84,6 +84,8 @@ class SignalReadinessTests(unittest.TestCase):
             {"conditions": []},
             {"conditions": [{"left": "latest.balance", "operator": "gt", "right": 1.0}]},
             {"conditions": [{"left": "latest.close", "operator": "execute", "right": 1.0}]},
+            {"conditions": [{"left": "latest.close", "operator": ["gt"], "right": 1.0}]},
+            {"conditions": [{"left": "latest.close", "operator": "gt", "right": {"field": ["previous.close"]}}]},
             {"conditions": [{"left": "latest.close", "operator": "gt", "right": True}]},
             {"conditions": [{"left": "latest.close", "operator": "gt", "right": {"field": "previous.balance"}}]},
             {"conditions": [

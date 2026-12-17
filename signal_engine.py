@@ -105,9 +105,32 @@ def generate_signal(market_data, *, approved_strategy=None, evaluator=None):
                 "reason": "Strategy evaluator returned no valid CALL/PUT decision.",
                 "market_type": "binary_options_live"}
     reviewed_logic = strategy.get("signal_logic")
+    conditions = reviewed_logic.get("conditions") if isinstance(reviewed_logic, dict) else None
+    allowed_fields = {
+        "latest.open", "latest.high", "latest.low", "latest.close",
+        "previous.open", "previous.high", "previous.low", "previous.close",
+    }
+    valid_conditions = isinstance(conditions, list) and 1 <= len(conditions) <= 5
+    if valid_conditions:
+        for item in conditions:
+            if not isinstance(item, dict) or set(item) != {"left", "operator", "right"}:
+                valid_conditions = False
+                break
+            if item.get("left") not in allowed_fields or item.get("operator") not in ("gt", "gte", "lt", "lte", "eq"):
+                valid_conditions = False
+                break
+            right = item.get("right")
+            if isinstance(right, dict):
+                if set(right) != {"field"} or right.get("field") not in allowed_fields:
+                    valid_conditions = False
+                    break
+            elif not (_is_finite_number(right) and right > 0):
+                valid_conditions = False
+                break
     if (not isinstance(reviewed_logic, dict)
             or reviewed_logic.get("version") != 1
             or reviewed_logic.get("direction") not in ("CALL", "PUT")
+            or not valid_conditions
             or result.get("direction") != reviewed_logic.get("direction")):
         return {"status": "NO_SIGNAL",
                 "reason": "Evaluator direction does not match the explicitly reviewed structured strategy logic.",

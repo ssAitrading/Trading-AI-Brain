@@ -21,7 +21,15 @@ class SignalReadinessTests(unittest.TestCase):
                 "chart_frames_reviewed": True,
                 "structured_logic_reviewed": True,
             },
-            "signal_logic": {"version": 1, "direction": "CALL"},
+            "signal_logic": {
+                "version": 1,
+                "direction": "CALL",
+                "conditions": [{
+                    "left": "latest.close",
+                    "operator": "gt",
+                    "right": {"field": "previous.high"},
+                }],
+            },
             "parse_status": "explicit_conditional",
             "condition": "Reviewed support retest condition",
             "action": "CALL after approved confirmation",

@@ -45,3 +45,8 @@ multi-candle confirmation patterns, wick-size rules, or other unsupported
 logic. Such records must remain ineligible for signal generation until their
 logic is separately modeled, tested, and reviewed. Unsupported conditions
 always return NO TRADE. Free-text condition/action fields are never interpreted.
+
+
+## Timed analysis window limitation
+
+The 5/10/15-minute session collector validates and retains multiple fresh snapshots, and it aborts if the provider, platform, instrument, candle interval, or quote timestamp continuity becomes invalid. However, the built-in `evaluate_approved_window` currently evaluates the OHLC conditions against the candle list in the final snapshot only. It does not yet compare candle changes across snapshots, measure trend or momentum over the full window, or require a condition to persist across samples. Therefore, completing a timed observation window must not be described as full multi-snapshot strategy analysis. Until temporal rule semantics are explicitly designed, human-reviewed, and covered by regression tests, strategies that depend on changes across the analysis window must remain unsupported and the Generate Signal UI stays disabled.

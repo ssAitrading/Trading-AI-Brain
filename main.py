@@ -1382,6 +1382,38 @@ else:
                     key=f"signal_direction_{approved_item['id']}",
                     help="Select only the direction explicitly supported by the reviewed lesson setup; the bot will not infer it."
                 )
+                st.caption("Structured OHLC condition required by the signal evaluator")
+                signal_left = st.selectbox(
+                    "Candle value to check",
+                    options=[
+                        "latest.close", "latest.open", "latest.high", "latest.low",
+                        "previous.close", "previous.open", "previous.high", "previous.low",
+                    ],
+                    key=f"signal_left_{approved_item['id']}",
+                )
+                signal_operator = st.selectbox(
+                    "Comparison",
+                    options=["gt", "gte", "lt", "lte", "eq"],
+                    format_func=lambda value: {
+                        "gt": "greater than", "gte": "greater than or equal to",
+                        "lt": "less than", "lte": "less than or equal to",
+                        "eq": "equal to",
+                    }[value],
+                    key=f"signal_operator_{approved_item['id']}",
+                )
+                signal_right = st.selectbox(
+                    "Compare against",
+                    options=[
+                        "previous.close", "previous.open", "previous.high", "previous.low",
+                        "latest.open", "latest.high", "latest.low",
+                    ],
+                    key=f"signal_right_{approved_item['id']}",
+                )
+                signal_conditions = [{
+                    "left": signal_left,
+                    "operator": signal_operator,
+                    "right": {"field": signal_right},
+                }]
                 signal_expiry_text = st.text_input(
                     "Teacher-approved expiry duration (seconds)",
                     value="",
@@ -1423,6 +1455,7 @@ else:
                         or not entry_conditions_reviewed
                         or not expiry_reviewed
                         or not chart_frames_reviewed
+                        or signal_direction not in ("CALL", "PUT")
                         or not signal_frames_available
                     )
                 ):
@@ -1437,6 +1470,7 @@ else:
                         expiry_reviewed=expiry_reviewed,
                         chart_frames_reviewed=chart_frames_reviewed,
                         signal_direction=signal_direction,
+                        signal_conditions=signal_conditions,
                     ):
                         st.success("Strategy separately approved for signal generation.")
                     else:

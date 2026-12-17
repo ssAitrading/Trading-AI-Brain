@@ -1726,6 +1726,12 @@ class LessonDatabaseTests(unittest.TestCase):
             }]}
         ))
         self.assertFalse(lesson_database.approve_strategy_for_signals(
+            **{**arguments, "signal_conditions": [{
+                "left": ["latest.close"], "operator": "gt",
+                "right": {"field": "previous.close"},
+            }]}
+        ))
+        self.assertFalse(lesson_database.approve_strategy_for_signals(
             **{**arguments, "expiry_seconds": 0}
         ))
         self.assertFalse(lesson_database.approve_strategy_for_signals(

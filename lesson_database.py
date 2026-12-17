@@ -2812,11 +2812,16 @@ def approve_strategy_for_signals(
     for item in signal_conditions:
         if not isinstance(item, dict) or set(item) != {"left", "operator", "right"}:
             return False
-        if item.get("left") not in allowed_fields or item.get("operator") not in allowed_operators:
+        left = item.get("left")
+        operator = item.get("operator")
+        if (not isinstance(left, str) or left not in allowed_fields
+                or not isinstance(operator, str) or operator not in allowed_operators):
             return False
         right = item.get("right")
         if isinstance(right, dict):
-            if set(right) != {"field"} or right.get("field") not in allowed_fields:
+            right_field = right.get("field")
+            if (set(right) != {"field"} or not isinstance(right_field, str)
+                    or right_field not in allowed_fields):
                 return False
         elif not (_is_finite_nonnegative_number(right) and right > 0):
             return False

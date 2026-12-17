@@ -2250,7 +2250,8 @@ def _has_valid_signal_logic(logic):
         if (
             not isinstance(item.get("left"), str)
             or item["left"] not in allowed_fields
-            or item.get("operator") not in allowed_operators
+            or not isinstance(item.get("operator"), str)
+            or item["operator"] not in allowed_operators
         ):
             return False
         right = item.get("right")

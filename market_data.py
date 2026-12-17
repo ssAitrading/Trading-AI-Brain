@@ -150,8 +150,7 @@ def get_market_status(provider=None, *, now=None, max_age_seconds=10):
                 or not raw_snapshot["provider"].strip()
                 or not isinstance(platform, str)
                 or platform.casefold().strip() not in SUPPORTED_PLATFORMS
-                or not isinstance(instrument, str)
-                or not instrument.strip()
+                or not is_forex_pair(instrument)
                 or "otc" in instrument.casefold()):
             return {**unavailable, "reason": "Closed-market identity is invalid or OTC."}
         return {

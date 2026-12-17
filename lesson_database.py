@@ -2816,8 +2816,7 @@ def approve_strategy_for_signals(
         if isinstance(right, dict):
             if set(right) != {"field"} or right.get("field") not in allowed_fields:
                 return False
-        elif (isinstance(right, bool) or not isinstance(right, (int, float))
-              or not math.isfinite(right) or right <= 0):
+        elif not (_is_finite_nonnegative_number(right) and right > 0):
             return False
     if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id <= 0:
         return False

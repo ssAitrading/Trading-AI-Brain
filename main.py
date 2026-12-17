@@ -181,9 +181,9 @@ processing_job_id = st.text_input(
 
 market_type_label = st.selectbox(
     "Teacher Video Source Market",
-    ["Live Forex (OTC excluded)", "Live Binary Options (OTC excluded)"],
+    ["Live Binary Options (OTC excluded)", "Live Forex (review-only; OTC excluded)"],
     index=0,
-    help="Forex teacher videos are stored as source observations for human review only; they are not automatically converted into Binary Options rules or signals."
+    help="This is a Binary Options signal system. Select Live Binary Options for lessons intended to teach its strategies. Forex-source lessons are quarantined for human review only and cannot become Binary Options rules or signals."
 )
 lesson_market_type = (
     "forex" if market_type_label.startswith("Live Forex")

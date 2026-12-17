@@ -1,6 +1,6 @@
 # Trading-AI-Brain
 
-An AI-powered trading signal system.
+A **Binary Options signal system** for supported Binary Options platforms. The bot analyzes normal live Forex currency pairs as underlying instruments; it is not a Forex-trading bot. OTC instruments are prohibited, and the system never places broker orders.
 
 ## Resumable lesson upload service (owner acceptance workflow)
 
@@ -140,10 +140,10 @@ dependencies if they are not already present:
 python -m pip install -r requirements-lesson-test.txt
 ```
 
-After choosing one representative **live Forex** teacher video (select `forex` as its source market) and inspecting its audio tracks, run:
+After choosing one representative **Live Binary Options** teacher video (select `binary_options_live` as its source market) and inspecting its audio tracks, run:
 
 ```bash
-python scripts/smoke_test_resumable_lesson.py "/path/to/lesson.mp4" --market-type forex --audio-track-index 0 --verify-resume --keep-artifacts
+python scripts/smoke_test_resumable_lesson.py "/path/to/lesson.mp4" --market-type binary_options_live --audio-track-index 0 --verify-resume --keep-artifacts
 ```
 
 This performs real audio extraction, chunked Faster-Whisper transcription,

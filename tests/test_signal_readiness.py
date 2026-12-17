@@ -78,6 +78,26 @@ class SignalReadinessTests(unittest.TestCase):
             with patch("lesson_database.get_strategy_records", return_value=[no_approval, missing_frame]):
                 self.assertEqual(get_signal_ready_strategies(), [])
 
+    def test_rejects_boolean_schema_version_and_malformed_signal_logic(self):
+        invalid_updates = (
+            {"version": True},
+            {"conditions": []},
+            {"conditions": [{"left": "latest.balance", "operator": "gt", "right": 1.0}]},
+            {"conditions": [{"left": "latest.close", "operator": "execute", "right": 1.0}]},
+            {"conditions": [{"left": "latest.close", "operator": "gt", "right": True}]},
+            {"conditions": [{"left": "latest.close", "operator": "gt", "right": {"field": "previous.balance"}}]},
+            {"conditions": [
+                {"left": "latest.close", "operator": "gt", "right": 1.0}
+            ] * 6},
+        )
+        with tempfile.NamedTemporaryFile() as frame:
+            for update in invalid_updates:
+                record = self.make_record(frame.name)
+                record["strategy"]["signal_logic"].update(update)
+                with self.subTest(update=update):
+                    with patch("lesson_database.get_strategy_records", return_value=[record]):
+                        self.assertEqual(get_signal_ready_strategies(), [])
+
     def test_unreviewed_transcript_or_missing_evidence_is_excluded(self):
         with tempfile.NamedTemporaryFile() as frame:
             missing_evidence = self.make_record(frame.name)

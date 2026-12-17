@@ -1710,6 +1710,11 @@ class LessonDatabaseTests(unittest.TestCase):
             "expiry_reviewed": True,
             "chart_frames_reviewed": True,
             "signal_direction": "CALL",
+            "signal_conditions": [{
+                "left": "latest.close",
+                "operator": "gt",
+                "right": {"field": "previous.high"},
+            }],
         }
         self.assertFalse(lesson_database.approve_strategy_for_signals(
             **{**arguments, "expiry_seconds": 0}
@@ -1730,7 +1735,15 @@ class LessonDatabaseTests(unittest.TestCase):
         self.assertTrue(signal_ready["signal_approval"]["entry_conditions_reviewed"])
         self.assertTrue(signal_ready["signal_approval"]["expiry_reviewed"])
         self.assertTrue(signal_ready["signal_approval"]["structured_logic_reviewed"])
-        self.assertEqual(signal_ready["signal_logic"], {"version": 1, "direction": "CALL"})
+        self.assertEqual(signal_ready["signal_logic"], {
+            "version": 1,
+            "direction": "CALL",
+            "conditions": [{
+                "left": "latest.close",
+                "operator": "gt",
+                "right": {"field": "previous.high"},
+            }],
+        })
 
         self.assertTrue(lesson_database.revoke_strategy_signal_approval(pending["id"]))
         revoked = lesson_database.get_strategy_records("approved")[0]["strategy"]

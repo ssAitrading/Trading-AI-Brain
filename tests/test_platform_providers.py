@@ -4,7 +4,7 @@ from platform_providers import SUPPORTED_PLATFORMS,load_selected_platform_provid
 
 class PlatformProviderSelectionTests(unittest.TestCase):
  def test_supported_platforms_are_available(self):
-  self.assertEqual(len(SUPPORTED_PLATFORMS),5); self.assertIn("Quotex",SUPPORTED_PLATFORMS); self.assertIn("Pocket Option",SUPPORTED_PLATFORMS)
+  self.assertEqual(len(SUPPORTED_PLATFORMS),4); self.assertNotIn("Quotex",SUPPORTED_PLATFORMS); self.assertIn("Pocket Option",SUPPORTED_PLATFORMS)
  def test_quotex_provider_is_blocked_even_if_configured(self):
   with patch("platform_providers.load_live_provider") as loader:
    provider,message=load_selected_platform_provider("Quotex",{"Quotex":"feeds.quotex:fetch"})

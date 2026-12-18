@@ -2,8 +2,9 @@
 
 ## Non-negotiable scope
 
-- Live Binary Options only.
-- OTC is prohibited, including symbols whose names contain an OTC marker.
+- Signal scope: live Binary Options on normal Forex currency pairs only.
+- Teacher-source ingestion may be explicitly labelled `forex` or `binary_options_live`; Forex-source observations remain pending and are not executable Binary Options rules.
+- OTC is prohibited, including symbols whose names contain an OTC marker, at ingestion and signal boundaries.
 - No signal when the selected platform/instrument is closed, stale, or unavailable.
 - No broker login, private session token, or order execution in the current project.
 
@@ -22,13 +23,12 @@ A market-data provider cannot be accepted merely because it returns OHLC values.
 
 ## Supported platform identifiers
 
-- `quotex`
 - `pocket option`
 - `binomo`
 - `olymp trade`
 - `iq option`
 
-The current code validates these platform labels but does not claim that a working quote adapter exists for any of them.
+The current code validates these platform labels but does not claim that a working quote adapter exists for any of them. Quotex is intentionally excluded because its published platform restrictions prohibit automated trading software and Pakistan regulatory concerns remain unresolved; no direct or unofficial connector may be used.
 
 ## Current implementation
 
@@ -42,41 +42,15 @@ Do not enable live signals or market-open notifications until the provider, plat
 
 ## Preliminary provider research — December 9, 2026 (superseded; no provider approved)
 
-### Quotex-specific candidate: OTCharts
+### Superseded third-party provider research
 
-OTCharts documents a separate `quotex_live` book, distinct from its `quotex` OTC book. Its API reference says the live book covers 20 currency pairs plus gold and silver, uses real-FX prices, carries the broker's payout, and reports when a broker has closed a pair. Its symbol catalogue exposes `isOtc` and `open`; its server-sent-event stream supplies timestamped ticks and explicit `closed`, `dropped`, and `unavailable` events.
+Earlier OTCharts and generic Forex-feed notes in this document are historical research only. They do not authorize use, connection, comparison, or signal integration with Quotex or any third-party Quotex-labelled feed. No Quotex-related provider is approved. Do not configure OTCharts, scrape a broker page, or use an unofficial adapter as a workaround.
 
-This is only a candidate, not an approved provider:
-- OTCharts states it is not affiliated with or endorsed by Quotex and that Quotex does not publish an official API.
-- The provider's own documentation is not independent proof that its live prices match the exact Quotex chart feed.
-- Its terms say quotes are supplied as-is, feeds can be late/gapped/wrong, and redistribution outside its product is not allowed. The intended private use and storage must be confirmed against the current terms before integration.
-- The `quotex` book is OTC and must never be used. Only the separately identified `quotex_live` book could be evaluated, with a strict `isOtc == false` check and explicit `open == true`.
-- Its free tier does not include live streaming; do not subscribe or pay without owner approval.
+Twelve Data may be used only as an independent Forex reference feed under its own terms and plan limits. It is not a Binary Options quote source, does not establish platform open/OTC status, and must remain disconnected from signal and paper-trade intake unless a separate, reviewed design explicitly authorizes a permitted use.
 
-References:
-- https://otcharts.com/api
-- https://otcharts.com/quotex-api
-- https://otcharts.com/terms
+## Quotex exclusion and current integration decision — December 10, 2026
 
-### Independent alternative: Twelve Data
-
-Twelve Data documents real-time price streaming over WebSocket for supported instruments, including forex symbols. This is a generic market-data feed, not a Quotex-specific quote/status source. It may be useful as an independent comparison feed, but it cannot by itself prove that a Quotex instrument is open or that its displayed price matches the platform.
-
-Reference:
-- https://twelvedata.com/docs/websocket/websocket-getting-started
-
-### Decision
-
-No provider has been selected or configured. Before any adapter is enabled, collect a sample of live non-OTC instruments from the candidate feed and the corresponding Quotex screen, compare timestamps and prices over a representative window, verify symbol/open/OTC flags, and confirm the provider's terms permit the intended private application. Until then, the live signal engine remains fail-closed.
-
-### Separate signal approval (December 9, 2026)
-
-Approving a strategy as a human-reviewed learning observation does **not** authorize executable signals. A second, revocable approval is required. It records the exact teacher wording, the human-reviewed entry condition and action, the exact expiry duration, and separate attestations that the source excerpt, entry setup, expiry, and every linked chart frame were checked. All linked chart files must still exist; any linked canonical trading rule must already be verified. The signal engine independently rechecks these fields and returns `NO_SIGNAL` if any are missing or revoked.
-
-
-## Quotex selection and current integration decision — December 10, 2026
-
-Quotex is the project's selected first platform for research context, but this is not approval to connect to it.
+Quotex is not a selected or supported project platform. It is explicitly excluded from research integration, data access, and signal generation.
 
 The official Quotex platform guide currently lists “using automated trading software or bots” among prohibited actions and warns that violations may lead to restrictions or account suspension. Accordingly, the project must not use reverse-engineered WebSockets, browser automation, scraping, broker credentials, session cookies, or SSIDs to obtain Quotex data. A read-only label does not override the platform's published restriction.
 

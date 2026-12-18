@@ -6,8 +6,10 @@ from __future__ import annotations
 import json, math, sqlite3
 from datetime import datetime, timezone
 
+from market_data import SUPPORTED_PLATFORMS
+
 CURRENCIES = frozenset("USD EUR GBP JPY CHF CAD AUD NZD CNY HKD SGD INR MXN BRL ZAR TRY SEK NOK DKK PLN CZK HUF ILS KRW THB MYR IDR PHP AED SAR QAR KWD BHD OMR EGP RUB CNH".split())
-PLATFORMS = frozenset(("quotex", "pocket option", "binomo", "olymp trade", "iq option"))
+PLATFORMS = frozenset(SUPPORTED_PLATFORMS)
 
 def _is_forex_pair(value):
     if not isinstance(value, str): return False
@@ -126,6 +128,8 @@ class PaperTradingLedger:
 
     def settle_trade(self,trade_id,settlement_price,*,settled_at=None,settlement_source=None,settlement_reference=None,settlement_verified=False):
         price=_number(settlement_price,"settlement_price"); settled_at=_now(settled_at)
+        if settled_at > datetime.now(timezone.utc):
+            raise PaperTradingError("Cannot record a settlement with a future timestamp.")
         if not isinstance(settlement_source,str) or not settlement_source.strip() or not isinstance(settlement_reference,str) or not settlement_reference.strip() or settlement_verified is not True:
             raise PaperTradingError("Settlement requires a named source, reference, and explicit verification.")
         with self._connect() as db:

@@ -596,14 +596,15 @@ def save_trading_rules(rules, lesson_id):
 def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, market_type=None, processing_job_id=None):
     """Atomically save a lesson, rule candidates, and structured strategy records.
 
-    market_type is explicit lesson metadata: binary_options_live, otc, or None when unknown.
+    market_type is explicit source metadata: binary_options_live, forex, otc, or None when unknown.
+    Forex-source observations remain pending and are never auto-promoted to Binary Options rules.
     """
     if market_type is not None:
         if not isinstance(market_type, str):
-            raise ValueError("market_type must be binary_options_live, otc, or None")
+            raise ValueError("market_type must be binary_options_live, forex, otc, or None")
         market_type = market_type.casefold().strip()
-        if market_type not in ("binary_options_live", "otc"):
-            raise ValueError("market_type must be binary_options_live, otc, or None")
+        if market_type not in ("binary_options_live", "forex", "otc"):
+            raise ValueError("market_type must be binary_options_live, forex, otc, or None")
 
     # If the video metadata itself declares a market, it must agree with the
     # explicit ingestion label. Never let a Live Binary Options argument override OTC/unknown
@@ -612,10 +613,10 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
         source_market = video_info.get("market_type")
         if not isinstance(source_market, str):
             raise ValueError(
-                "video_info.market_type must be binary_options_live, otc, or unknown"
+                "video_info.market_type must be binary_options_live, forex, otc, or unknown"
             )
         source_market = source_market.casefold().strip()
-        if source_market in ("binary_options_live", "otc"):
+        if source_market in ("binary_options_live", "forex", "otc"):
             if market_type != source_market:
                 raise ValueError(
                     "market_type conflicts with video_info.market_type; "
@@ -657,7 +658,7 @@ def save_lesson_with_rules(lesson_name, transcript, video_info, frames, rules, m
             # and source metadata have passed the consistency checks above.
             persisted_video_info.pop("market_type_explicitly_confirmed", None)
             persisted_video_info["market_type_explicitly_confirmed"] = (
-                market_type in ("binary_options_live", "otc")
+                market_type in ("binary_options_live", "forex", "otc")
             )
 
         cursor.execute("""
@@ -1899,12 +1900,13 @@ def save_strategy_record(record):
         raise ValueError("source_rule_id must be a positive integer or None")
 
     market_type = record.get("market_type")
-    if market_type not in ("binary_options_live", "otc", "unknown"):
-        raise ValueError("market_type must be binary_options_live, otc, or unknown")
+    if market_type not in ("binary_options_live", "forex", "otc", "unknown"):
+        raise ValueError("market_type must be binary_options_live, forex, otc, or unknown")
 
     eligible = record.get("eligible_for_strategy_learning")
     expected_eligibility = {
         "binary_options_live": True,
+        "forex": None,
         "otc": False,
         "unknown": None,
     }[market_type]
@@ -2043,7 +2045,7 @@ def save_manual_strategy_observation(
         if not isinstance(lesson_frames, list):
             lesson_frames = []
         market_type = video_info.get("market_type", "unknown")
-        if market_type not in ("binary_options_live", "otc", "unknown"):
+        if market_type not in ("binary_options_live", "forex", "otc", "unknown"):
             market_type = "unknown"
         if (
             market_type == "binary_options_live"
@@ -2118,7 +2120,7 @@ def save_manual_strategy_observation(
         from strategy_understanding import build_strategy_record
         strategy = build_strategy_record(
             candidate,
-            market_type=market_type if market_type in ("binary_options_live", "otc") else None,
+            market_type=market_type if market_type in ("binary_options_live", "forex", "otc") else None,
             human_verified=evidence_checked,
         )
         strategy["source_evidence"].update(evidence)
@@ -2225,6 +2227,46 @@ def get_strategy_records(status=None):
         connection.close()
 
 
+def _has_valid_signal_logic(logic):
+    """Match the final signal engine's strict structured-rule schema."""
+    if (
+        not isinstance(logic, dict)
+        or type(logic.get("version")) is not int
+        or logic.get("version") != 1
+        or logic.get("direction") not in ("CALL", "PUT")
+    ):
+        return False
+    conditions = logic.get("conditions")
+    if not isinstance(conditions, list) or not 1 <= len(conditions) <= 5:
+        return False
+    allowed_fields = {
+        "latest.open", "latest.high", "latest.low", "latest.close",
+        "previous.open", "previous.high", "previous.low", "previous.close",
+    }
+    allowed_operators = {"gt", "gte", "lt", "lte", "eq"}
+    for item in conditions:
+        if not isinstance(item, dict) or set(item) != {"left", "operator", "right"}:
+            return False
+        if (
+            not isinstance(item.get("left"), str)
+            or item["left"] not in allowed_fields
+            or not isinstance(item.get("operator"), str)
+            or item["operator"] not in allowed_operators
+        ):
+            return False
+        right = item.get("right")
+        if isinstance(right, dict):
+            if (
+                set(right) != {"field"}
+                or not isinstance(right.get("field"), str)
+                or right["field"] not in allowed_fields
+            ):
+                return False
+        elif not (_is_finite_nonnegative_number(right) and right > 0):
+            return False
+    return True
+
+
 def get_signal_ready_strategies():
     """Return approved, separately signal-authorized live Binary Options records.
 
@@ -2255,9 +2297,7 @@ def get_signal_ready_strategies():
             and approval.get("expiry_reviewed") is True
             and approval.get("chart_frames_reviewed") is True
             and approval.get("structured_logic_reviewed") is True
-            and isinstance(strategy.get("signal_logic"), dict)
-            and strategy["signal_logic"].get("version") == 1
-            and strategy["signal_logic"].get("direction") in ("CALL", "PUT")
+            and _has_valid_signal_logic(strategy.get("signal_logic"))
             and strategy.get("parse_status") in ("explicit_conditional", "explicit_until_then")
             and isinstance(strategy.get("condition"), str)
             and bool(strategy["condition"].strip())
@@ -2791,10 +2831,36 @@ def approve_strategy_for_signals(
     expiry_reviewed=False,
     chart_frames_reviewed=False,
     signal_direction=None,
+    signal_conditions=None,
 ):
     """Separately approve an already-reviewed strategy for executable signal generation."""
     if signal_direction not in ("CALL", "PUT"):
         return False
+    # Executable approval must include explicit OHLC comparisons, not just
+    # free-text wording and a direction. This is the evaluator's actual logic.
+    if not isinstance(signal_conditions, list) or not 1 <= len(signal_conditions) <= 5:
+        return False
+    allowed_fields = {
+        "latest.open", "latest.high", "latest.low", "latest.close",
+        "previous.open", "previous.high", "previous.low", "previous.close",
+    }
+    allowed_operators = {"gt", "gte", "lt", "lte", "eq"}
+    for item in signal_conditions:
+        if not isinstance(item, dict) or set(item) != {"left", "operator", "right"}:
+            return False
+        left = item.get("left")
+        operator = item.get("operator")
+        if (not isinstance(left, str) or left not in allowed_fields
+                or not isinstance(operator, str) or operator not in allowed_operators):
+            return False
+        right = item.get("right")
+        if isinstance(right, dict):
+            right_field = right.get("field")
+            if (set(right) != {"field"} or not isinstance(right_field, str)
+                    or right_field not in allowed_fields):
+                return False
+        elif not (_is_finite_nonnegative_number(right) and right > 0):
+            return False
     if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id <= 0:
         return False
     if isinstance(expiry_seconds, bool) or not isinstance(expiry_seconds, int) or expiry_seconds <= 0:
@@ -2895,7 +2961,11 @@ def approve_strategy_for_signals(
             structured["parse_status"] = "explicit_conditional"
             structured["expiry_seconds"] = expiry_seconds
             structured["signal_approved"] = True
-            structured["signal_logic"] = {"version": 1, "direction": signal_direction}
+            structured["signal_logic"] = {
+                "version": 1,
+                "direction": signal_direction,
+                "conditions": signal_conditions,
+            }
             structured["signal_approval"] = {
                 "approved_for_signal_generation": True,
                 "source_excerpt_reviewed": True,

@@ -96,7 +96,8 @@ def build_learning_dataset(context):
     if not isinstance(context, dict):
         raise LearningContextError("context must be a dictionary")
     if (
-        context.get("schema_version") != SCHEMA_VERSION
+        type(context.get("schema_version")) is not int
+        or context.get("schema_version") != SCHEMA_VERSION
         or context.get("market_type") != "binary_options_live"
         or context.get("learning_enabled") is not False
         or not isinstance(context.get("knowledge"), list)

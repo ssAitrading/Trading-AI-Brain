@@ -9,7 +9,6 @@ import os
 from live_provider import load_live_provider
 
 SUPPORTED_PLATFORMS = (
-    "Quotex",
     "Pocket Option",
     "Binomo",
     "Olymp Trade",
@@ -22,13 +21,13 @@ def load_selected_platform_provider(platform, config=None):
 
     Configuration is JSON mapping platform display names to
     'python.module:callable'. Example:
-    {"Quotex":"feeds.quotex:fetch","Binomo":"feeds.binomo:fetch"}
+    {"Pocket Option":"feeds.pocket_option:fetch","Binomo":"feeds.binomo:fetch"}
     """
-    if platform not in SUPPORTED_PLATFORMS:
-        return None, "Unsupported platform selection."
-    if platform.casefold() == "quotex":
+    if isinstance(platform, str) and platform.casefold().strip() == "quotex":
         return None, ("Quotex integration is disabled: platform terms prohibit automated trading software "
                       "and Pakistan regulatory concerns remain unresolved. No workaround or unofficial adapter is permitted.")
+    if platform not in SUPPORTED_PLATFORMS:
+        return None, "Unsupported platform selection."
     if config is None:
         raw = os.environ.get("TRADING_AI_LIVE_PROVIDERS", "")
         if not raw.strip():

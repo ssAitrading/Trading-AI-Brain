@@ -19,6 +19,27 @@ def _scene_change_score(previous_frame, current_frame):
         return 0.0
 
 
+def _format_timestamp(timestamp):
+    """Format video-relative seconds as a stable HH:MM:SS.mmm label."""
+    total_milliseconds = max(0, int(round(float(timestamp) * 1000)))
+    hours, remainder = divmod(total_milliseconds, 3_600_000)
+    minutes, remainder = divmod(remainder, 60_000)
+    seconds, milliseconds = divmod(remainder, 1000)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}.{milliseconds:03d}"
+
+
+def _draw_timestamp_overlay(frame, timestamp):
+    """Burn a high-contrast video-relative timestamp into every saved frame."""
+    label = _format_timestamp(timestamp)
+    origin = (18, 38)
+    font = getattr(cv2, "FONT_HERSHEY_SIMPLEX", 0)
+    line_type = getattr(cv2, "LINE_AA", 16)
+    # A dark, thick stroke keeps the white timestamp readable over chart content.
+    cv2.putText(frame, label, origin, font, 0.85, (0, 0, 0), 5, line_type)
+    cv2.putText(frame, label, origin, font, 0.85, (255, 255, 255), 2, line_type)
+    return label
+
+
 def extract_frames(
     video_path,
     output_folder="video_frames",
@@ -127,6 +148,7 @@ def extract_frames(
             if fixed_sample or scene_sample:
                 if fixed_sample:
                     fixed_sample_count += 1
+                timestamp_label = _draw_timestamp_overlay(frame, timestamp)
                 filename = os.path.join(output_folder, f"frame_{frame_number}.jpg")
                 if not cv2.imwrite(filename, frame):
                     raise OSError(f"Could not save extracted frame: {filename}")
@@ -139,6 +161,8 @@ def extract_frames(
                         "path": filename,
                         "frame_number": frame_number,
                         "timestamp": round(timestamp, 3),
+                        "timestamp_label": timestamp_label,
+                        "timestamp_burned_in": True,
                         "sample_reason": (
                             "fixed_interval_and_scene_change"
                             if fixed_sample and scene_sample

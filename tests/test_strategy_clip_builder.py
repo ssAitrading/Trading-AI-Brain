@@ -98,6 +98,10 @@ class StrategyClipBuilderTests(unittest.TestCase):
                 )
 
             self.assertEqual(result["clip_count"], 1)
+            index = json.loads((output / "clip_index.json").read_text())
+            self.assertEqual(index["clips"][0]["clip_id"], "clip_a")
+            self.assertTrue(Path(index["clips"][0]["manifest"]).is_file())
+            self.assertTrue(Path(index["clips"][0]["video"]).is_file())
             manifest = json.loads((output / "clip_a" / "clip_manifest.json").read_text())
             self.assertEqual(manifest["source_start_seconds"], 10.0)
             self.assertEqual(manifest["source_end_seconds"], 20.0)

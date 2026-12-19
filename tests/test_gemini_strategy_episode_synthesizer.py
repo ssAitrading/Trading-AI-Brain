@@ -93,6 +93,22 @@ class GeminiEpisodeSynthesizerTests(unittest.TestCase):
         self.assertFalse(result["approved_for_signal_engine"])
         self.assertEqual(result["source_conflict_count"], 1)
 
+    def test_synthesis_preserves_complete_source_clip_boundaries(self):
+        source = episode()
+        source["clip_ids"] = ["clip_a", "clip_b"]
+        source["source_clip_spans"] = [
+            {
+                "clip_id": "clip_a", "source_video_sha256": "a" * 64,
+                "source_start_seconds": 0.0, "source_end_seconds": 60.0,
+            },
+            {
+                "clip_id": "clip_b", "source_video_sha256": "a" * 64,
+                "source_start_seconds": 120.0, "source_end_seconds": 180.0,
+            },
+        ]
+        result = validate_episode_synthesis(valid_synthesis(), source)
+        self.assertEqual(result["source_clip_spans"], source["source_clip_spans"])
+
     def test_rejects_statement_citing_claim_from_wrong_dimension(self):
         data = valid_synthesis()
         other = episode()

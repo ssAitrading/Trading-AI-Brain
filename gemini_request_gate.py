@@ -122,11 +122,24 @@ def _retry_delay(error: Exception, attempt: int, base: float, cap: float) -> flo
             return min(cap, max(0.0, float(retry_after)))
         except (TypeError, ValueError):
             pass
-    match = re.search(r"retry(?:\s+in|delay)\s*[:=]?\s*(\d+(?:\.\d+)?)\s*s", message)
-    if match:
-        return min(cap, float(match.group(1)))
+    # Honor Gemini's human-readable daily-quota durations, e.g. 20h12m36.8s.
+    match = re.search(
+        r"retry(?:\s+in|delay)\s*[:=]?\s*"
+        r"(?:(\d+(?:\.\d+)?)h)?"
+        r"(?:(\d+(?:\.\d+)?)m)?"
+        r"(?:(\d+(?:\.\d+)?)s)?",
+        message,
+    )
+    if match and any(match.groups()):
+        hours, minutes, seconds = (float(value or 0) for value in match.groups())
+        return hours * 3600 + minutes * 60 + seconds
     return min(cap, base * (2 ** max(0, attempt - 1)) + random.uniform(0, 1))
 
+
+
+def gemini_retry_delay_seconds(error: Exception) -> float:
+    """Return a parsed server retry delay, or a bounded backoff estimate."""
+    return _retry_delay(error, 1, 30.0, 7 * 24 * 60 * 60) or 0.0
 
 
 def is_retryable_gemini_error(error: Exception) -> bool:
@@ -157,9 +170,11 @@ def call_gemini(
             return operation()
         except Exception as error:
             delay = _retry_delay(error, attempt, base_retry_seconds, max_retry_seconds)
-            if delay is None or attempt >= max_attempts:
+            if delay is None:
                 raise
-            # Publish cooldown so other workers honor the same Retry-After window.
+            # Persist server-directed cooldown; never block a worker for hours.
             _extend_cooldown(project_key, model, db_path, delay)
+            if delay > max_retry_seconds or attempt >= max_attempts:
+                raise
             sleep(delay)
     raise RuntimeError("Gemini request retry loop ended unexpectedly.")

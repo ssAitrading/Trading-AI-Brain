@@ -53,18 +53,18 @@ Pre-detected conflicts must remain explicitly unresolved with both claim referen
 
 ## Held-out chart application assessment
 
-A dossier is only a hypothesis. To test whether the system can apply it, prepare a separate JSON case set with human-reviewed answer labels. Each case must be marked `held_out` and `answer_key_reviewed: true`, use Live Binary Options chart evidence, include a valid source-video SHA-256 and source timestamps, and not overlap the timestamps used by the episode dossier. Include at least three cases for every scored axis.
+A dossier is only a hypothesis. First run the episode synthesis step above. To test whether the system can apply that synthesized strategy, prepare a separate JSON case set with human-reviewed answer labels. Each case must be marked `held_out` and `answer_key_reviewed: true`, use Live Binary Options chart evidence, include a valid source-video SHA-256 and source timestamps, and not overlap the timestamps used by the episode dossier. Include at least three cases for every scored axis.
 
 The model must not see the answer key. Generate blind predictions first:
 
 ```bash
-python3 scripts/predict_heldout_cases.py strategy_dossiers/strategy_episodes.json held_out_cases.json --chart-root held_out_charts --output held_out_predictions.json
+python3 scripts/predict_heldout_cases.py strategy_episode_syntheses/EPISODE_ID_synthesis.json held_out_cases.json --chart-root held_out_charts --output held_out_predictions.json
 ```
 
 Then score those predictions against the human answer key:
 
 ```bash
-python3 scripts/assess_strategy_application.py strategy_dossiers/strategy_episodes.json held_out_cases.json held_out_predictions.json --output strategy_application_assessment.json
+python3 scripts/assess_strategy_application.py strategy_episode_syntheses/EPISODE_ID_synthesis.json held_out_cases.json held_out_predictions.json --output strategy_application_assessment.json
 ```
 
 Each case needs human labels for setup recognition, entry timing, direction, invalidation, no-trade, and the episode claim IDs that support the correct reasoning. Chart paths are read only from the supplied chart directory. The scorer rejects missing fingerprints, overlapping source intervals, training examples, mismatched predictions, and citations outside the episode dossier.

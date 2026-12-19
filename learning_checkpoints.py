@@ -186,7 +186,7 @@ def complete_checkpoint(job_id, workflow, item_key, output, db_path=DEFAULT_DB_P
 
 def fail_checkpoint(job_id, workflow, item_key, error, db_path=DEFAULT_DB_PATH,
                     retryable=True, base_delay_seconds=30, max_delay_seconds=3600,
-                    max_attempts=5):
+                    max_attempts=5, retry_after_seconds=None):
     if base_delay_seconds < 0 or max_delay_seconds < 0:
         raise LearningCheckpointError("Retry delays cannot be negative.")
     initialize_checkpoint_store(db_path)
@@ -201,6 +201,13 @@ def fail_checkpoint(job_id, workflow, item_key, error, db_path=DEFAULT_DB_PATH,
         attempts = row["attempts"]
         should_retry = bool(retryable) and attempts < max_attempts
         delay = min(base_delay_seconds * (2 ** max(0, attempts - 1)), max_delay_seconds)
+        if retry_after_seconds is not None:
+            try:
+                delay = max(delay, float(retry_after_seconds))
+            except (TypeError, ValueError, OverflowError) as error:
+                raise LearningCheckpointError("retry_after_seconds must be numeric.") from error
+            if delay < 0:
+                raise LearningCheckpointError("retry_after_seconds cannot be negative.")
         retry_at = _iso(_now() + timedelta(seconds=delay)) if should_retry else None
         connection.execute(
             """UPDATE learning_checkpoints SET status='failed', error=?,

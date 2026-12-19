@@ -223,13 +223,21 @@ def run_teacher_learning(
             )
             raise
 
-    failed_syntheses = sum(
-        item["status"] in {"waiting_for_retry_or_active_worker", "terminal_failure"}
-        for item in synthesis_results
+    terminal_syntheses = sum(
+        item["status"] == "terminal_failure" for item in synthesis_results
     )
-    if failed_syntheses:
+    waiting_syntheses = sum(
+        item["status"] == "waiting_for_retry_or_active_worker" for item in synthesis_results
+    )
+    if terminal_syntheses:
         raise RuntimeError(
-            f"{failed_syntheses} strategy episode synthesis item(s) are waiting for a durable retry."
+            f"{terminal_syntheses} strategy episode synthesis item(s) exhausted their retry limit "
+            "and need review before the workflow can continue."
+        )
+    if waiting_syntheses:
+        raise RuntimeError(
+            f"{waiting_syntheses} strategy episode synthesis item(s) are waiting for a durable retry "
+            "or active worker."
         )
 
     synthesis_paths = sorted(str(path) for path in synthesis_dir.glob("*_synthesis.json"))

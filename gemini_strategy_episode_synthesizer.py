@@ -137,7 +137,7 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
     conflicts = raw.get("conflicts")
     if not isinstance(conflicts, list):
         raise StrategyUnderstandingError("Synthesis conflicts must be a list.")
-    observed_pairs = set()
+    observed_pairs = {}
     for conflict in conflicts:
         if not isinstance(conflict, dict) or conflict.get("resolution") != "unresolved":
             raise StrategyUnderstandingError("Conflicts must remain explicitly unresolved.")
@@ -151,14 +151,21 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
             raise StrategyUnderstandingError("Conflict cites a claim outside the episode.")
         if not isinstance(statements, list) or len(statements) < 2 or any(not isinstance(x, str) or not x.strip() for x in statements):
             raise StrategyUnderstandingError("Conflict must retain both competing statements.")
-        observed_pairs.add(frozenset(map(str, refs)))
+        observed_pairs[frozenset(map(str, refs))] = set(statements)
     for original in episode.get("conflicts", []):
         pair = frozenset(
             str(original.get(key, {}).get("claim_id"))
             for key in ("claim_a", "claim_b")
         )
-        if len(pair) == 2 and pair not in observed_pairs:
-            raise StrategyUnderstandingError("Synthesis omitted a pre-detected source-claim conflict.")
+        if len(pair) == 2:
+            if pair not in observed_pairs:
+                raise StrategyUnderstandingError("Synthesis omitted a pre-detected source-claim conflict.")
+            source_statements = {
+                str(original.get(key, {}).get("statement", "")).strip()
+                for key in ("claim_a", "claim_b")
+            }
+            if not source_statements.issubset(observed_pairs[pair]):
+                raise StrategyUnderstandingError("Synthesis altered or omitted a competing source statement.")
 
     unknowns = raw.get("unknowns")
     if not isinstance(unknowns, list):

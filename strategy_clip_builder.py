@@ -54,11 +54,12 @@ def propose_teaching_windows(
     max_silence_seconds: float = 12.0,
     overlap_seconds: float = 8.0,
 ) -> list[dict]:
-    """Propose broad speech-continuity windows over the whole lesson.
+    """Tile the complete source-video timeline into overlapping review windows.
 
-    These are deliberately labelled review windows, not detected strategies.
-    All source speech is covered; long stretches are split with overlap so
-    explanations crossing a boundary are not silently truncated.
+    Transcript quality must not decide which parts of the lesson are examined:
+    silent chart demonstrations and ASR-missed speech are retained too. These
+    windows are review units, never detected strategy labels. Overlap protects
+    explanations that cross a boundary.
     """
     duration = _number(duration_seconds, "duration_seconds")
     maximum = _number(max_window_seconds, "max_window_seconds")
@@ -67,45 +68,34 @@ def propose_teaching_windows(
     if duration <= 0 or maximum <= 0 or silence < 0 or overlap < 0 or overlap >= maximum:
         raise ValueError("Invalid teaching-window settings.")
 
-    bounds = []
-    for segment in transcript_segments:
-        if not isinstance(segment, dict):
-            continue
-        item = _segment_bounds(segment)
-        if item and item[0] < duration:
-            bounds.append((max(0.0, item[0]), min(duration, item[1])))
-    bounds.sort()
-    if not bounds:
-        return []
-
-    speech_ranges = []
-    start, end = bounds[0]
-    for next_start, next_end in bounds[1:]:
-        if next_start - end <= silence:
-            end = max(end, next_end)
-        else:
-            speech_ranges.append((start, end))
-            start, end = next_start, next_end
-    speech_ranges.append((start, end))
+    # Validate/inspect transcript spans without using them to drop any video
+    # interval. Transcript gaps can be ASR omissions or silent chart teaching.
+    valid_segment_count = sum(
+        1 for segment in transcript_segments
+        if isinstance(segment, dict) and _segment_bounds(segment) is not None
+    )
 
     windows = []
-    for range_start, range_end in speech_ranges:
-        cursor = range_start
-        while cursor < range_end:
-            window_end = min(range_end, cursor + maximum)
-            if window_end <= cursor:
-                break
-            windows.append({
-                "window_id": f"review_window_{len(windows) + 1:04d}",
-                "start": round(cursor, 3),
-                "end": round(window_end, 3),
-                "kind": "speech_continuity_review_window",
-                "status": "needs_semantic_review",
-                "is_strategy_label": False,
-            })
-            if window_end >= range_end:
-                break
-            cursor = max(cursor + 0.001, window_end - overlap)
+    cursor = 0.0
+    while cursor < duration:
+        window_end = min(duration, cursor + maximum)
+        if window_end <= cursor:
+            break
+        windows.append({
+            "window_id": f"review_window_{len(windows) + 1:04d}",
+            "start": round(cursor, 3),
+            "end": round(window_end, 3),
+            "kind": "complete_video_timeline_review_window",
+            "status": "needs_semantic_review",
+            "is_strategy_label": False,
+            "includes_silent_or_untranscribed_intervals": True,
+        })
+        if window_end >= duration:
+            break
+        cursor = max(cursor + 0.001, window_end - overlap)
+
+    if windows:
+        windows[0]["valid_transcript_segment_count"] = valid_segment_count
     return windows
 
 

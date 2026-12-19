@@ -9,14 +9,14 @@ The adapter is deliberately separate from the media pipeline so lesson extractio
 ## Provider and model
 
 - Provider: Gemini Developer API through the official `google-genai` Python SDK.
-- Default model: `gemini-3.8-flash`; override with `GEMINI_MODEL`.
+- Default model: `gemini-3.8-flash`; override with `GEMINI_MODEL`. Google's current pricing page lists a Free Tier for Gemini 3.8 Flash, with free input/output tokens; account/project eligibility and quotas still apply.
 - Video inputs include the MP4's audio track. The sidecar WAV remains preserved as source evidence.
 - The adapter uploads one clip at a time, waits for processing, analyzes it, then best-effort deletes the temporary Gemini Files API upload. Google documents automatic expiry for uploaded files.
 - Keep API keys in the Cloud Shell environment or a secret manager. Never commit a key, paste it into chat, or put it in a command that will be saved in shell history.
 
 ## Free-tier data notice
 
-The user explicitly authorized analysis of public teacher-video clips with the Gemini free tier, understanding this condition: Google's Gemini API Additional Terms say unpaid-service prompts, uploaded files (including videos), and responses may be used to improve Google products and machine-learning technologies; human reviewers may read/annotate them. Do not send private, confidential, personal, or proprietary lesson material through the unpaid tier. A billing-enabled project is treated as paid service for data-use terms, but may incur charges; do not enable billing without the user's separate approval.
+The user explicitly authorized analysis of public teacher-video clips with the Gemini free tier, understanding this condition: Google's Gemini API Additional Terms say unpaid-service prompts, uploaded files (including videos), and responses may be used to improve Google products and machine-learning technologies; human reviewers may read/annotate them. Do not send private, confidential, personal, or proprietary lesson material through the unpaid tier. Confirm AI Studio shows the project on Free Tier before use. Free-tier eligibility is account/project dependent; if it is unavailable, STOP. Do not enable billing or switch to paid usage because the user has not authorized any spending.
 
 ## Install and configure
 
@@ -58,6 +58,7 @@ Every claim must identify its provenance (`teacher_stated`, `visual_observation`
 
 - All model output is marked `evidence_grounded_hypothesis`, `needs_human_review=true`, `human_verified=false`, and `approved_for_signal_engine=false`.
 - The adapter does not infer missing entry/expiry conditions or silently repair uncertain transcript words.
+- Do not rely on generated content as financial/professional advice or send it directly to the signal engine; Google's terms warn against relying on generated content for financial or other professional advice.
 - It analyzes clips individually. Cross-clip strategy-episode linking, conflict resolution across lesson segments, independent held-out chart assessment, and integration into the approved learner context are later stages.
 - Passing this adapter does not mean the AI has learned the strategy. Learning is only claimed after the separate held-out application assessment passes.
 - OTC is excluded; this workflow is scoped to Live Binary Options teacher lessons.

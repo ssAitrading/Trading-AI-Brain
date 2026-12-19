@@ -43,9 +43,15 @@ class GeminiStrategyAssessorTests(unittest.TestCase):
             "strategy_episode_id": "episode-1",
             "market_type": "binary_options_live",
             "approved_for_signal_engine": False,
+            "source_video_sha256": "lesson-hash",
             "claims": [{
                 "claim_id": "claim_0001",
                 "statement": "Wait for candle confirmation.",
+                "evidence": [{
+                    "clip_id": "teaching-clip",
+                    "source_start_seconds": 0.0,
+                    "source_end_seconds": 20.0,
+                }],
             }],
         }
         self.case = {
@@ -53,7 +59,18 @@ class GeminiStrategyAssessorTests(unittest.TestCase):
             "split": "held_out",
             "market_type": "binary_options_live",
             "chart_evidence": ["chart.jpg"],
-            "expected": {"direction": "CALL", "private_answer_key": "never-send"},
+            "source_video_sha256": "lesson-hash",
+            "source_start_seconds": 100.0,
+            "source_end_seconds": 105.0,
+            "allowed_evidence_refs": ["claim_0001"],
+            "expected": {
+                "setup_recognition": True,
+                "entry_timing": "after_confirmation",
+                "direction": "CALL",
+                "invalidation": "level_broken",
+                "no_trade": False,
+                "evidence_grounded_reasoning": ["claim_0001"],
+            },
         }
 
     def tearDown(self):
@@ -69,8 +86,9 @@ class GeminiStrategyAssessorTests(unittest.TestCase):
             )
         self.assertEqual(len(result), 1)
         prompt = client.models.calls[0]["contents"][0]
-        self.assertNotIn("private_answer_key", prompt)
-        self.assertNotIn("never-send", prompt)
+        self.assertNotIn("expected", prompt)
+        self.assertNotIn("after_confirmation", prompt)
+        self.assertNotIn("CALL", prompt)
         self.assertTrue((self.root / "predictions.json").is_file())
 
     def test_missing_api_key_fails_before_reading_chart_images(self):

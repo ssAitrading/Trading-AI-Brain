@@ -94,7 +94,23 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
     if not claim_map:
         raise StrategyUnderstandingError("Episode has no stable evidence claim IDs.")
 
-    def validate_item(item: Any, text_key: str) -> None:
+    required_dimensions = {
+        "identity_and_purpose", "market_context_and_prerequisites",
+        "market_behaviour_and_rationale", "chart_setup", "direction_and_confirmations",
+        "entry_trigger_and_timing", "expiry_and_timeframe",
+        "invalidation_and_failure_conditions", "no_trade_conditions",
+        "exceptions_and_variations", "positive_examples", "negative_examples",
+    }
+
+    def validate_dimension_refs(refs: list[Any], dimensions: str | set[str], label: str) -> None:
+        allowed = {dimensions} if isinstance(dimensions, str) else dimensions
+        if any(claim_map[str(ref)].get("dimension") not in allowed for ref in refs):
+            expected = ", ".join(sorted(allowed))
+            raise StrategyUnderstandingError(
+                f"{label} cites evidence outside its {expected} dimension(s)."
+            )
+
+    def validate_item(item: Any, text_key: str, dimensions: str | set[str]) -> None:
         if not isinstance(item, dict):
             raise StrategyUnderstandingError("Synthesis evidence item must be an object.")
         statement = item.get(text_key)
@@ -119,28 +135,53 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
             expected_kind = status
             if any(claim_map[str(ref)].get("kind") != expected_kind for ref in refs):
                 raise StrategyUnderstandingError("Synthesis provenance does not match cited claim kind.")
+        if status != "unknown":
+            validate_dimension_refs(refs, dimension, "Synthesis statement")
 
     if not isinstance(raw.get("strategy_name"), str) or not raw["strategy_name"].strip():
         raise StrategyUnderstandingError("Episode synthesis needs a provisional strategy name.")
-    scalar_fields = ("purpose", "mechanism", "market_context")
-    for field in scalar_fields:
-        validate_item(raw.get(field), "statement")
-    list_fields = {
-        "recognition_sequence": "step",
-        "direction_rules": "rule",
-        "entry_rules": "rule",
-        "expiry_timeframe": "rule",
-        "invalidation_rules": "rule",
-        "no_trade_rules": "rule",
-        "exceptions": "rule",
-        "examples": "description",
+    scalar_dimensions = {
+        "purpose": "identity_and_purpose",
+        "mechanism": "market_behaviour_and_rationale",
+        "market_context": "market_context_and_prerequisites",
     }
-    for field, text_key in list_fields.items():
+    for field, dimension in scalar_dimensions.items():
+        validate_item(raw.get(field), "statement", dimension)
+    list_fields = {
+        "recognition_sequence": ("step", {"chart_setup", "direction_and_confirmations"}),
+        "direction_rules": ("rule", "direction_and_confirmations"),
+        "entry_rules": ("rule", "entry_trigger_and_timing"),
+        "expiry_timeframe": ("rule", "expiry_and_timeframe"),
+        "invalidation_rules": ("rule", "invalidation_and_failure_conditions"),
+        "no_trade_rules": ("rule", "no_trade_conditions"),
+        "exceptions": ("rule", "exceptions_and_variations"),
+    }
+    for field, (text_key, dimension) in list_fields.items():
         values = raw.get(field)
         if not isinstance(values, list):
             raise StrategyUnderstandingError(f"Synthesis field {field} must be a list.")
         for item in values:
-            validate_item(item, text_key)
+            validate_item(item, text_key, dimension)
+
+    examples = raw.get("examples")
+    if not isinstance(examples, list):
+        raise StrategyUnderstandingError("Synthesis field examples must be a list.")
+    for item in examples:
+        if not isinstance(item, dict):
+            raise StrategyUnderstandingError("Synthesis evidence item must be an object.")
+        example_type = item.get("example_type")
+        if example_type not in {"positive", "negative", "unclear"}:
+            raise StrategyUnderstandingError("Every example must identify positive, negative, or unclear type.")
+        if example_type == "unclear":
+            validate_item(item, "description", "positive_examples")
+            if item.get("evidence_status") != "unknown" and any(
+                claim_map[str(ref)].get("dimension") != claim_map[str(item["claim_ids"][0])].get("dimension")
+                for ref in item.get("claim_ids", [])
+            ):
+                raise StrategyUnderstandingError("Unclear example must cite claims from one evidence dimension.")
+        else:
+            dimension = "positive_examples" if example_type == "positive" else "negative_examples"
+            validate_item(item, "description", dimension)
 
     conflicts = raw.get("conflicts")
     if not isinstance(conflicts, list):
@@ -159,6 +200,9 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
             raise StrategyUnderstandingError("Conflict cites a claim outside the episode.")
         if not isinstance(statements, list) or len(statements) < 2 or any(not isinstance(x, str) or not x.strip() for x in statements):
             raise StrategyUnderstandingError("Conflict must retain both competing statements.")
+        conflict_dimensions = {claim_map[str(ref)].get("dimension") for ref in refs}
+        if len(conflict_dimensions) != 1 or None in conflict_dimensions:
+            raise StrategyUnderstandingError("Conflict citations must share one known strategy dimension.")
         observed_pairs[frozenset(map(str, refs))] = set(statements)
     for original in episode.get("conflicts", []):
         pair = frozenset(
@@ -175,13 +219,6 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
             if not source_statements.issubset(observed_pairs[pair]):
                 raise StrategyUnderstandingError("Synthesis altered or omitted a competing source statement.")
 
-    required_dimensions = {
-        "identity_and_purpose", "market_context_and_prerequisites",
-        "market_behaviour_and_rationale", "chart_setup", "direction_and_confirmations",
-        "entry_trigger_and_timing", "expiry_and_timeframe",
-        "invalidation_and_failure_conditions", "no_trade_conditions",
-        "exceptions_and_variations", "positive_examples", "negative_examples",
-    }
     unknowns = raw.get("unknowns")
     if not isinstance(unknowns, list):
         raise StrategyUnderstandingError("Synthesis unknowns must be a list.")
@@ -206,6 +243,8 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
             raise StrategyUnderstandingError(f"Covered dimension {dimension} must cite evidence.")
         if record["status"] == "conflicted" and len(set(map(str, refs))) < 2:
             raise StrategyUnderstandingError(f"Conflicted dimension {dimension} must cite competing claims.")
+        if refs:
+            validate_dimension_refs(refs, dimension, f"Coverage for {dimension}")
 
     result = dict(raw)
     result["human_verified"] = False

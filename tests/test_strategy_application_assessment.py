@@ -29,6 +29,8 @@ def cases(count=5):
             "case_id": f"heldout-{i}",
             "split": "held_out",
             "answer_key_reviewed": True,
+            "rationale_reviewed": True,
+            "rationale_accepted": True,
             "market_type": "binary_options_live",
             "chart_evidence": [f"chart-{i}.jpg"],
             "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -119,6 +121,12 @@ class StrategyApplicationAssessmentTests(unittest.TestCase):
         items[0]["answer_key_reviewed"] = False
         with self.assertRaises(StrategyUnderstandingError):
             score_held_out_cases(episode(), items, predictions(items))
+
+    def test_reasoning_axis_requires_human_approval_of_model_explanation(self):
+        items = cases()
+        items[0]["rationale_accepted"] = False
+        result = score_held_out_cases(episode(), items, predictions(items))
+        self.assertFalse(result["case_results"][0]["axis_results"]["evidence_grounded_reasoning"])
 
     def test_rejects_case_without_source_fingerprint(self):
         items = cases()

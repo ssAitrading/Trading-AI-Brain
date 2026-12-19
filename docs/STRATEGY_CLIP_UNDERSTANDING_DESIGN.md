@@ -74,10 +74,11 @@ The resumable job should gain explicit, integrity-sealed stages for:
 
 1. Build timestamped teaching windows and strategy clips.
 2. Link transcript, original audio, and chart evidence to each clip.
-3. Group related clips into strategy episodes (with uncertain links pending review).
-4. Produce evidence-grounded strategy-understanding hypotheses through a configured model adapter.
-5. Run held-out application assessments.
-6. Persist reviewable artifacts without auto-approving them.
+3. Produce evidence-grounded per-clip strategy hypotheses through a configured multimodal model adapter.
+4. Group related clips into strategy episodes (with uncertain links pending review).
+5. Synthesize each episode into a coherent teaching explanation with stable source-claim citations, explicit unknowns, and unresolved conflicts.
+6. Run blind held-out chart-application predictions and score them against an independently human-reviewed answer key.
+7. Persist reviewable artifacts without auto-approving them.
 
 Existing seven durable media-processing stages and their checkpoints must remain backward-compatible. New stages must be restartable and checksum-sealed. A failed semantic/model stage must not force audio extraction or transcription to rerun.
 

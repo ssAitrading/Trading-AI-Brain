@@ -31,7 +31,7 @@ def _normal(value: Any) -> str:
 
 
 def _source_spans(episode: dict[str, Any]) -> list[tuple[str, float, float]]:
-    digest = episode.get("source_video_sha256")
+    digest = str(episode.get("source_video_sha256", "")).casefold()
     spans = []
     for claim in episode.get("claims", []):
         for item in claim.get("evidence", []):
@@ -40,7 +40,7 @@ def _source_spans(episode: dict[str, Any]) -> list[tuple[str, float, float]]:
             except (KeyError, TypeError, ValueError, OverflowError):
                 continue
             if digest and math.isfinite(start) and math.isfinite(end) and 0 <= start < end:
-                spans.append((str(digest), start, end))
+                spans.append((digest, start, end))
     for item in episode.get("source_clip_spans", []):
         try:
             start = float(item["source_start_seconds"])
@@ -53,7 +53,7 @@ def _source_spans(episode: dict[str, Any]) -> list[tuple[str, float, float]]:
             and math.isfinite(start) and math.isfinite(end)
             and 0 <= start < end
         ):
-            spans.append((clip_digest, start, end))
+            spans.append((clip_digest.casefold(), start, end))
     return spans
 
 
@@ -77,7 +77,12 @@ def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]
         raise StrategyUnderstandingError(
             "Episode must retain complete source clip boundaries before held-out assessment."
         )
-    expected_clip_ids = {str(value) for value in clip_ids if isinstance(value, str) and value}
+    if (
+        any(not isinstance(value, str) or not value.strip() for value in clip_ids)
+        or len(set(clip_ids)) != len(clip_ids)
+    ):
+        raise StrategyUnderstandingError("Episode clip IDs must be non-empty and unique.")
+    expected_clip_ids = set(clip_ids)
     observed_clip_ids = set()
     for item in clip_spans:
         if not isinstance(item, dict):
@@ -92,7 +97,7 @@ def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]
         if (
             not isinstance(clip_id, str) or not clip_id
             or clip_id in observed_clip_ids
-            or digest != episode_hash
+            or not isinstance(digest, str) or digest.casefold() != episode_hash.casefold()
             or not math.isfinite(start) or not math.isfinite(end)
             or start < 0 or end <= start
         ):
@@ -152,13 +157,14 @@ def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]
             raise StrategyUnderstandingError(f"Case {case_id} has invalid source timestamps.")
         if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
             raise StrategyUnderstandingError(f"Case {case_id} has invalid source timestamps.")
-        if any(digest == old_digest and start < old_end and end > old_start
+        digest = digest.casefold()
+        if any(digest == old_digest.casefold() and start < old_end and end > old_start
                for old_digest, old_start, old_end in source_spans):
             raise StrategyUnderstandingError(
                 f"Case {case_id} overlaps a complete teaching clip or claim interval used to build the dossier."
             )
         if any(
-            digest == old_digest and start < old_end and end > old_start
+            digest == old_digest.casefold() and start < old_end and end > old_start
             for old_digest, old_start, old_end, _ in held_out_spans
         ):
             raise StrategyUnderstandingError(

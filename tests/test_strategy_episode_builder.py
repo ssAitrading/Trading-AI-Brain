@@ -1,6 +1,10 @@
 import unittest
 
-from strategy_episode_builder import build_strategy_episodes
+from pathlib import Path
+import json
+import tempfile
+
+from strategy_episode_builder import build_strategy_episodes, load_dossiers
 
 
 def dossier(clip, strategy, name, statement, *, lesson="lesson-1", hints=None, dimension="chart_setup"):
@@ -84,6 +88,15 @@ class StrategyEpisodeBuilderTests(unittest.TestCase):
         second["source_video_sha256"] = "hash-b"
         result = build_strategy_episodes([first, second])
         self.assertEqual(result["episode_count"], 2)
+
+    def test_load_dossiers_can_ignore_stale_clip_artifacts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for clip_id in ("clip_a", "stale_clip"):
+                payload = dossier(clip_id, clip_id, "A strategy", "A claim.")
+                (root / f"{clip_id}_dossier.json").write_text(json.dumps(payload))
+            loaded = load_dossiers(root, {"clip_a"})
+            self.assertEqual([item["clip_id"] for item in loaded], ["clip_a"])
 
     def test_rejects_forex_dossiers(self):
         item = dossier("clip_a", "x", "Forex setup", "Buy at support.")

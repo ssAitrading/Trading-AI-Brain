@@ -23,6 +23,8 @@ STAGES = (
     "link_evidence",
     "extract_candidates",
     "save_lesson",
+    "build_teaching_windows",
+    "extract_strategy_clips",
 )
 JOB_STATUSES = {"queued", "running", "completed", "failed"}
 STAGE_STATUSES = {"pending", "running", "completed", "failed"}

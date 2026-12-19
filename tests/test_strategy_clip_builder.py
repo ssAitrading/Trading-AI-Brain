@@ -56,7 +56,8 @@ class StrategyClipBuilderTests(unittest.TestCase):
                 commands.append(command)
                 Path(command[-1]).write_bytes(b"generated media")
 
-            with patch("strategy_clip_builder._run", side_effect=fake_run):
+            with patch("strategy_clip_builder._run", side_effect=fake_run), \
+                 patch("strategy_clip_builder._probe_duration", side_effect=[30.0, 30.0]):
                 result = build_strategy_clips(
                     source, [{"clip_id": "selected_track", "start": 2, "end": 5}],
                     [], root / "clips", source_audio_path=selected_audio,
@@ -70,6 +71,45 @@ class StrategyClipBuilderTests(unittest.TestCase):
             self.assertEqual(manifest["source_audio"], str(selected_audio.resolve()))
             self.assertTrue(manifest["source_audio_sha256"])
             self.assertEqual(result["clip_count"], 1)
+
+    def test_rejects_duplicate_clip_ids_before_creating_output(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "lesson.mp4"
+            source.write_bytes(b"fake video")
+            output = root / "clips"
+            with patch("strategy_clip_builder._probe_duration") as probe:
+                with self.assertRaisesRegex(ValueError, "Duplicate clip_id"):
+                    build_strategy_clips(
+                        source,
+                        [
+                            {"clip_id": "duplicate", "start": 0, "end": 5},
+                            {"clip_id": "duplicate", "start": 5, "end": 10},
+                        ],
+                        [], output,
+                    )
+            probe.assert_not_called()
+            self.assertFalse(output.exists())
+
+    def test_rejects_windows_beyond_source_video_or_selected_audio_duration(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "lesson.mp4"
+            selected_audio = root / "selected.wav"
+            source.write_bytes(b"fake video")
+            selected_audio.write_bytes(b"fake audio")
+            with patch("strategy_clip_builder._probe_duration", side_effect=[10.0, 20.0]):
+                with self.assertRaisesRegex(ValueError, "beyond source video duration"):
+                    build_strategy_clips(
+                        source, [{"clip_id": "too_long", "start": 0, "end": 12}],
+                        [], root / "video_out",
+                    )
+            with patch("strategy_clip_builder._probe_duration", side_effect=[20.0, 8.0]):
+                with self.assertRaisesRegex(ValueError, "beyond selected audio duration"):
+                    build_strategy_clips(
+                        source, [{"clip_id": "audio_too_short", "start": 0, "end": 10}],
+                        [], root / "audio_out", source_audio_path=selected_audio,
+                    )
 
     def test_builds_aligned_transcript_and_frame_metadata(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -91,7 +131,8 @@ class StrategyClipBuilderTests(unittest.TestCase):
                 {"timestamp": 19.0, "path": "frame_19.jpg"},
                 {"timestamp": 21.0, "path": "frame_21.jpg"},
             ]
-            with patch("strategy_clip_builder._run", side_effect=fake_run):
+            with patch("strategy_clip_builder._run", side_effect=fake_run), \
+                 patch("strategy_clip_builder._probe_duration", return_value=30.0):
                 result = build_strategy_clips(
                     source, [{"clip_id": "clip_a", "start": 10, "end": 20}],
                     transcript, output, frames, lesson_id="lesson-1",

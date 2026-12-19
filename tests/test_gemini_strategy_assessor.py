@@ -59,6 +59,8 @@ class GeminiStrategyAssessorTests(unittest.TestCase):
             "case_id": "case-1",
             "split": "held_out",
             "answer_key_reviewed": True,
+            "rationale_reviewed": True,
+            "rationale_accepted": True,
             "market_type": "binary_options_live",
             "chart_evidence": ["chart.jpg"],
             "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",

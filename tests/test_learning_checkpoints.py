@@ -40,6 +40,26 @@ class LearningCheckpointTests(unittest.TestCase):
         self.assertIsNone(updated["output"])
         self.assertEqual(updated["attempts"], 0)
 
+    def test_active_lease_prevents_concurrent_input_invalidation(self):
+        import sqlite3
+        claim_checkpoint(*self.key, db_path=self.db, lease_seconds=900)
+        changed_digest = hashlib.sha256(b"new input while worker active").hexdigest()
+        with self.assertRaisesRegex(LearningCheckpointError, "active lease"):
+            ensure_checkpoint(*self.key, changed_digest, db_path=self.db)
+        still_running = get_checkpoint(*self.key, db_path=self.db)
+        self.assertEqual(still_running["status"], "running")
+        self.assertEqual(still_running["input_sha256"], self.digest)
+
+        with sqlite3.connect(self.db) as connection:
+            connection.execute(
+                """UPDATE learning_checkpoints SET lease_until='2000-01-01T00:00:00+00:00'
+                   WHERE job_id=? AND workflow=? AND item_key=?""",
+                self.key,
+            )
+        reset = ensure_checkpoint(*self.key, changed_digest, db_path=self.db)
+        self.assertEqual(reset["status"], "pending")
+        self.assertEqual(reset["input_sha256"], changed_digest)
+
     def test_failed_checkpoint_has_durable_retry_schedule(self):
         claim_checkpoint(*self.key, db_path=self.db)
         failed = fail_checkpoint(*self.key, "429 rate limited", db_path=self.db,

@@ -163,7 +163,6 @@ def translate_transcript_segments(
                     )
                 claimed = True
                 try:
-                    from gemini_request_gate import call_gemini, is_retryable_gemini_error
                     if request_payload:
                         response = call_gemini(
                             lambda: client.models.generate_content(model=selected_model, contents=prompt),

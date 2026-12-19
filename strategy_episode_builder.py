@@ -195,9 +195,16 @@ def build_strategy_episodes(
             "human_verified": False,
             "approved_for_signal_engine": False,
         })
+    expected_clip_ids = sorted({str(item.get("clip_id")) for item in (clip_index or {}).get("clips", []) if item.get("clip_id")})
+    analyzed_clip_ids = sorted(set().union(*(_clip_ids(item) for item in records))) if records else []
+    missing_clip_ids = sorted(set(expected_clip_ids) - set(analyzed_clip_ids))
     return {
         "schema_version": 1,
         "episode_count": len(episodes),
+        "expected_clip_count": len(expected_clip_ids) if expected_clip_ids else None,
+        "analyzed_clip_count": len(analyzed_clip_ids),
+        "missing_clip_ids": missing_clip_ids,
+        "analysis_coverage_complete": bool(expected_clip_ids) and not missing_clip_ids,
         "episodes": episodes,
         "linking_policy": "conservative; all claims retained; no automatic conflict resolution",
         "approved_for_signal_engine": False,

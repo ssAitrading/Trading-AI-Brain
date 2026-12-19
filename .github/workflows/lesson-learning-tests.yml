@@ -49,7 +49,7 @@ jobs:
           python -m py_compile app.py main.py lesson_database.py lesson_processor.py
           rule_extractor.py transcription.py video_processor.py visual_analyzer.py
           scripts/smoke_test_lesson.py scripts/smoke_test_resumable_lesson.py scripts/evaluate_rule_benchmark.py
-          strategy_understanding.py strategy_relationships.py learner_pipeline.py strategy_understanding_contract.py strategy_clip_builder.py gemini_strategy_teacher.py strategy_episode_builder.py scripts/analyze_strategy_clips.py tests/test_gemini_strategy_teacher.py tests/test_strategy_clip_builder.py tests/test_strategy_episode_builder.py
+          strategy_understanding.py strategy_relationships.py learner_pipeline.py strategy_understanding_contract.py strategy_clip_builder.py gemini_strategy_teacher.py strategy_episode_builder.py scripts/analyze_strategy_clips.py scripts/build_strategy_episodes.py tests/test_strategy_episode_builder.py tests/test_gemini_strategy_teacher.py tests/test_strategy_clip_builder.py tests/test_strategy_episode_builder.py
           resumable_upload.py upload_server.py processing_jobs.py lesson_job_runner.py completed_job_integrity.py chunked_transcription.py evidence_alignment.py
           market_data.py live_provider.py platform_providers.py twelve_data_reference.py signal_evaluator.py structured_signal_evaluator.py signal_engine.py signal_session.py
           paper_trading.py tests/test_twelve_data_reference.py tests/test_paper_trading.py tests/test_live_provider.py tests/test_platform_providers.py

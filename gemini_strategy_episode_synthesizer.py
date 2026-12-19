@@ -167,6 +167,13 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
             if not source_statements.issubset(observed_pairs[pair]):
                 raise StrategyUnderstandingError("Synthesis altered or omitted a competing source statement.")
 
+    required_dimensions = {
+        "identity_and_purpose", "market_context_and_prerequisites",
+        "market_behaviour_and_rationale", "chart_setup", "direction_and_confirmations",
+        "entry_trigger_and_timing", "expiry_and_timeframe",
+        "invalidation_and_failure_conditions", "no_trade_conditions",
+        "exceptions_and_variations", "positive_examples", "negative_examples",
+    }
     unknowns = raw.get("unknowns")
     if not isinstance(unknowns, list):
         raise StrategyUnderstandingError("Synthesis unknowns must be a list.")
@@ -176,15 +183,7 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
         if item.get("dimension") not in required_dimensions:
             raise StrategyUnderstandingError("Every unknown must identify a required strategy dimension.")
 
-    coverage = raw.get("coverage")
-    required_dimensions = {
-        "identity_and_purpose", "market_context_and_prerequisites",
-        "market_behaviour_and_rationale", "chart_setup", "direction_and_confirmations",
-        "entry_trigger_and_timing", "expiry_and_timeframe",
-        "invalidation_and_failure_conditions", "no_trade_conditions",
-        "exceptions_and_variations", "positive_examples", "negative_examples",
-    }
-    if not isinstance(coverage, dict) or set(coverage) != required_dimensions:
+    coverage = raw.get("coverage")    if not isinstance(coverage, dict) or set(coverage) != required_dimensions:
         raise StrategyUnderstandingError("Synthesis coverage must report every required strategy dimension.")
     for dimension, record in coverage.items():
         if not isinstance(record, dict) or record.get("status") not in {"supported", "partial", "missing", "conflicted"}:

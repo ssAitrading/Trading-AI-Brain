@@ -66,9 +66,9 @@ class GeminiStrategyAssessorTests(unittest.TestCase):
             "allowed_evidence_refs": ["claim_0001"],
             "expected": {
                 "setup_recognition": True,
-                "entry_timing": "after_confirmation",
-                "direction": "CALL",
-                "invalidation": "level_broken",
+                "entry_timing": "SECRET_TIMING_LABEL",
+                "direction": "SECRET_DIRECTION_LABEL",
+                "invalidation": "SECRET_INVALIDATION_LABEL",
                 "no_trade": False,
                 "evidence_grounded_reasoning": ["claim_0001"],
             },
@@ -88,8 +88,9 @@ class GeminiStrategyAssessorTests(unittest.TestCase):
         self.assertEqual(len(result), 1)
         prompt = client.models.calls[0]["contents"][0]
         self.assertNotIn("expected", prompt)
-        self.assertNotIn("after_confirmation", prompt)
-        self.assertNotIn("CALL", prompt)
+        self.assertNotIn("SECRET_TIMING_LABEL", prompt)
+        self.assertNotIn("SECRET_DIRECTION_LABEL", prompt)
+        self.assertNotIn("SECRET_INVALIDATION_LABEL", prompt)
         self.assertTrue((self.root / "predictions.json").is_file())
 
     def test_missing_api_key_fails_before_reading_chart_images(self):

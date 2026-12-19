@@ -1,0 +1,4 @@
+# Minimal media dependencies for legacy and resumable real-video smoke tests.
+faster-whisper==1.2.1
+opencv-python-headless==5.1.0.95
+imageio-ffmpeg==0.6.0

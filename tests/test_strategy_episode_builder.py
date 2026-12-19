@@ -1,0 +1,79 @@
+import unittest
+
+from strategy_episode_builder import build_strategy_episodes
+
+
+def dossier(clip, strategy, name, statement, *, lesson="lesson-1", hints=None, dimension="chart_setup"):
+    return {
+        "clip_id": clip,
+        "lesson_id": lesson,
+        "strategy_id": strategy,
+        "strategy_name": name,
+        "market_type": "binary_options_live",
+        "continuation_hints": hints or [],
+        "claims": [{
+            "dimension": dimension,
+            "kind": "teacher_stated",
+            "statement": statement,
+            "evidence": [{
+                "clip_id": clip,
+                "source_start_seconds": 10.0,
+                "source_end_seconds": 12.0,
+            }],
+        }],
+    }
+
+
+class StrategyEpisodeBuilderTests(unittest.TestCase):
+    def test_links_non_contiguous_clips_with_same_strategy_identity(self):
+        result = build_strategy_episodes([
+            dossier("clip_a", "rejection-level", "Rejection at support", "Wait for rejection at support."),
+            dossier("clip_b", "rejection-level", "Rejection at support", "Enter after confirmation."),
+        ])
+        self.assertEqual(result["episode_count"], 1)
+        episode = result["episodes"][0]
+        self.assertEqual(episode["clip_ids"], ["clip_a", "clip_b"])
+        self.assertEqual(episode["linked_clip_count"], 2)
+        self.assertFalse(episode["approved_for_signal_engine"])
+
+    def test_links_explicit_teacher_continuation_across_different_model_ids(self):
+        result = build_strategy_episodes([
+            dossier("clip_a", "model-id-a", "Level rejection", "Mark the level.", hints=["clip_b"]),
+            dossier("clip_b", "model-id-b", "Candle confirmation", "Wait for candle close."),
+        ])
+        self.assertEqual(result["episode_count"], 1)
+        self.assertEqual(result["episodes"][0]["linked_clip_count"], 2)
+
+    def test_keeps_unrelated_strategies_separate(self):
+        result = build_strategy_episodes([
+            dossier("clip_a", "support-rejection", "Support rejection", "Wait for rejection at support."),
+            dossier("clip_b", "moving-average-cross", "Moving average crossover", "Wait for moving average crossover."),
+        ])
+        self.assertEqual(result["episode_count"], 2)
+
+    def test_preserves_conflicting_claims_instead_of_merging_them(self):
+        result = build_strategy_episodes([
+            dossier("clip_a", "same", "Level setup", "Take CALL after bullish confirmation."),
+            dossier("clip_b", "same", "Level setup", "Do not take CALL after bullish confirmation."),
+        ])
+        episode = result["episodes"][0]
+        self.assertEqual(len(episode["claims"]), 2)
+        self.assertTrue(episode["conflicts"])
+        self.assertEqual(episode["conflicts"][0]["status"], "unresolved_conflict_requires_human_review")
+
+    def test_rejects_forex_dossiers(self):
+        item = dossier("clip_a", "x", "Forex setup", "Buy at support.")
+        item["market_type"] = "forex"
+        with self.assertRaises(ValueError):
+            build_strategy_episodes([item])
+
+    def test_different_lessons_do_not_link_even_with_same_strategy_id(self):
+        result = build_strategy_episodes([
+            dossier("clip_a", "same", "Level setup", "Wait for rejection.", lesson="lesson-1"),
+            dossier("clip_b", "same", "Level setup", "Wait for rejection.", lesson="lesson-2"),
+        ])
+        self.assertEqual(result["episode_count"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

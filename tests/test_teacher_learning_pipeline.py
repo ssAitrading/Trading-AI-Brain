@@ -27,9 +27,14 @@ class TeacherLearningPipelineTests(unittest.TestCase):
             manifest_path.write_text(json.dumps({
                 "clip_id": "clip-01",
                 "source_video_sha256": source_sha,
+                "market_type": "binary_options_live",
+                "otc_allowed": False,
             }), encoding="utf-8")
             index_path.write_text(json.dumps({
-                "clips": [{"clip_id": "clip-01", "manifest": str(manifest_path)}]
+                "market_type": "binary_options_live",
+                "otc_allowed": False,
+                "source_video_sha256": source_sha,
+                "clips": [{"clip_id": "clip-01", "manifest": str(manifest_path)}],
             }), encoding="utf-8")
             episode = {
                 "strategy_episode_id": "episode-01",

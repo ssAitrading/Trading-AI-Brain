@@ -202,6 +202,39 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(started), 1)
         self.assertNotIn(self.job_id, upload_server._ACTIVE_JOB_IDS)
 
+    async def test_startup_recovers_failed_learning_job_when_retry_checkpoint_exists(self):
+        failed_learning = {
+            **self.job,
+            "status": "failed",
+            "current_stage": "understand_strategies",
+            "source_sha256": "c" * 64,
+            "video_path": str(self.video_dir / "lesson.mp4"),
+            "lesson_name": "Retry learning",
+            "audio_track_index": 0,
+            "stages": [],
+        }
+
+        class ImmediateThread:
+            def __init__(self, target, args, daemon, name):
+                self.target = target
+                self.args = args
+            def start(self):
+                self.target(*self.args)
+
+        with (
+            patch.object(upload_server, "list_recoverable_jobs", return_value=[failed_learning]),
+            patch.object(upload_server, "next_checkpoint_available_at", return_value=9999999999),
+            patch.object(upload_server, "validate_job_source"),
+            patch.object(upload_server, "_run_background_lesson") as run_job,
+            patch.object(upload_server.threading, "Thread", ImmediateThread),
+        ):
+            await upload_server.recover_interrupted_lesson_jobs()
+
+        run_job.assert_called_once_with(
+            failed_learning["video_path"], "Retry learning", self.job_id, 0
+        )
+        self.assertNotIn(self.job_id, upload_server._ACTIVE_JOB_IDS)
+
     async def test_status_endpoint_returns_only_progress_fields(self):
         with patch.object(upload_server, "get_job", return_value=self.job):
             result = await upload_server.processing_job_status(self.job_id)

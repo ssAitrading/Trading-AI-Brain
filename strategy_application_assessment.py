@@ -47,8 +47,8 @@ def _source_spans(episode: dict[str, Any]) -> list[tuple[str, float, float]]:
 def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]) -> None:
     if episode.get("approved_for_signal_engine") is not False:
         raise StrategyUnderstandingError("Episode must remain unapproved during assessment.")
-    if episode.get("understanding_status") != "evidence_grounded_hypothesis":
-        raise StrategyUnderstandingError("Assessment requires an evidence-grounded episode hypothesis.")
+    if episode.get("understanding_status") != "episode_synthesis_hypothesis":
+        raise StrategyUnderstandingError("Assessment requires a validated episode-level strategy synthesis.")
     source_spans = _source_spans(episode)
     episode_hash = episode.get("source_video_sha256")
     if not isinstance(episode_hash, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", episode_hash) or not source_spans:

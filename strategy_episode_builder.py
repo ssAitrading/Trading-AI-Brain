@@ -158,9 +158,13 @@ def build_strategy_episodes(
         lesson_ids = sorted({str(item.get("lesson_id")) for item in group if item.get("lesson_id")})
         lesson_id = lesson_ids[0] if len(lesson_ids) == 1 else "mixed_or_unspecified"
         claims = []
-        for dossier in group:
+        for dossier in sorted(group, key=lambda item: str(item.get("clip_id") or item.get("strategy_id") or "")):
             for claim in dossier["claims"]:
-                claims.append({**claim, "source_dossier_strategy_id": dossier.get("strategy_id")})
+                claims.append({
+                    **claim,
+                    "claim_id": f"claim_{len(claims) + 1:04d}",
+                    "source_dossier_strategy_id": dossier.get("strategy_id"),
+                })
         conflicts = []
         for i, claim in enumerate(claims):
             for other in claims[i + 1:]:

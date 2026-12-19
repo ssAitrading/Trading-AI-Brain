@@ -22,12 +22,12 @@ DIMENSIONS = {
 
 def episode():
     a = {
-        "claim_id": "claim_0001", "kind": "teacher_stated",
+        "claim_id": "claim_0001", "kind": "teacher_stated", "dimension": "identity_and_purpose",
         "statement": "Wait for bullish candle confirmation.",
         "evidence": [{"clip_id": "clip_a", "source_start_seconds": 10, "source_end_seconds": 12}],
     }
     b = {
-        "claim_id": "claim_0002", "kind": "teacher_stated",
+        "claim_id": "claim_0002", "kind": "teacher_stated", "dimension": "identity_and_purpose",
         "statement": "Do not enter before candle confirmation.",
         "evidence": [{"clip_id": "clip_b", "source_start_seconds": 90, "source_end_seconds": 92}],
     }
@@ -92,6 +92,35 @@ class GeminiEpisodeSynthesizerTests(unittest.TestCase):
         self.assertFalse(result["human_verified"])
         self.assertFalse(result["approved_for_signal_engine"])
         self.assertEqual(result["source_conflict_count"], 1)
+
+    def test_rejects_statement_citing_claim_from_wrong_dimension(self):
+        data = valid_synthesis()
+        other = episode()
+        other["claims"][0]["dimension"] = "chart_setup"
+        with self.assertRaisesRegex(StrategyUnderstandingError, "outside its identity_and_purpose"):
+            validate_episode_synthesis(data, other)
+
+    def test_rejects_coverage_citing_claim_from_wrong_dimension(self):
+        data = valid_synthesis()
+        data["coverage"]["entry_trigger_and_timing"] = {
+            "status": "supported", "claim_ids": ["claim_0001"]
+        }
+        with self.assertRaisesRegex(StrategyUnderstandingError, "outside its entry_trigger_and_timing"):
+            validate_episode_synthesis(data, episode())
+
+    def test_accepts_correct_dimension_for_statement_and_coverage(self):
+        data = valid_synthesis()
+        other = episode()
+        other["claims"][0]["dimension"] = "entry_trigger_and_timing"
+        data["entry_rules"] = [{
+            "rule": "Wait for confirmation.", "evidence_status": "teacher_stated",
+            "claim_ids": ["claim_0001"],
+        }]
+        data["coverage"]["entry_trigger_and_timing"] = {
+            "status": "supported", "claim_ids": ["claim_0001"]
+        }
+        result = validate_episode_synthesis(data, other)
+        self.assertFalse(result["approved_for_signal_engine"])
 
     def test_rejects_unknown_claim_citations(self):
         data = valid_synthesis()

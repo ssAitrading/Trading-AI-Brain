@@ -44,7 +44,7 @@ class GeminiStrategyAssessorTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "approved_for_signal_engine": False,
             "understanding_status": "evidence_grounded_hypothesis",
-            "source_video_sha256": "lesson-hash",
+            "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "claims": [{
                 "claim_id": "claim_0001",
                 "statement": "Wait for candle confirmation.",
@@ -58,9 +58,10 @@ class GeminiStrategyAssessorTests(unittest.TestCase):
         self.case = {
             "case_id": "case-1",
             "split": "held_out",
+            "answer_key_reviewed": True,
             "market_type": "binary_options_live",
             "chart_evidence": ["chart.jpg"],
-            "source_video_sha256": "lesson-hash",
+            "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "source_start_seconds": 100.0,
             "source_end_seconds": 105.0,
             "allowed_evidence_refs": ["claim_0001"],

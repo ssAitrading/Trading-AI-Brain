@@ -8,7 +8,7 @@ def episode():
     return {
         "strategy_episode_id": "episode-1",
         "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "understanding_status": "evidence_grounded_hypothesis",
+        "understanding_status": "episode_synthesis_hypothesis",
         "approved_for_signal_engine": False,
         "claims": [{
             "claim_id": "claim_0001",

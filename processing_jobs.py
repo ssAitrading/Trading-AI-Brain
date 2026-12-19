@@ -95,6 +95,27 @@ def initialize_job_store(db_path=DEFAULT_DB_PATH):
                 FOREIGN KEY(job_id) REFERENCES processing_jobs(job_id) ON DELETE CASCADE
             )
         """)
+        # Add newly introduced stages to legacy in-progress jobs without
+        # rewriting completed historical jobs or disturbing existing checkpoints.
+        active_jobs = connection.execute(
+            "SELECT job_id FROM processing_jobs WHERE status != 'completed'"
+        ).fetchall()
+        for job_row in active_jobs:
+            existing = {
+                row["stage_name"] for row in connection.execute(
+                    "SELECT stage_name FROM processing_job_stages WHERE job_id = ?",
+                    (job_row["job_id"],),
+                ).fetchall()
+            }
+            for stage_order, stage_name in enumerate(STAGES):
+                if stage_name not in existing:
+                    connection.execute(
+                        """INSERT OR IGNORE INTO processing_job_stages
+                           (job_id, stage_name, stage_order, status)
+                           VALUES (?, ?, ?, 'pending')""",
+                        (job_row["job_id"], stage_name, stage_order),
+                    )
+
         connection.execute("""
             CREATE INDEX IF NOT EXISTS idx_processing_jobs_status
             ON processing_jobs(status, updated_at)

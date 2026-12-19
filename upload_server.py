@@ -1,6 +1,7 @@
 import hmac
 import os
 import threading
+import time
 from pathlib import Path
 
 from fastapi import BackgroundTasks, FastAPI, Request, HTTPException
@@ -9,7 +10,10 @@ import uvicorn
 
 from processing_jobs import (
     ProcessingJobError, create_job, fail_job, get_job,
+    list_recoverable_jobs, validate_job_source,
 )
+from learning_checkpoints import next_checkpoint_available_at
+
 from resumable_upload import (
     DEFAULT_CHUNK_SIZE,
     MAX_CHUNK_SIZE,
@@ -59,6 +63,71 @@ async def require_upload_api_token(request, call_next):
     return await call_next(request)
 
 
+def _recoverable_job_worker(job):
+    """Recover only interrupted queued/running jobs with the unchanged source video."""
+    job_id = job["job_id"]
+    try:
+        validate_job_source(job, job["video_path"])
+        audio_track_index = job.get("audio_track_index", 0)
+        extract_stage = next(
+            (stage for stage in job.get("stages", [])
+             if stage.get("stage_name") == "extract_audio"),
+            None,
+        )
+        if extract_stage and isinstance(extract_stage.get("output"), dict):
+            audio_track_index = extract_stage["output"].get(
+                "audio_track_index", audio_track_index
+            )
+        _run_background_lesson(
+            job["video_path"], job["lesson_name"], job_id, audio_track_index
+        )
+    except Exception as error:
+        try:
+            fail_job(job_id, f"Automatic recovery stopped safely: {error}")
+        except ProcessingJobError:
+            pass
+    finally:
+        with _ACTIVE_JOB_LOCK:
+            _ACTIVE_JOB_IDS.discard(job_id)
+
+
+@app.on_event("startup")
+async def recover_interrupted_lesson_jobs():
+    """Resume interrupted work after restart; never auto-loop permanently failed jobs."""
+    for job in list_recoverable_jobs():
+        status = job.get("status")
+        if status not in {"queued", "running"}:
+            if status != "failed" or job.get("current_stage") != "understand_strategies":
+                continue
+            checkpoint_db = (
+                Path("lesson_output") / job["job_id"] / "strategy_clips"
+                / "processing_jobs.sqlite3"
+            )
+            source_key = job.get("source_sha256")
+            if not isinstance(source_key, str) or len(source_key) != 64:
+                continue
+            retry_at = next_checkpoint_available_at(
+                source_key, db_path=checkpoint_db,
+                workflows=[
+                    "bilingual_translation",
+                    "strategy_clip_analysis",
+                    "strategy_episode_synthesis",
+                ],
+            )
+            if retry_at is None:
+                continue
+        job_id = job["job_id"]
+        with _ACTIVE_JOB_LOCK:
+            if job_id in _ACTIVE_JOB_IDS:
+                continue
+            _ACTIVE_JOB_IDS.add(job_id)
+        worker = threading.Thread(
+            target=_recoverable_job_worker, args=(job,), daemon=True,
+            name=f"lesson-recovery-{job_id[:8]}",
+        )
+        worker.start()
+
+
 def _public_job_status(job):
     stages = [
         {
@@ -87,16 +156,65 @@ def _public_job_status(job):
 
 
 def _run_background_lesson(video_path, lesson_name, job_id, audio_track_index=0):
+    """Run lesson work and wait on persisted item retry deadlines for transient learning failures."""
     try:
-        from lesson_job_runner import process_lesson_resumable
-        job = get_job(job_id)
-        market_type = job.get("market_type") if isinstance(job, dict) else None
-        success, message, active_job_id = process_lesson_resumable(
-            video_path, lesson_name, market_type, job_id,
-            audio_track_index=audio_track_index
-        )
-        if not success:
-            fail_job(active_job_id or job_id, message)
+        while True:
+            job = get_job(job_id)
+            if not isinstance(job, dict):
+                break
+            if job.get("current_stage") == "understand_strategies":
+                checkpoint_db = (
+                    Path("lesson_output") / job_id / "strategy_clips"
+                    / "processing_jobs.sqlite3"
+                )
+                source_key = job.get("source_sha256")
+                if isinstance(source_key, str) and len(source_key) == 64:
+                    next_at = next_checkpoint_available_at(
+                        source_key, db_path=checkpoint_db,
+                        workflows=[
+                            "bilingual_translation",
+                            "strategy_clip_analysis",
+                            "strategy_episode_synthesis",
+                        ],
+                    )
+                    if next_at is not None and next_at > time.time():
+                        time.sleep(next_at - time.time())
+
+            from lesson_job_runner import process_lesson_resumable
+            market_type = job.get("market_type", "binary_options_live")
+            success, message, active_job_id = process_lesson_resumable(
+                video_path, lesson_name, market_type, job_id,
+                audio_track_index=audio_track_index,
+            )
+            if success:
+                break
+
+            failed_job = get_job(job_id)
+            if not isinstance(failed_job, dict) or failed_job.get("current_stage") != "understand_strategies":
+                fail_job(active_job_id or job_id, message)
+                break
+            checkpoint_db = (
+                Path("lesson_output") / job_id / "strategy_clips"
+                / "processing_jobs.sqlite3"
+            )
+            source_key = failed_job.get("source_sha256")
+            next_at = (
+                next_checkpoint_available_at(
+                    source_key, db_path=checkpoint_db,
+                    workflows=[
+                        "bilingual_translation",
+                        "strategy_clip_analysis",
+                        "strategy_episode_synthesis",
+                    ],
+                )
+                if isinstance(source_key, str) and len(source_key) == 64
+                else None
+            )
+            if next_at is None:
+                fail_job(active_job_id or job_id, message)
+                break
+            if next_at > time.time():
+                time.sleep(next_at - time.time())
     except Exception as error:
         try:
             fail_job(job_id, str(error))
@@ -407,10 +525,25 @@ async def process_video(
                 raise HTTPException(404, "Processing Job ID was not found.")
             job_id = job["job_id"]
         else:
-            job = create_job(str(video_path), lesson_name, market_type=market_type)
+            job = create_job(
+                str(video_path), lesson_name, market_type=market_type,
+                audio_track_index=audio_track_index,
+            )
             job_id = job["job_id"]
         if job.get("market_type", "binary_options_live") != market_type:
             raise HTTPException(409, "Selected source market does not match this saved Job ID. Resume with its original market selection.")
+        saved_audio_index = job.get("audio_track_index", 0)
+        extract_stage = next(
+            (stage for stage in job.get("stages", [])
+             if stage.get("stage_name") == "extract_audio"),
+            None,
+        )
+        if extract_stage and isinstance(extract_stage.get("output"), dict):
+            saved_audio_index = extract_stage["output"].get(
+                "audio_track_index", saved_audio_index
+            )
+        if saved_audio_index != audio_track_index:
+            raise HTTPException(409, "Selected audio track does not match this saved Job ID.")
     except ProcessingJobError as error:
         raise HTTPException(400, str(error))
 

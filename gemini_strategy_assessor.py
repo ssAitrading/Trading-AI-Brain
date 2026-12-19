@@ -6,12 +6,19 @@ and must be scored against human-reviewed labels by strategy_application_assessm
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 from typing import Any
 
+from gemini_request_gate import (
+    call_gemini, gemini_retry_delay_seconds, is_retryable_gemini_error,
+)
 from strategy_understanding_contract import StrategyUnderstandingError
+from learning_checkpoints import (
+    claim_checkpoint, complete_checkpoint, ensure_checkpoint, fail_checkpoint,
+)
 from strategy_application_assessment import validate_held_out_cases
 
 DEFAULT_MODEL = "gemini-3.8-flash"
@@ -59,6 +66,8 @@ def predict_held_out_cases(
     api_key: str | None = None,
     model: str | None = None,
     client: Any = None,
+    checkpoint_db_path: str | Path | None = None,
+    request_gate_db_path: str | Path = "processing_jobs.sqlite3",
 ) -> list[dict[str, Any]]:
     """Generate blind Gemini predictions; never expose expected answer labels."""
     if episode.get("market_type", "binary_options_live") != "binary_options_live":
@@ -88,6 +97,22 @@ def predict_held_out_cases(
         raise StrategyUnderstandingError("Episode has no stable claim IDs for evidence-grounded assessment.")
 
     predictions = []
+    episode_id = str(episode.get("strategy_episode_id", "unknown"))
+    source_key = episode.get("source_video_sha256")
+    if not isinstance(source_key, str) or len(source_key) != 64:
+        source_key = hashlib.sha256(episode_id.encode("utf-8")).hexdigest()
+    checkpoint_job_id = hashlib.sha256(
+        f"{source_key}:{episode_id}".encode("utf-8")
+    ).hexdigest()
+    output = Path(output_path).expanduser().resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    checkpoint_db_path = checkpoint_db_path or (output.parent / "processing_jobs.sqlite3")
+
+    def persist_predictions():
+        temp = output.with_suffix(output.suffix + ".tmp")
+        temp.write_text(json.dumps(predictions, ensure_ascii=False, indent=2), encoding="utf-8")
+        temp.replace(output)
+
     for case in cases:
         if case.get("split") != "held_out" or case.get("market_type") != "binary_options_live":
             raise StrategyUnderstandingError("Only held-out Live Binary Options cases may be sent to Gemini.")
@@ -96,6 +121,7 @@ def predict_held_out_cases(
             raise StrategyUnderstandingError("Every assessment case needs a case_id.")
         image_parts = []
         image_names = []
+        image_hashes = []
         for relative in case.get("chart_evidence", []):
             path = (root / str(relative)).resolve()
             if root not in path.parents:
@@ -103,6 +129,7 @@ def predict_held_out_cases(
             data, mime = _load_image(path)
             image_parts.append(types.Part.from_bytes(data=data, mime_type=mime))
             image_names.append(path.name)
+            image_hashes.append(hashlib.sha256(data).hexdigest())
         if not image_parts:
             raise StrategyUnderstandingError(f"Case {case_id} has no chart evidence images.")
 
@@ -125,48 +152,99 @@ def predict_held_out_cases(
             + "\nChart image filenames: "
             + json.dumps(image_names)
         )
-        response = client.models.generate_content(
-            model=selected_model,
-            contents=[prompt, *image_parts],
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=0.0,
-                max_output_tokens=2048,
-            ),
-        )
-        text = getattr(response, "text", None)
-        if not isinstance(text, str) or not text.strip():
-            raise RuntimeError(f"Gemini returned an empty prediction for {case_id}.")
-        prediction = json.loads(text)
-        if not isinstance(prediction, dict) or prediction.get("case_id") != case_id:
-            raise StrategyUnderstandingError(f"Gemini returned a mismatched case ID for {case_id}.")
-        answers = prediction.get("answers")
-        required = {"setup_recognition", "entry_timing", "direction", "invalidation", "no_trade"}
-        if not isinstance(answers, dict) or set(answers) != required:
-            raise StrategyUnderstandingError(f"Gemini returned an incomplete answer schema for {case_id}.")
-        if not isinstance(answers["setup_recognition"], bool) or not isinstance(answers["no_trade"], bool):
-            raise StrategyUnderstandingError(f"Gemini returned invalid boolean decisions for {case_id}.")
-        if not all(isinstance(answers[key], str) for key in ("entry_timing", "direction", "invalidation")):
-            raise StrategyUnderstandingError(f"Gemini returned invalid categorical decisions for {case_id}.")
-        refs = prediction.get("evidence_refs")
-        if not isinstance(refs, list) or any(str(ref) not in claim_ids for ref in refs):
-            raise StrategyUnderstandingError(f"Gemini cited an unknown dossier claim for {case_id}.")
-        if not isinstance(prediction.get("rationale"), str):
-            raise StrategyUnderstandingError(f"Gemini omitted its rationale for {case_id}.")
-        predictions.append({
-            "case_id": case_id,
-            "answers": answers,
-            "rationale": prediction["rationale"],
-            "evidence_refs": [str(ref) for ref in refs],
+        input_fingerprint = hashlib.sha256(json.dumps({
+            "episode": episode,
+            "case": case_context,
+            "image_hashes": image_hashes,
             "model": selected_model,
-            "chart_images": image_names,
-        })
+            "prompt_sha256": hashlib.sha256(PREDICTION_PROMPT.encode("utf-8")).hexdigest(),
+        }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+        ensure_checkpoint(
+            checkpoint_job_id, "held_out_case_prediction", case_id,
+            input_fingerprint, db_path=checkpoint_db_path,
+        )
+        saved = claim_checkpoint(
+            checkpoint_job_id, "held_out_case_prediction", case_id,
+            db_path=checkpoint_db_path, lease_seconds=1800, max_attempts=5,
+        )
+        if saved is None:
+            existing = __import__("learning_checkpoints").get_checkpoint(
+                checkpoint_job_id, "held_out_case_prediction", case_id,
+                db_path=checkpoint_db_path,
+            )
+            if existing and existing.get("status") == "completed" and isinstance(existing.get("output"), dict):
+                prediction = existing["output"]
+                predictions.append(prediction)
+                persist_predictions()
+                continue
+            if existing and existing.get("status") == "failed" and not existing.get("retryable", 0):
+                raise RuntimeError(
+                    f"Case {case_id} reached a terminal failure after "
+                    f"{existing.get('attempts', 0)} attempts: {existing.get('error')}"
+                )
+            raise RuntimeError(
+                f"Case {case_id} is already running or waiting for its durable retry window."
+            )
+        checkpoint_claimed = True
+        try:
+            response = call_gemini(
+                lambda: client.models.generate_content(
+                    model=selected_model,
+                    contents=[prompt, *image_parts],
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.0,
+                        max_output_tokens=2048,
+                    ),
+                ),
+                project_key=os.getenv("GEMINI_PROJECT_KEY", "default-gemini-project"),
+                model=selected_model,
+                db_path=request_gate_db_path,
+            )
+            text = getattr(response, "text", None)
+            if not isinstance(text, str) or not text.strip():
+                raise RuntimeError(f"Gemini returned an empty prediction for {case_id}.")
+            prediction = json.loads(text)
+            if not isinstance(prediction, dict) or prediction.get("case_id") != case_id:
+                raise StrategyUnderstandingError(f"Gemini returned a mismatched case ID for {case_id}.")
+            answers = prediction.get("answers")
+            required = {"setup_recognition", "entry_timing", "direction", "invalidation", "no_trade"}
+            if not isinstance(answers, dict) or set(answers) != required:
+                raise StrategyUnderstandingError(f"Gemini returned an incomplete answer schema for {case_id}.")
+            if not isinstance(answers["setup_recognition"], bool) or not isinstance(answers["no_trade"], bool):
+                raise StrategyUnderstandingError(f"Gemini returned invalid boolean decisions for {case_id}.")
+            if not all(isinstance(answers[key], str) for key in ("entry_timing", "direction", "invalidation")):
+                raise StrategyUnderstandingError(f"Gemini returned invalid categorical decisions for {case_id}.")
+            refs = prediction.get("evidence_refs")
+            if not isinstance(refs, list) or any(str(ref) not in claim_ids for ref in refs):
+                raise StrategyUnderstandingError(f"Gemini cited an unknown dossier claim for {case_id}.")
+            if not isinstance(prediction.get("rationale"), str):
+                raise StrategyUnderstandingError(f"Gemini omitted its rationale for {case_id}.")
+            saved_prediction = {
+                "case_id": case_id,
+                "answers": answers,
+                "rationale": prediction["rationale"],
+                "evidence_refs": [str(ref) for ref in refs],
+                "model": selected_model,
+                "chart_images": image_names,
+            }
+            complete_checkpoint(
+                checkpoint_job_id, "held_out_case_prediction", case_id,
+                saved_prediction, db_path=checkpoint_db_path,
+            )
+            checkpoint_claimed = False
+            predictions.append(saved_prediction)
+            persist_predictions()
+        except Exception as error:
+            if checkpoint_claimed:
+                retryable = is_retryable_gemini_error(error)
+                fail_checkpoint(
+                    checkpoint_job_id, "held_out_case_prediction", case_id, error,
+                    db_path=checkpoint_db_path, retryable=retryable,
+                    retry_after_seconds=gemini_retry_delay_seconds(error),
+                )
+            raise
 
-    output = Path(output_path).expanduser().resolve()
-    output.parent.mkdir(parents=True, exist_ok=True)
-    temp = output.with_suffix(output.suffix + ".tmp")
-    temp.write_text(json.dumps(predictions, ensure_ascii=False, indent=2), encoding="utf-8")
-    temp.replace(output)
     return predictions
 
 

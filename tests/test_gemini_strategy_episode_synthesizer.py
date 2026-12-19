@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from gemini_strategy_episode_synthesizer import (
+    main as synthesizer_main,
     synthesize_episode,
     validate_episode_synthesis,
 )
@@ -133,6 +134,40 @@ class GeminiEpisodeSynthesizerTests(unittest.TestCase):
         with patch.dict("os.environ", {}, clear=True):
             with self.assertRaisesRegex(RuntimeError, "GEMINI_API_KEY"):
                 synthesize_episode(episode(), client=None)
+
+    def test_cli_reuses_completed_checkpoint_but_reanalyzes_changed_episode(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            episodes_path = root / "episodes.json"
+            output_dir = root / "syntheses"
+            original = {
+                "strategy_episode_id": "episode-1",
+                "source_video_sha256": "f" * 64,
+                "market_type": "binary_options_live",
+                "approved_for_signal_engine": False,
+                "claims": [{"claim_id": "claim-1", "statement": "first"}],
+            }
+            episodes_path.write_text(json.dumps({"episodes": [original]}), encoding="utf-8")
+            fake = {
+                "strategy_episode_id": "episode-1",
+                "approved_for_signal_engine": False,
+                "human_verified": False,
+                "needs_human_review": True,
+            }
+            with (
+                patch("sys.argv", ["synthesizer", str(episodes_path), "--output-dir", str(output_dir)]),
+                patch("gemini_strategy_episode_synthesizer.synthesize_episode", return_value=fake) as synthesize,
+            ):
+                self.assertEqual(synthesizer_main(), 0)
+                self.assertEqual(synthesizer_main(), 0)
+                changed = dict(original)
+                changed["claims"] = [{"claim_id": "claim-1", "statement": "changed"}]
+                episodes_path.write_text(json.dumps({"episodes": [changed]}), encoding="utf-8")
+                self.assertEqual(synthesizer_main(), 0)
+            self.assertEqual(synthesize.call_count, 2)
 
     def test_calls_gemini_and_saves_only_valid_hypothesis(self):
         class Models:

@@ -233,7 +233,10 @@ def process_lesson_resumable(
     initialize_database()
     try:
         if job_id is None:
-            job = create_job(video_path, lesson_name, market_type=market_type)
+            job = create_job(
+                video_path, lesson_name, market_type=market_type,
+                audio_track_index=audio_track_index,
+            )
             job_id = job["job_id"]
             try:
                 video_path = validate_job_source(job, video_path)
@@ -481,10 +484,35 @@ def process_lesson_resumable(
             }
 
         clips_result = _run_stage(job_id, "extract_strategy_clips", extract_clips)
+
+        def understand_strategies():
+            from teacher_learning_pipeline import run_teacher_learning
+            return run_teacher_learning(
+                clips_result["clip_index_path"],
+                output_dir / "strategy_learning",
+                market_type=market_type,
+                analysis_model=os.environ.get("GEMINI_MODEL"),
+                translation_model=os.environ.get("GEMINI_TRANSLATION_MODEL"),
+                request_gate_db_path=Path.cwd() / "processing_jobs.sqlite3",
+            )
+
+        learning_result = _run_stage(
+            job_id, "understand_strategies", understand_strategies,
+        )
+        if learning_result.get("status") == "quarantined_non_binary_options_source":
+            learning_message = (
+                "Forex-source lesson is quarantined from Binary Options strategy learning; "
+                "no strategy hypotheses or signals were created."
+            )
+        else:
+            learning_message = (
+                f"Strategy hypotheses saved: {learning_result.get('synthesis_count', 0)}. "
+                "All hypotheses require human review; independent assessment is still pending."
+            )
         return True, (
-            f"Lesson processed successfully. Lesson ID: {saved['lesson_id']}. "
-            f"Timestamped review clips created: {clips_result['clip_count']}. "
-            "Strategy understanding has not yet been performed."
+            f"Lesson processing completed. Lesson ID: {saved['lesson_id']}. "
+            f"Timestamped clips: {clips_result['clip_count']}. "
+            f"{learning_message}"
         ), job_id
 
     except Exception as error:

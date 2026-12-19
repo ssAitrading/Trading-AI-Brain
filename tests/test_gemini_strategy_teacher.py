@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from gemini_strategy_teacher import (
     _validate_model_dossier,
+    analyze_clip_index,
     analyze_strategy_clip,
 )
 from strategy_understanding_contract import StrategyUnderstandingError
@@ -135,6 +136,44 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
         }
         with self.assertRaises(StrategyUnderstandingError):
             _validate_model_dossier(response, context)
+
+    def test_dossier_checkpoint_restores_missing_file_and_invalidates_changed_video(self):
+        video = self.root / "indexed_clip.mp4"
+        video.write_bytes(b"original video bytes")
+        manifest = self.root / "indexed_manifest.json"
+        manifest.write_text(json.dumps({
+            "clip_id": "indexed-clip",
+            "source_video_sha256": "c" * 64,
+            "market_type": "binary_options_live",
+            "otc_allowed": False,
+        }), encoding="utf-8")
+        index = self.root / "clip_index.json"
+        index.write_text(json.dumps({
+            "clips": [{
+                "clip_id": "indexed-clip",
+                "manifest": str(manifest),
+                "video": str(video),
+            }]
+        }), encoding="utf-8")
+        output = self.root / "dossiers"
+        fake_dossier = {
+            "clip_id": "indexed-clip",
+            "approved_for_signal_engine": False,
+            "human_verified": False,
+        }
+        with patch("gemini_strategy_teacher.analyze_strategy_clip", return_value=fake_dossier) as analyze:
+            first = analyze_clip_index(index, output, model="gemini-3.8-flash")
+            target = output / "indexed-clip_dossier.json"
+            target.unlink()
+            second = analyze_clip_index(index, output, model="gemini-3.8-flash")
+            video.write_bytes(b"changed video bytes")
+            third = analyze_clip_index(index, output, model="gemini-3.8-flash")
+
+        self.assertEqual(first["hypotheses_saved"], 1)
+        self.assertEqual(second["already_analyzed"], 1)
+        self.assertTrue(target.is_file())
+        self.assertEqual(third["hypotheses_saved"], 1)
+        self.assertEqual(analyze.call_count, 2)
 
     def test_missing_key_fails_before_upload(self):
         client = FakeClient(valid_response())

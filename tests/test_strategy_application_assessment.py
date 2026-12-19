@@ -7,6 +7,7 @@ from strategy_understanding_contract import StrategyUnderstandingError
 def episode():
     return {
         "strategy_episode_id": "episode-1",
+        "market_type": "binary_options_live",
         "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "understanding_status": "episode_synthesis_hypothesis",
         "approved_for_signal_engine": False,

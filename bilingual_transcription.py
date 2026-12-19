@@ -10,7 +10,9 @@ import json
 import os
 from typing import Any
 
-from gemini_request_gate import call_gemini, is_retryable_gemini_error
+from gemini_request_gate import (
+    call_gemini, gemini_retry_delay_seconds, is_retryable_gemini_error,
+)
 from learning_checkpoints import (
     LearningCheckpointError, claim_checkpoint, complete_checkpoint,
     ensure_checkpoint, fail_checkpoint, get_translation_cache,
@@ -181,6 +183,7 @@ def translate_transcript_segments(
                         fail_checkpoint(
                             checkpoint_job_id, "bilingual_translation", checkpoint_key,
                             error, db_path=checkpoint_db_path, retryable=retryable,
+                            retry_after_seconds=gemini_retry_delay_seconds(error),
                         )
                     raise
         else:

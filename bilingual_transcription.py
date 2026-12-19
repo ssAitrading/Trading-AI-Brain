@@ -159,6 +159,11 @@ def translate_transcript_segments(
                     db_path=checkpoint_db_path, lease_seconds=180, max_attempts=5,
                 )
                 if claim is None:
+                    if checkpoint["status"] == "failed" and not checkpoint.get("retryable", 0):
+                        raise LearningCheckpointError(
+                            f"Translation batch {batch_number} reached a terminal failure after "
+                            f"{checkpoint.get('attempts', 0)} attempts: {checkpoint.get('error')}"
+                        )
                     raise LearningCheckpointError(
                         f"Translation batch {batch_number} is already running or waiting for retry; "
                         "resume this workflow later without repeating completed batches."

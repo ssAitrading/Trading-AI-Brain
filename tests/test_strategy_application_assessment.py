@@ -108,6 +108,13 @@ class StrategyApplicationAssessmentTests(unittest.TestCase):
         with self.assertRaises(StrategyUnderstandingError):
             score_held_out_cases(episode(), items, predictions(items))
 
+    def test_rejects_episode_missing_full_clip_boundaries(self):
+        incomplete = episode()
+        incomplete.pop("source_clip_spans")
+        items = cases()
+        with self.assertRaisesRegex(StrategyUnderstandingError, "complete source clip boundaries"):
+            score_held_out_cases(incomplete, items, predictions(items))
+
     def test_rejects_case_inside_teaching_clip_but_outside_claim_excerpt(self):
         items = cases()
         items[0]["source_start_seconds"] = 30.0

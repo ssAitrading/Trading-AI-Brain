@@ -23,6 +23,16 @@ class StrategyClipBuilderTests(unittest.TestCase):
         self.assertTrue(all(w["status"] == "needs_semantic_review" for w in windows))
         self.assertTrue(all(w["is_strategy_label"] is False for w in windows))
         self.assertGreaterEqual(max(w["end"] for w in windows), 150.0)
+        self.assertEqual(windows[-1]["end"], 160.0)
+        for previous, current in zip(windows, windows[1:]):
+            self.assertLessEqual(current["start"], previous["end"])
+
+    def test_proposes_windows_even_when_asr_misses_the_entire_lesson(self):
+        windows = propose_teaching_windows([], duration_seconds=125, max_window_seconds=60, overlap_seconds=5)
+        self.assertTrue(windows)
+        self.assertEqual(windows[0]["start"], 0.0)
+        self.assertEqual(windows[-1]["end"], 125.0)
+        self.assertTrue(all(w["includes_silent_or_untranscribed_intervals"] for w in windows))
 
     def test_rejects_invalid_windows_and_otc(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -157,6 +157,7 @@ def predict_held_out_cases(
             "case": case_context,
             "image_hashes": image_hashes,
             "model": selected_model,
+            "prompt_sha256": hashlib.sha256(PREDICTION_PROMPT.encode("utf-8")).hexdigest(),
         }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
         ensure_checkpoint(
             checkpoint_job_id, "held_out_case_prediction", case_id,

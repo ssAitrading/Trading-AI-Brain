@@ -115,6 +115,32 @@ class TeacherLearningPipelineTests(unittest.TestCase):
                 run_teacher_learning(index_path, root / "learning", market_type="binary_options_live")
             self.assertEqual(synthesize.call_count, 2)
 
+    def test_episode_synthesis_pauses_when_clip_analysis_is_waiting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source_sha = "c" * 64
+            manifest_path = root / "clip_manifest.json"
+            manifest_path.write_text(json.dumps({
+                "clip_id": "clip-01", "source_video_sha256": source_sha,
+                "market_type": "binary_options_live", "otc_allowed": False,
+            }), encoding="utf-8")
+            index_path = root / "clip_index.json"
+            index_path.write_text(json.dumps({
+                "market_type": "binary_options_live", "otc_allowed": False,
+                "source_video_sha256": source_sha,
+                "clips": [{"clip_id": "clip-01", "manifest": str(manifest_path)}],
+            }), encoding="utf-8")
+            with (
+                patch("scripts.analyze_strategy_clips._translate_clip_manifests", return_value={}),
+                patch("gemini_strategy_teacher.analyze_clip_index", return_value={
+                    "failed": 0, "waiting": 1,
+                }),
+                patch("teacher_learning_pipeline.synthesize_episode") as synthesize,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "stale dossier files cannot be reused"):
+                    run_teacher_learning(index_path, root / "learning", market_type="binary_options_live")
+            synthesize.assert_not_called()
+
     def test_unknown_market_type_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "explicit Live Binary Options"):
             run_teacher_learning(

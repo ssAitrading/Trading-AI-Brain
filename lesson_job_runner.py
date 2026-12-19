@@ -15,7 +15,7 @@ from processing_jobs import (
     fail_job, fail_stage, get_job, resume_job, validate_job_source,
 )
 from rule_extractor import extract_rule_candidates
-from video_processor import extract_audio, get_video_info
+from video_processor import FFMPEG_EXE, extract_audio, get_video_info
 from visual_analyzer import extract_frames
 from strategy_clip_builder import build_strategy_clips, propose_teaching_windows
 
@@ -463,6 +463,7 @@ def process_lesson_resumable(
             index = build_strategy_clips(
                 video_path, windows, transcript, clip_output_dir, frames,
                 market_type=market_type, lesson_id=str(saved["lesson_id"]),
+                ffmpeg=FFMPEG_EXE, source_audio_path=audio_file,
             )
             index_path = clip_output_dir / "clip_index.json"
             artifact_paths = [str(index_path), windows_result["review_windows_path"]]

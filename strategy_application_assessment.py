@@ -89,9 +89,13 @@ def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]
             raise StrategyUnderstandingError("Episode source clip boundaries must be objects.")
         clip_id = item.get("clip_id")
         digest = item.get("source_video_sha256")
+        raw_start = item.get("source_start_seconds")
+        raw_end = item.get("source_end_seconds")
+        if isinstance(raw_start, bool) or isinstance(raw_end, bool):
+            raise StrategyUnderstandingError("Episode source clip boundaries have invalid timestamps.")
         try:
-            start = float(item.get("source_start_seconds"))
-            end = float(item.get("source_end_seconds"))
+            start = float(raw_start)
+            end = float(raw_end)
         except (TypeError, ValueError, OverflowError):
             raise StrategyUnderstandingError("Episode source clip boundaries have invalid timestamps.")
         if (
@@ -151,9 +155,12 @@ def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]
         digest = case.get("source_video_sha256")
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
             raise StrategyUnderstandingError(f"Case {case_id} is missing a valid SHA-256 source video fingerprint.")
+        raw_start, raw_end = case.get("source_start_seconds"), case.get("source_end_seconds")
+        if isinstance(raw_start, bool) or isinstance(raw_end, bool):
+            raise StrategyUnderstandingError(f"Case {case_id} has invalid source timestamps.")
         try:
-            start, end = float(case.get("source_start_seconds")), float(case.get("source_end_seconds"))
-        except (TypeError, ValueError):
+            start, end = float(raw_start), float(raw_end)
+        except (TypeError, ValueError, OverflowError):
             raise StrategyUnderstandingError(f"Case {case_id} has invalid source timestamps.")
         if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
             raise StrategyUnderstandingError(f"Case {case_id} has invalid source timestamps.")

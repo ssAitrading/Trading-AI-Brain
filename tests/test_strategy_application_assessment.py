@@ -9,6 +9,13 @@ def episode():
         "strategy_episode_id": "episode-1",
         "market_type": "binary_options_live",
         "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "clip_ids": ["teaching-clip"],
+        "source_clip_spans": [{
+            "clip_id": "teaching-clip",
+            "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "source_start_seconds": 0.0,
+            "source_end_seconds": 60.0,
+        }],
         "understanding_status": "episode_synthesis_hypothesis",
         "approved_for_signal_engine": False,
         "claims": [{
@@ -99,6 +106,44 @@ class StrategyApplicationAssessmentTests(unittest.TestCase):
         items[0]["source_start_seconds"] = 10.0
         items[0]["source_end_seconds"] = 15.0
         with self.assertRaises(StrategyUnderstandingError):
+            score_held_out_cases(episode(), items, predictions(items))
+
+    def test_rejects_boolean_source_timestamps(self):
+        items = cases()
+        items[0]["source_start_seconds"] = True
+        with self.assertRaisesRegex(StrategyUnderstandingError, "invalid source timestamps"):
+            score_held_out_cases(episode(), items, predictions(items))
+        malformed_episode = episode()
+        malformed_episode["source_clip_spans"][0]["source_start_seconds"] = True
+        items = cases()
+        with self.assertRaisesRegex(StrategyUnderstandingError, "invalid timestamps"):
+            score_held_out_cases(malformed_episode, items, predictions(items))
+
+    def test_rejects_episode_missing_full_clip_boundaries(self):
+        incomplete = episode()
+        incomplete.pop("source_clip_spans")
+        items = cases()
+        with self.assertRaisesRegex(StrategyUnderstandingError, "complete source clip boundaries"):
+            score_held_out_cases(incomplete, items, predictions(items))
+
+    def test_rejects_case_inside_teaching_clip_but_outside_claim_excerpt(self):
+        items = cases()
+        items[0]["source_start_seconds"] = 30.0
+        items[0]["source_end_seconds"] = 35.0
+        with self.assertRaisesRegex(StrategyUnderstandingError, "complete teaching clip"):
+            score_held_out_cases(episode(), items, predictions(items))
+
+    def test_rejects_overlapping_held_out_cases_from_same_source(self):
+        items = cases()
+        items[1]["source_start_seconds"] = 102.0
+        items[1]["source_end_seconds"] = 104.0
+        with self.assertRaisesRegex(StrategyUnderstandingError, "another held-out case"):
+            score_held_out_cases(episode(), items, predictions(items))
+
+    def test_rejects_reused_chart_reference_across_cases(self):
+        items = cases()
+        items[1]["chart_evidence"] = items[0]["chart_evidence"]
+        with self.assertRaisesRegex(StrategyUnderstandingError, "reuses chart evidence"):
             score_held_out_cases(episode(), items, predictions(items))
 
     def test_rejects_missing_or_extra_predictions(self):

@@ -109,7 +109,7 @@ def build_strategy_episodes(
             raise StrategyUnderstandingError("Each clip dossier must contain claims.")
         if dossier.get("market_type") != "binary_options_live":
             raise StrategyUnderstandingError("Only Live Binary Options teacher dossiers can be linked.")
-        records.append(dossier)
+        records.append(dict(dossier))
 
     # Manifest-level episode IDs are stronger than model-generated names.
     manifest_episode_by_clip = {}
@@ -216,10 +216,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dossier_dir", help="Directory containing *_dossier.json files")
     parser.add_argument("--output", help="Output JSON path; defaults to strategy_episodes.json in dossier_dir")
+    parser.add_argument("--clip-index", help="Optional clip_index.json to honor teacher-assigned episode IDs")
     args = parser.parse_args()
     directory = Path(args.dossier_dir).expanduser().resolve()
     dossiers = load_dossiers(directory)
-    result = build_strategy_episodes(dossiers)
+    clip_index = None
+    if args.clip_index:
+        with Path(args.clip_index).expanduser().open("r", encoding="utf-8") as stream:
+            clip_index = json.load(stream)
+    result = build_strategy_episodes(dossiers, clip_index=clip_index)
     output = Path(args.output).expanduser().resolve() if args.output else directory / "strategy_episodes.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     temp = output.with_suffix(output.suffix + ".tmp")

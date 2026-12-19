@@ -293,7 +293,7 @@ def analyze_clip_index(
     model: str | None = None,
     client: Any = None,
 ) -> dict[str, Any]:
-    """Analyze every clip in an index; keep per-clip failures visible and resumable."""
+    """Analyze every clip with fingerprint-bound, recoverable dossier checkpoints."""
     index_path = Path(clip_index_path).expanduser().resolve()
     index = _read_json(index_path)
     clips = index.get("clips")
@@ -303,17 +303,16 @@ def analyze_clip_index(
     destination.mkdir(parents=True, exist_ok=True)
     results = []
     checkpoint_db = index_path.parent / "processing_jobs.sqlite3"
+    selected_model = model or os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
+
     for item in clips:
-        clip_id = str(item.get("clip_id", ""))
-        manifest_path = item.get("manifest")
-        video_path = item.get("video")
+        clip_id = str(item.get("clip_id", "")) if isinstance(item, dict) else ""
+        manifest_path = item.get("manifest") if isinstance(item, dict) else None
+        video_path = item.get("video") if isinstance(item, dict) else None
         if not clip_id or not manifest_path or not video_path:
             results.append({"clip_id": clip_id, "status": "invalid_index_entry"})
             continue
         target = destination / f"{clip_id}_dossier.json"
-        if target.is_file():
-            results.append({"clip_id": clip_id, "status": "already_analyzed", "dossier_path": str(target)})
-            continue
         try:
             manifest_file = Path(manifest_path).expanduser().resolve()
             video_file = Path(video_path).expanduser().resolve()
@@ -324,29 +323,71 @@ def analyze_clip_index(
                     video_digest.update(chunk)
             fingerprint = hashlib.sha256(
                 manifest_bytes + video_digest.hexdigest().encode("ascii")
-                + str(model or os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)).encode("utf-8")
+                + selected_model.encode("utf-8")
             ).hexdigest()
             manifest_data = json.loads(manifest_bytes.decode("utf-8"))
             source_key = manifest_data.get("source_video_sha256")
             if not isinstance(source_key, str) or len(source_key) != 64:
                 source_key = hashlib.sha256(str(index_path).encode("utf-8")).hexdigest()
-            ensure_checkpoint(
+
+            checkpoint = ensure_checkpoint(
                 source_key, "strategy_clip_analysis", clip_id, fingerprint,
                 db_path=checkpoint_db,
             )
-            checkpoint = claim_checkpoint(
+            if checkpoint["status"] == "completed":
+                saved = checkpoint.get("output")
+                if not isinstance(saved, dict) or saved.get("clip_id") != clip_id:
+                    raise RuntimeError(
+                        f"Completed strategy checkpoint for {clip_id} has invalid saved dossier output."
+                    )
+                saved = dict(saved)
+                saved["_learning_input_sha256"] = fingerprint
+                _atomic_json(target, saved)
+                results.append({
+                    "clip_id": clip_id, "status": "already_analyzed",
+                    "dossier_path": str(target),
+                })
+                continue
+
+            claim = claim_checkpoint(
                 source_key, "strategy_clip_analysis", clip_id,
                 db_path=checkpoint_db, lease_seconds=1200, max_attempts=5,
             )
-            if checkpoint is None:
+            if claim is None:
                 results.append({"clip_id": clip_id, "status": "waiting_for_retry_or_active_worker"})
                 continue
+
+            # Recover the narrow crash window after the validated dossier was
+            # written but before its SQLite completion transaction committed.
+            if target.is_file():
+                try:
+                    existing = _read_json(target)
+                except (OSError, ValueError, json.JSONDecodeError):
+                    existing = None
+                if (
+                    isinstance(existing, dict)
+                    and existing.get("_learning_input_sha256") == fingerprint
+                    and existing.get("clip_id") == clip_id
+                    and existing.get("approved_for_signal_engine") is False
+                ):
+                    complete_checkpoint(
+                        source_key, "strategy_clip_analysis", clip_id, existing,
+                        db_path=checkpoint_db,
+                    )
+                    results.append({
+                        "clip_id": clip_id, "status": "recovered_saved_dossier",
+                        "dossier_path": str(target),
+                    })
+                    continue
+
             try:
                 dossier = analyze_strategy_clip(
                     video_path, manifest_path, target,
-                    api_key=api_key, model=model, client=client,
+                    api_key=api_key, model=selected_model, client=client,
                     request_gate_db_path=Path.cwd() / "processing_jobs.sqlite3",
                 )
+                dossier["_learning_input_sha256"] = fingerprint
+                _atomic_json(target, dossier)
                 complete_checkpoint(
                     source_key, "strategy_clip_analysis", clip_id, dossier,
                     db_path=checkpoint_db,
@@ -363,15 +404,16 @@ def analyze_clip_index(
         except Exception as error:
             results.append({"clip_id": clip_id, "status": "failed", "error": str(error)})
     return {
-        "model": model or os.environ.get("GEMINI_MODEL", DEFAULT_MODEL),
+        "model": selected_model,
         "clip_count": len(clips),
         "hypotheses_saved": sum(item["status"] == "hypothesis_saved" for item in results),
         "already_analyzed": sum(item["status"] == "already_analyzed" for item in results),
+        "recovered_saved_dossiers": sum(item["status"] == "recovered_saved_dossier" for item in results),
         "failed": sum(item["status"] in {"failed", "invalid_index_entry"} for item in results),
+        "waiting": sum(item["status"] == "waiting_for_retry_or_active_worker" for item in results),
         "approved_for_signal_engine": False,
         "results": results,
     }
-
 
 def main() -> int:
     import argparse

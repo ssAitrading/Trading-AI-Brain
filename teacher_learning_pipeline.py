@@ -169,9 +169,11 @@ def run_teacher_learning(
             db_path=checkpoint_db, lease_seconds=900, max_attempts=5,
         )
         if claim is None:
+            terminal = checkpoint["status"] == "failed" and not checkpoint.get("retryable", 0)
             synthesis_results.append({
                 "episode_id": episode_id,
-                "status": "waiting_for_retry_or_active_worker",
+                "status": "terminal_failure" if terminal else "waiting_for_retry_or_active_worker",
+                "error": checkpoint.get("error") if terminal else None,
             })
             continue
 
@@ -217,7 +219,7 @@ def run_teacher_learning(
             raise
 
     failed_syntheses = sum(
-        item["status"] == "waiting_for_retry_or_active_worker"
+        item["status"] in {"waiting_for_retry_or_active_worker", "terminal_failure"}
         for item in synthesis_results
     )
     if failed_syntheses:

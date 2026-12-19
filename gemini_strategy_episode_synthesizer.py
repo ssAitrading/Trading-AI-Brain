@@ -183,7 +183,8 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
         if item.get("dimension") not in required_dimensions:
             raise StrategyUnderstandingError("Every unknown must identify a required strategy dimension.")
 
-    coverage = raw.get("coverage")    if not isinstance(coverage, dict) or set(coverage) != required_dimensions:
+    coverage = raw.get("coverage")
+    if not isinstance(coverage, dict) or set(coverage) != required_dimensions:
         raise StrategyUnderstandingError("Synthesis coverage must report every required strategy dimension.")
     for dimension, record in coverage.items():
         if not isinstance(record, dict) or record.get("status") not in {"supported", "partial", "missing", "conflicted"}:

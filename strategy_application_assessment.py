@@ -74,6 +74,8 @@ def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]
             raise StrategyUnderstandingError(f"Case {case_id} is not marked held_out.")
         if case.get("answer_key_reviewed") is not True:
             raise StrategyUnderstandingError(f"Case {case_id} answer key has not been marked human-reviewed.")
+        if case.get("rationale_reviewed") is not True or not isinstance(case.get("rationale_accepted"), bool):
+            raise StrategyUnderstandingError(f"Case {case_id} model rationale needs a separate human review decision.")
         if case.get("market_type") != "binary_options_live":
             raise StrategyUnderstandingError(f"Case {case_id} is outside Live Binary Options scope.")
         if not isinstance(case.get("chart_evidence"), list) or not case["chart_evidence"]:
@@ -111,6 +113,8 @@ def _score_reasoning(case: dict[str, Any], prediction: dict[str, Any]) -> bool:
     required = case["expected"]["evidence_grounded_reasoning"]
     allowed = case.get("allowed_evidence_refs", [])
     if not isinstance(rationale, str) or len(rationale.strip()) < 20:
+        return False
+    if case.get("rationale_reviewed") is not True or case.get("rationale_accepted") is not True:
         return False
     if not isinstance(refs, list) or not refs or not isinstance(required, list) or not required:
         return False

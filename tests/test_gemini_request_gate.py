@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 
 from gemini_request_gate import (
@@ -72,6 +73,11 @@ class GeminiRequestGateTests(unittest.TestCase):
         )
         delay = _retry_delay(error, 1, 30, 3600)
         self.assertAlmostEqual(delay, 20 * 3600 + 12 * 60 + 36.892751632, places=3)
+
+    def test_retry_after_attribute_is_not_truncated_by_short_retry_cap(self):
+        error = RuntimeError("429 RESOURCE_EXHAUSTED")
+        error.retry_delay = SimpleNamespace(seconds=20 * 3600)
+        self.assertEqual(_retry_delay(error, 1, 30, 3600), 20 * 3600)
 
     def test_long_server_retry_delay_fails_fast_and_persists_cooldown(self):
         calls = []

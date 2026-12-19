@@ -41,7 +41,7 @@ The default output folder is `strategy_dossiers/` next to the clip index. Existi
 
 ## Held-out chart application assessment
 
-A dossier is only a hypothesis. To test whether the system can apply it, prepare a separate JSON case set with human-reviewed answer labels. Each case must be marked `held_out`, use Live Binary Options chart evidence, include a source-video SHA-256 and source timestamps, and not overlap the timestamps used by the episode dossier. Include at least three cases for every scored axis.
+A dossier is only a hypothesis. To test whether the system can apply it, prepare a separate JSON case set with human-reviewed answer labels. Each case must be marked `held_out` and `answer_key_reviewed: true`, use Live Binary Options chart evidence, include a valid source-video SHA-256 and source timestamps, and not overlap the timestamps used by the episode dossier. Include at least three cases for every scored axis.
 
 The model must not see the answer key. Generate blind predictions first:
 
@@ -63,6 +63,7 @@ Example held-out case structure (replace all labels and paths with independently
 {
   "case_id": "lesson1_holdout_001",
   "split": "held_out",
+  "answer_key_reviewed": true,
   "market_type": "binary_options_live",
   "chart_evidence": ["case_001/frame_01.jpg", "case_001/frame_02.jpg"],
   "source_video_sha256": "SHA256_OF_SOURCE_VIDEO",

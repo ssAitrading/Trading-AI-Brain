@@ -77,6 +77,14 @@ class StrategyEpisodeBuilderTests(unittest.TestCase):
         result = build_strategy_episodes([first, second])
         self.assertEqual(result["episode_count"], 2)
 
+    def test_different_source_video_fingerprints_do_not_link(self):
+        first = dossier("clip_a", "same", "Level setup", "Wait for rejection.")
+        second = dossier("clip_b", "same", "Level setup", "Wait for rejection.")
+        first["source_video_sha256"] = "hash-a"
+        second["source_video_sha256"] = "hash-b"
+        result = build_strategy_episodes([first, second])
+        self.assertEqual(result["episode_count"], 2)
+
     def test_rejects_forex_dossiers(self):
         item = dossier("clip_a", "x", "Forex setup", "Buy at support.")
         item["market_type"] = "forex"

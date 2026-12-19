@@ -306,7 +306,10 @@ def main() -> int:
                 source_key = hashlib.sha256(str(episode.get("lesson_id", "unknown")).encode()).hexdigest()
             fingerprint = hashlib.sha256(
                 json.dumps(
-                    {"episode": episode, "model": selected_model},
+                    {
+                        "episode": episode, "model": selected_model,
+                        "prompt_sha256": hashlib.sha256(SYNTHESIS_PROMPT.encode("utf-8")).hexdigest(),
+                    },
                     ensure_ascii=False, sort_keys=True, separators=(",", ":"),
                 ).encode("utf-8")
             ).hexdigest()

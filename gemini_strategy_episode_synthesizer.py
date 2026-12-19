@@ -205,7 +205,10 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
     result["understanding_status"] = "episode_synthesis_hypothesis"
     result["approved_for_signal_engine"] = False
     result["lesson_id"] = episode.get("lesson_id")
+    result["market_type"] = episode.get("market_type", "binary_options_live")
     result["source_video_sha256"] = episode.get("source_video_sha256")
+    result["clip_ids"] = list(episode.get("clip_ids", []))
+    result["claims"] = list(episode.get("claims", []))
     result["source_claim_ids"] = sorted(claim_map)
     result["source_claim_count"] = len(claim_map)
     result["source_conflict_count"] = len(episode.get("conflicts", []))

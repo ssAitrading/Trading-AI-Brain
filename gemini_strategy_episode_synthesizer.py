@@ -102,13 +102,15 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
         "exceptions_and_variations", "positive_examples", "negative_examples",
     }
 
-    def validate_dimension_refs(refs: list[Any], dimension: str, label: str) -> None:
-        if any(claim_map[str(ref)].get("dimension") != dimension for ref in refs):
+    def validate_dimension_refs(refs: list[Any], dimensions: str | set[str], label: str) -> None:
+        allowed = {dimensions} if isinstance(dimensions, str) else dimensions
+        if any(claim_map[str(ref)].get("dimension") not in allowed for ref in refs):
+            expected = ", ".join(sorted(allowed))
             raise StrategyUnderstandingError(
-                f"{label} cites evidence outside its {dimension} dimension."
+                f"{label} cites evidence outside its allowed dimensions: {expected}."
             )
 
-    def validate_item(item: Any, text_key: str, dimension: str) -> None:
+    def validate_item(item: Any, text_key: str, dimensions: str | set[str]) -> None:
         if not isinstance(item, dict):
             raise StrategyUnderstandingError("Synthesis evidence item must be an object.")
         statement = item.get(text_key)
@@ -146,7 +148,7 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
     for field, dimension in scalar_dimensions.items():
         validate_item(raw.get(field), "statement", dimension)
     list_fields = {
-        "recognition_sequence": ("step", "chart_setup"),
+        "recognition_sequence": ("step", {"chart_setup", "direction_and_confirmations"}),
         "direction_rules": ("rule", "direction_and_confirmations"),
         "entry_rules": ("rule", "entry_trigger_and_timing"),
         "expiry_timeframe": ("rule", "expiry_and_timeframe"),
@@ -198,6 +200,9 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
             raise StrategyUnderstandingError("Conflict cites a claim outside the episode.")
         if not isinstance(statements, list) or len(statements) < 2 or any(not isinstance(x, str) or not x.strip() for x in statements):
             raise StrategyUnderstandingError("Conflict must retain both competing statements.")
+        conflict_dimensions = {claim_map[str(ref)].get("dimension") for ref in refs}
+        if len(conflict_dimensions) != 1 or None in conflict_dimensions:
+            raise StrategyUnderstandingError("Conflict citations must share one known strategy dimension.")
         observed_pairs[frozenset(map(str, refs))] = set(statements)
     for original in episode.get("conflicts", []):
         pair = frozenset(

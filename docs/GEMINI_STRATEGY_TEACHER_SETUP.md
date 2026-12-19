@@ -39,6 +39,18 @@ python3 scripts/analyze_strategy_clips.py PATH/TO/clip_index.json
 
 The default output folder is `strategy_dossiers/` next to the clip index. Existing dossier files are skipped, so the command can be rerun after interrupted work. Each failed clip is reported separately. After analyzing the available clips, the CLI also builds `strategy_dossiers/strategy_episodes.json` from the saved per-clip dossiers. It reports missing clip IDs when analysis is partial. You can rebuild episodes alone with `python3 scripts/build_strategy_episodes.py strategy_dossiers --clip-index PATH/TO/clip_index.json`.
 
+## Synthesize linked clips into one strategy explanation
+
+After per-clip analysis and episode linking, run the episode-level synthesis:
+
+```bash
+python3 scripts/synthesize_strategy_episodes.py strategy_dossiers/strategy_episodes.json --output-dir strategy_episode_syntheses
+```
+
+Gemini organizes the linked clip claims into a coherent teaching explanation: what the strategy is, why/how it may work, required context, setup-recognition sequence, confirmation, direction, entry, expiry/timeframe, invalidation, no-trade conditions, exceptions, and examples. Every synthesized statement must cite stable episode claim IDs and identify whether it was teacher-stated, visually observed, cautiously inferred, or unknown.
+
+Pre-detected conflicts must remain explicitly unresolved with both claim references. The synthesizer cannot delete source claims, invent missing rules, verify itself, or approve a strategy. Its output is an episode-level hypothesis for human review—not proof the AI has learned the strategy.
+
 ## Held-out chart application assessment
 
 A dossier is only a hypothesis. To test whether the system can apply it, prepare a separate JSON case set with human-reviewed answer labels. Each case must be marked `held_out` and `answer_key_reviewed: true`, use Live Binary Options chart evidence, include a valid source-video SHA-256 and source timestamps, and not overlap the timestamps used by the episode dossier. Include at least three cases for every scored axis.
@@ -106,6 +118,6 @@ Every claim must identify its provenance (`teacher_stated`, `visual_observation`
 - The adapter does not infer missing entry/expiry conditions or silently repair uncertain transcript words.
 - Do not rely on generated content as financial/professional advice or send it directly to the signal engine; Google's terms warn against relying on generated content for financial or other professional advice.
 - Clips are analyzed individually first, then conservatively linked into episode hypotheses. Links require a shared model strategy ID, an explicit continuation/episode ID, or strong strategy-name overlap within the same lesson. Weak transitive matches are not enough to merge a group. All claims and their clip/source timestamps are retained; possible contradictions are listed side by side and never auto-resolved.
-- Episode linking is not semantic conflict resolution or proof of understanding. Independent held-out chart assessment and integration into an approved learner context are still later stages.
+- Episode linking is followed by a Gemini synthesis step that organizes claims into a coherent strategy explanation. It preserves source claim IDs, provenance, unknowns, and unresolved conflicts; it does not settle disagreements or prove understanding. Independent held-out chart assessment and integration into an approved learner context are still later stages.
 - Passing this adapter does not mean the AI has learned the strategy. Learning is only claimed after the separate held-out application assessment passes.
 - OTC is excluded; this workflow is scoped to Live Binary Options teacher lessons.

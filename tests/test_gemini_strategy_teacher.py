@@ -86,6 +86,7 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
             "market_type": "binary_options_live",
             "transcript_segments": [{"start": 10, "end": 14, "text": "rejection candle"}],
             "chart_frames": [],
+            "strategy_episode_id": "teacher-marked-episode-1",
         }), encoding="utf-8")
 
     def tearDown(self):
@@ -101,6 +102,9 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
             )
         self.assertTrue(output.is_file())
         self.assertEqual(dossier["understanding_status"], "evidence_grounded_hypothesis")
+        self.assertEqual(dossier["clip_id"], "clip_01")
+        self.assertEqual(dossier["lesson_id"], "lesson-1")
+        self.assertEqual(dossier["strategy_episode_id"], "teacher-marked-episode-1")
         self.assertTrue(dossier["needs_human_review"])
         self.assertFalse(dossier["human_verified"])
         self.assertFalse(dossier["approved_for_signal_engine"])

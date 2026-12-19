@@ -44,7 +44,7 @@ def _source_spans(episode: dict[str, Any]) -> list[tuple[str, float, float]]:
     return spans
 
 
-def _validate_cases(episode: dict[str, Any], cases: list[dict[str, Any]]) -> None:
+def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]) -> None:
     if episode.get("approved_for_signal_engine") is not False:
         raise StrategyUnderstandingError("Episode must remain unapproved during assessment.")
     if episode.get("understanding_status") != "evidence_grounded_hypothesis":
@@ -127,7 +127,7 @@ def score_held_out_cases(
     """Score human-labelled held-out chart cases against model predictions."""
     if not isinstance(cases, list) or not isinstance(predictions, list):
         raise StrategyUnderstandingError("Cases and predictions must be lists.")
-    _validate_cases(episode, cases)
+    validate_held_out_cases(episode, cases)
     prediction_map = {}
     for prediction in predictions:
         if not isinstance(prediction, dict):

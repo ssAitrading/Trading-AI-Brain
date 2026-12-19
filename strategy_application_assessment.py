@@ -50,8 +50,9 @@ def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]
     if episode.get("understanding_status") != "evidence_grounded_hypothesis":
         raise StrategyUnderstandingError("Assessment requires an evidence-grounded episode hypothesis.")
     source_spans = _source_spans(episode)
-    if not episode.get("source_video_sha256") or not source_spans:
-        raise StrategyUnderstandingError("Episode must retain source-video fingerprint and timestamped evidence.")
+    episode_hash = episode.get("source_video_sha256")
+    if not isinstance(episode_hash, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", episode_hash) or not source_spans:
+        raise StrategyUnderstandingError("Episode must retain a SHA-256 source fingerprint and timestamped evidence.")
     episode_claim_ids = {
         str(claim.get("claim_id"))
         for claim in episode.get("claims", [])
@@ -69,6 +70,8 @@ def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]
         seen.add(case_id)
         if case.get("split") != "held_out":
             raise StrategyUnderstandingError(f"Case {case_id} is not marked held_out.")
+        if case.get("answer_key_reviewed") is not True:
+            raise StrategyUnderstandingError(f"Case {case_id} answer key has not been marked human-reviewed.")
         if case.get("market_type") != "binary_options_live":
             raise StrategyUnderstandingError(f"Case {case_id} is outside Live Binary Options scope.")
         if not isinstance(case.get("chart_evidence"), list) or not case["chart_evidence"]:
@@ -77,8 +80,8 @@ def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]
         if not isinstance(expected, dict) or set(expected) != _REQUIRED_EXPECTED:
             raise StrategyUnderstandingError(f"Case {case_id} must have human labels for all six axes.")
         digest = case.get("source_video_sha256")
-        if not isinstance(digest, str) or not digest.strip():
-            raise StrategyUnderstandingError(f"Case {case_id} is missing its source video fingerprint.")
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+            raise StrategyUnderstandingError(f"Case {case_id} is missing a valid SHA-256 source video fingerprint.")
         try:
             start, end = float(case.get("source_start_seconds")), float(case.get("source_end_seconds"))
         except (TypeError, ValueError):

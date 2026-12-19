@@ -59,6 +59,14 @@ def _translate_clip_manifests(index_path: Path, clip_index: dict, model=None) ->
             if isinstance(segment, dict)
         ]
         source_transcript_hash = transcript_sha256(original_segments)
+        sidecar_fingerprint = transcript_sha256([
+            {
+                "english_translation": segment.get("english_translation"),
+                "translation_status": segment.get("translation_status"),
+                "translation_uncertain_terms": segment.get("translation_uncertain_terms"),
+            }
+            for segment in segments if isinstance(segment, dict)
+        ])
         translation_meta = manifest.get("transcript_translation", {})
         already_current = (
             len(original_segments) == len(segments)
@@ -66,6 +74,7 @@ def _translate_clip_manifests(index_path: Path, clip_index: dict, model=None) ->
                     and segment["english_translation"].strip() for segment in segments)
             and isinstance(translation_meta, dict)
             and translation_meta.get("source_transcript_sha256") == source_transcript_hash
+            and translation_meta.get("translation_output_sha256") == sidecar_fingerprint
             and translation_meta.get("translation_model") == selected_model
             and translation_meta.get("original_transcript_preserved") is True
         )
@@ -94,9 +103,18 @@ def _translate_clip_manifests(index_path: Path, clip_index: dict, model=None) ->
             request_gate_db_path=str(Path.cwd() / "processing_jobs.sqlite3"),
         )
         manifest["transcript_segments"] = result["segments"]
+        translated_sidecar_fingerprint = transcript_sha256([
+            {
+                "english_translation": segment.get("english_translation"),
+                "translation_status": segment.get("translation_status"),
+                "translation_uncertain_terms": segment.get("translation_uncertain_terms"),
+            }
+            for segment in result["segments"]
+        ])
         manifest["transcript_translation"] = {
             "schema_version": result["schema_version"],
             "source_transcript_sha256": source_transcript_hash,
+            "translation_output_sha256": translated_sidecar_fingerprint,
             "translation_model": result["translation_model"],
             "target_language": "en",
             "original_transcript_preserved": True,

@@ -7,7 +7,7 @@ from strategy_understanding_contract import StrategyUnderstandingError
 def episode():
     return {
         "strategy_episode_id": "episode-1",
-        "source_video_sha256": "lesson-hash",
+        "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "understanding_status": "evidence_grounded_hypothesis",
         "approved_for_signal_engine": False,
         "claims": [{
@@ -27,9 +27,10 @@ def cases(count=5):
         result.append({
             "case_id": f"heldout-{i}",
             "split": "held_out",
+            "answer_key_reviewed": True,
             "market_type": "binary_options_live",
             "chart_evidence": [f"chart-{i}.jpg"],
-            "source_video_sha256": "lesson-hash",
+            "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "source_start_seconds": 100.0 + i * 10,
             "source_end_seconds": 105.0 + i * 10,
             "allowed_evidence_refs": ["claim_0001"],
@@ -111,6 +112,12 @@ class StrategyApplicationAssessmentTests(unittest.TestCase):
         predicted[0]["evidence_refs"] = ["invented-claim"]
         result = score_held_out_cases(episode(), items, predicted)
         self.assertFalse(result["case_results"][0]["axis_results"]["evidence_grounded_reasoning"])
+
+    def test_rejects_answer_key_not_marked_human_reviewed(self):
+        items = cases()
+        items[0]["answer_key_reviewed"] = False
+        with self.assertRaises(StrategyUnderstandingError):
+            score_held_out_cases(episode(), items, predictions(items))
 
     def test_rejects_case_without_source_fingerprint(self):
         items = cases()

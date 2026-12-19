@@ -204,7 +204,7 @@ class VisualAnalyzerTests(unittest.TestCase):
             return frame
 
         with tempfile.TemporaryDirectory() as folder:
-            with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture), \\
+            with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture), \
                  patch.object(visual_analyzer.cv2, "imwrite", return_value=True), \\
                  patch.object(visual_analyzer.cv2, "putText", side_effect=record_text):
                 result = visual_analyzer.extract_frames(

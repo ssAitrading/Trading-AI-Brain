@@ -105,9 +105,6 @@ def translate_transcript_segments(
         '"english_translation":"...","uncertain_terms":["..."]}]}. '
         "Return exactly one item for every input id, without changing ids."
     )
-    prompt_fingerprint = hashlib.sha256(
-        translation_prompt_instructions.encode("utf-8")
-    ).hexdigest()
     for offset in range(0, len(normalized), batch_size):
         batch = normalized[offset:offset + batch_size]
         payload = [
@@ -121,7 +118,6 @@ def translate_transcript_segments(
                 segment_fingerprint = hashlib.sha256(json.dumps({
                     "start": item["start"], "end": item["end"],
                     "text": item["text"], "model": selected_model,
-                    "prompt_sha256": prompt_fingerprint,
                 }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
                 segment_hash_by_id[item["id"]] = segment_fingerprint
                 cached = get_translation_cache(
@@ -145,7 +141,6 @@ def translate_transcript_segments(
             json.dumps(
                 {
                     "payload": payload, "model": selected_model,
-                    "prompt_sha256": prompt_fingerprint,
                 },
                 ensure_ascii=False, sort_keys=True, separators=(",", ":"),
             ).encode("utf-8")

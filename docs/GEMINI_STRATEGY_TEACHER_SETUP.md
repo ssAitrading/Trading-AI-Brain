@@ -39,6 +39,26 @@ python3 scripts/analyze_strategy_clips.py PATH/TO/clip_index.json
 
 The default output folder is `strategy_dossiers/` next to the clip index. Existing dossier files are skipped, so the command can be rerun after interrupted work. Each failed clip is reported separately. After analyzing the available clips, the CLI also builds `strategy_dossiers/strategy_episodes.json` from the saved per-clip dossiers. It reports missing clip IDs when analysis is partial. You can rebuild episodes alone with `python3 scripts/build_strategy_episodes.py strategy_dossiers --clip-index PATH/TO/clip_index.json`.
 
+## Held-out chart application assessment
+
+A dossier is only a hypothesis. To test whether the system can apply it, prepare a separate JSON case set with human-reviewed answer labels. Each case must be marked `held_out`, use Live Binary Options chart evidence, include a source-video SHA-256 and source timestamps, and not overlap the timestamps used by the episode dossier. Include at least three cases for every scored axis.
+
+The model must not see the answer key. Generate blind predictions first:
+
+```bash
+python3 scripts/predict_heldout_cases.py strategy_dossiers/strategy_episodes.json held_out_cases.json --chart-root held_out_charts --output held_out_predictions.json
+```
+
+Then score those predictions against the human answer key:
+
+```bash
+python3 scripts/assess_strategy_application.py strategy_dossiers/strategy_episodes.json held_out_cases.json held_out_predictions.json --output strategy_application_assessment.json
+```
+
+Each case needs human labels for setup recognition, entry timing, direction, invalidation, no-trade, and the episode claim IDs that support the correct reasoning. Chart paths are read only from the supplied chart directory. The scorer rejects missing fingerprints, overlapping source intervals, training examples, mismatched predictions, and citations outside the episode dossier.
+
+The acceptance gate requires at least 80% accuracy on each axis and at least 90% on no-trade decisions. These are minimum software gates, not proof of profitability or live-signal readiness. The assessment output always keeps `approved_for_signal_engine=false`. Do not mark the strategy learned until the answer key is independently reviewed and the held-out assessment passes.
+
 ## What each dossier must capture
 
 - Strategy identity and purpose.

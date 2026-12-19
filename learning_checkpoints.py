@@ -286,9 +286,7 @@ def save_translation_cache(source_sha256, segment_sha256, translation,
             """INSERT INTO teacher_translation_cache
                (source_sha256, segment_sha256, translation_json, updated_at)
                VALUES (?, ?, ?, ?)
-               ON CONFLICT(source_sha256, segment_sha256) DO UPDATE SET
-                   translation_json=excluded.translation_json,
-                   updated_at=excluded.updated_at""",
+               ON CONFLICT(source_sha256, segment_sha256) DO NOTHING""",
             (source_sha256, segment_sha256, encoded, _iso(_now())),
         )
     return get_translation_cache(source_sha256, segment_sha256, db_path)

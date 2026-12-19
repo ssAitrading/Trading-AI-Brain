@@ -157,7 +157,7 @@ def claim_checkpoint(job_id, workflow, item_key, db_path=DEFAULT_DB_PATH,
                  AND (
                    status='pending'
                    OR (status='failed' AND retryable=1 AND (retry_at IS NULL OR retry_at <= ?))
-                   OR (status='running' AND lease_until <= ?)
+                   OR (status='running' AND (lease_until IS NULL OR lease_until <= ?))
                  )""",
             (lease_text, now_text, job_id, workflow, item_key,
              max_attempts, now_text, now_text),

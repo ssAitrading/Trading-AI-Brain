@@ -122,6 +122,21 @@ class GeminiRequestGateTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertEqual(sleeps, [])
 
+    def test_cooldown_longer_than_worker_wait_budget_fails_fast(self):
+        calls = []
+        sleeps = []
+        with tempfile.TemporaryDirectory() as directory:
+            db = Path(directory) / "gate.sqlite3"
+            initialize_request_gate(db)
+            _extend_cooldown("project-a", "model-a", db, 120)
+            with self.assertRaisesRegex(RuntimeError, "persisted server cooldown"):
+                call_gemini(
+                    lambda: calls.append(1), project_key="project-a", model="model-a",
+                    db_path=db, requests_per_minute=100000, sleep=sleeps.append,
+                )
+        self.assertEqual(calls, [])
+        self.assertEqual(sleeps, [])
+
     def test_gate_persists_blocked_until(self):
         with tempfile.TemporaryDirectory() as directory:
             db = Path(directory) / "gate.sqlite3"

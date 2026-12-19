@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from gemini_request_gate import is_retryable_gemini_error
+from gemini_request_gate import gemini_retry_delay_seconds, is_retryable_gemini_error
 from learning_checkpoints import (
     claim_checkpoint, complete_checkpoint, ensure_checkpoint, fail_checkpoint,
 )
@@ -143,17 +143,27 @@ def run_teacher_learning(
     for episode in episodes.get("episodes", []):
         episode_id = str(episode.get("strategy_episode_id", "unknown"))
         target = synthesis_dir / f"{episode_id}_synthesis.json"
-        if target.is_file():
-            synthesis_results.append({"episode_id": episode_id, "status": "already_synthesized"})
-            continue
         fingerprint = hashlib.sha256(json.dumps(
             {"episode": episode, "model": selected_synthesis_model},
             ensure_ascii=False, sort_keys=True, separators=(",", ":"),
         ).encode("utf-8")).hexdigest()
-        ensure_checkpoint(
+        checkpoint = ensure_checkpoint(
             source_key, "strategy_episode_synthesis", episode_id, fingerprint,
             db_path=checkpoint_db,
         )
+
+        if checkpoint["status"] == "completed":
+            saved = checkpoint.get("output")
+            if not isinstance(saved, dict) or saved.get("strategy_episode_id") != episode_id:
+                raise RuntimeError(
+                    f"Completed synthesis checkpoint for {episode_id} has invalid saved output."
+                )
+            saved = dict(saved)
+            saved["_learning_input_sha256"] = fingerprint
+            _atomic_json(target, saved)
+            synthesis_results.append({"episode_id": episode_id, "status": "already_synthesized"})
+            continue
+
         claim = claim_checkpoint(
             source_key, "strategy_episode_synthesis", episode_id,
             db_path=checkpoint_db, lease_seconds=900, max_attempts=5,
@@ -164,11 +174,33 @@ def run_teacher_learning(
                 "status": "waiting_for_retry_or_active_worker",
             })
             continue
+
+        # Recover if the synthesis file was atomically saved immediately before
+        # a process interruption prevented the checkpoint completion write.
+        if target.is_file():
+            try:
+                existing = json.loads(target.read_text(encoding="utf-8"))
+            except (OSError, ValueError, json.JSONDecodeError):
+                existing = None
+            if (
+                isinstance(existing, dict)
+                and existing.get("_learning_input_sha256") == fingerprint
+                and existing.get("strategy_episode_id") == episode_id
+                and existing.get("approved_for_signal_engine") is False
+            ):
+                complete_checkpoint(
+                    source_key, "strategy_episode_synthesis", episode_id, existing,
+                    db_path=checkpoint_db,
+                )
+                synthesis_results.append({"episode_id": episode_id, "status": "recovered_synthesis"})
+                continue
+
         try:
             result = synthesize_episode(
                 episode, model=selected_synthesis_model,
                 request_gate_db_path=request_gate_db_path,
             )
+            result["_learning_input_sha256"] = fingerprint
             _atomic_json(target, result)
             complete_checkpoint(
                 source_key, "strategy_episode_synthesis", episode_id, result,
@@ -180,6 +212,7 @@ def run_teacher_learning(
             fail_checkpoint(
                 source_key, "strategy_episode_synthesis", episode_id, error,
                 db_path=checkpoint_db, retryable=retryable,
+                retry_after_seconds=gemini_retry_delay_seconds(error),
             )
             raise
 

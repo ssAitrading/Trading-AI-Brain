@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from strategy_understanding_contract import StrategyUnderstandingError
+from strategy_application_assessment import validate_held_out_cases
 
 DEFAULT_MODEL = "gemini-3.8-flash"
 PREDICTION_PROMPT = """You are taking a blind chart-application test for one Live Binary Options strategy.
@@ -67,6 +68,7 @@ def predict_held_out_cases(
     key = api_key or os.environ.get("GEMINI_API_KEY")
     if not key and client is None:
         raise RuntimeError("GEMINI_API_KEY is not configured; no chart images were read or sent.")
+    validate_held_out_cases(episode, cases)
     if client is None:
         try:
             from google import genai
@@ -109,7 +111,7 @@ def predict_held_out_cases(
             key_name: case.get(key_name)
             for key_name in (
                 "case_id", "market_type", "source_video_sha256",
-                "source_start_seconds", "source_end_seconds",
+                "source_start_seconds", "source_end_seconds", "allowed_evidence_refs",
             )
         }
         prompt = (
@@ -118,8 +120,8 @@ def predict_held_out_cases(
             + json.dumps(episode, ensure_ascii=False)
             + "\nCASE METADATA:\n"
             + json.dumps(case_context, ensure_ascii=False)
-            + "\nAllowed evidence claim IDs: "
-            + json.dumps(claim_ids)
+            + "\nAllowed evidence claim IDs for this case: "
+            + json.dumps(case.get("allowed_evidence_refs", []))
             + "\nChart image filenames: "
             + json.dumps(image_names)
         )

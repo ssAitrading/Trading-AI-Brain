@@ -112,6 +112,12 @@ class GeminiEpisodeSynthesizerTests(unittest.TestCase):
         data = valid_synthesis()
         other = episode()
         other["claims"][0]["dimension"] = "entry_trigger_and_timing"
+        other["claims"][1]["dimension"] = "entry_trigger_and_timing"
+        data["purpose"] = {
+            "statement": "Purpose is not established.",
+            "evidence_status": "unknown",
+            "claim_ids": [],
+        }
         data["entry_rules"] = [{
             "rule": "Wait for confirmation.", "evidence_status": "teacher_stated",
             "claim_ids": ["claim_0001"],

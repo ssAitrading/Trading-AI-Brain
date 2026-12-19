@@ -107,7 +107,7 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
         if any(claim_map[str(ref)].get("dimension") not in allowed for ref in refs):
             expected = ", ".join(sorted(allowed))
             raise StrategyUnderstandingError(
-                f"{label} cites evidence outside its allowed dimensions: {expected}."
+                f"{label} cites evidence outside its {expected} dimension(s)."
             )
 
     def validate_item(item: Any, text_key: str, dimensions: str | set[str]) -> None:

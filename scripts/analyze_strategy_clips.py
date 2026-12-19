@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Translate clip transcripts and analyze timestamped teacher clips."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -50,7 +51,19 @@ def _translate_clip_manifests(index_path: Path, clip_index: dict, model=None) ->
         ):
             continue
 
-        result = translate_transcript_segments(segments, model=model, client=client)
+        source_fingerprint = manifest.get("source_video_sha256")
+        if not isinstance(source_fingerprint, str) or len(source_fingerprint) != 64:
+            source_fingerprint = hashlib.sha256(
+                str(index_path).encode("utf-8")
+            ).hexdigest()
+        clip_id = str(manifest.get("clip_id") or package.get("clip_id") or manifest_path.stem)
+        result = translate_transcript_segments(
+            segments, model=model, client=client,
+            checkpoint_job_id=source_fingerprint,
+            checkpoint_item_prefix=clip_id,
+            checkpoint_db_path=str(index_path.parent / "processing_jobs.sqlite3"),
+            request_gate_db_path=str(Path.cwd() / "processing_jobs.sqlite3"),
+        )
         manifest["transcript_segments"] = result["segments"]
         manifest["transcript_translation"] = {
             "schema_version": result["schema_version"],

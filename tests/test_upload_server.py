@@ -150,7 +150,7 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "queued")
         create.assert_called_once_with(
             str(self.video_dir / "lesson.mp4"), "Forex teacher lesson",
-            market_type="forex"
+            market_type="forex", audio_track_index=0,
         )
 
     async def test_process_rejects_nonexistent_audio_track(self):
@@ -165,6 +165,42 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
                                                    tasks, audio_track_index=4)
         self.assertEqual(raised.exception.status_code, 400)
         create.assert_not_called()
+
+    async def test_startup_recovers_queued_jobs_but_does_not_auto_retry_failed_jobs(self):
+        queued = {
+            **self.job,
+            "status": "queued",
+            "video_path": str(self.video_dir / "lesson.mp4"),
+            "lesson_name": "Restart lesson",
+            "source_sha256": "a" * 64,
+            "audio_track_index": 2,
+            "stages": [],
+        }
+        failed = {**queued, "job_id": "b" * 32, "status": "failed"}
+        started = []
+
+        class ImmediateThread:
+            def __init__(self, target, args, daemon, name):
+                self.target = target
+                self.args = args
+                self.name = name
+            def start(self):
+                started.append(self.name)
+                self.target(*self.args)
+
+        with (
+            patch.object(upload_server, "list_recoverable_jobs", return_value=[queued, failed]),
+            patch.object(upload_server, "validate_job_source"),
+            patch.object(upload_server, "_run_background_lesson") as run_job,
+            patch.object(upload_server.threading, "Thread", ImmediateThread),
+        ):
+            await upload_server.recover_interrupted_lesson_jobs()
+
+        run_job.assert_called_once_with(
+            queued["video_path"], "Restart lesson", self.job_id, 2
+        )
+        self.assertEqual(len(started), 1)
+        self.assertNotIn(self.job_id, upload_server._ACTIVE_JOB_IDS)
 
     async def test_status_endpoint_returns_only_progress_fields(self):
         with patch.object(upload_server, "get_job", return_value=self.job):
@@ -182,9 +218,39 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
             result = await upload_server.processing_job_status(self.job_id)
         self.assertIs(result["worker_active"], True)
 
+    async def test_background_worker_retries_learning_stage_from_persisted_deadline(self):
+        learning_job = {
+            **self.job,
+            "status": "failed",
+            "current_stage": "understand_strategies",
+            "source_sha256": "a" * 64,
+        }
+        calls = []
+
+        def process(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 1:
+                return False, "temporary quota failure", self.job_id
+            return True, "completed", self.job_id
+
+        upload_server._ACTIVE_JOB_IDS.add(self.job_id)
+        with (
+            patch.object(upload_server, "get_job", side_effect=[learning_job, learning_job, learning_job]),
+            patch("lesson_job_runner.process_lesson_resumable", side_effect=process),
+            patch.object(upload_server, "next_checkpoint_available_at", return_value=0),
+            patch.object(upload_server, "fail_job") as fail,
+        ):
+            upload_server._run_background_lesson(
+                "lesson.mp4", "Test lesson", self.job_id
+            )
+        self.assertEqual(len(calls), 2)
+        fail.assert_not_called()
+        self.assertNotIn(self.job_id, upload_server._ACTIVE_JOB_IDS)
+
     async def test_background_failure_is_saved_and_active_lock_released(self):
         upload_server._ACTIVE_JOB_IDS.add(self.job_id)
         with (
+            patch.object(upload_server, "get_job", return_value=self.job),
             patch("lesson_job_runner.process_lesson_resumable",
                   return_value=(False, "test failure", self.job_id)),
             patch.object(upload_server, "fail_job") as fail,

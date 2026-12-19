@@ -10,6 +10,13 @@ import json
 import os
 from typing import Any
 
+from gemini_request_gate import call_gemini, is_retryable_gemini_error
+from learning_checkpoints import (
+    LearningCheckpointError, claim_checkpoint, complete_checkpoint,
+    ensure_checkpoint, fail_checkpoint, get_translation_cache,
+    save_translation_cache,
+)
+
 
 DEFAULT_MODEL = "gemini-3.8-flash"
 
@@ -18,17 +25,22 @@ def _response_json(response: Any) -> dict[str, Any]:
     raw = getattr(response, "text", None)
     if not isinstance(raw, str) or not raw.strip():
         raise ValueError("Gemini returned an empty translation response.")
-    raw = raw.strip()
-    if raw.startswith("```"):
-        raw = raw.split("\n", 1)[1]
-        if raw.endswith("```"):
-            raw = raw[:-3].strip()
-        if raw.lower().startswith("json"):
-            raw = raw[4:].strip()
-    value = json.loads(raw)
-    if not isinstance(value, dict):
-        raise ValueError("Translation response must be a JSON object.")
-    return value
+    decoder = json.JSONDecoder()
+    candidates = []
+    for offset, character in enumerate(raw):
+        if character != "{":
+            continue
+        try:
+            value, _ = decoder.raw_decode(raw[offset:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict) and isinstance(value.get("translations"), list):
+            candidates.append(value)
+    if not candidates:
+        raise ValueError("Gemini response did not contain a translations JSON object.")
+    if len(candidates) > 1:
+        raise ValueError("Gemini response contains multiple translations JSON objects.")
+    return candidates[0]
 
 
 def translate_transcript_segments(
@@ -37,6 +49,12 @@ def translate_transcript_segments(
     model: str | None = None,
     batch_size: int = 15,
     client: Any | None = None,
+    checkpoint_job_id: str | None = None,
+    checkpoint_item_prefix: str = "transcript",
+    checkpoint_db_path: str = "processing_jobs.sqlite3",
+    request_gate_db_path: str = "processing_jobs.sqlite3",
+    project_key: str | None = None,
+    requests_per_minute: int = 15,
 ) -> dict[str, Any]:
     """Add timestamp-matched English translations without altering source text."""
     if not isinstance(segments, list):
@@ -73,11 +91,31 @@ def translate_transcript_segments(
         raise ValueError("Translation model must be a non-empty string.")
 
     translated = []
+    project_key = project_key or os.getenv("GEMINI_PROJECT_KEY", "default-gemini-project")
     for offset in range(0, len(normalized), batch_size):
         batch = normalized[offset:offset + batch_size]
         payload = [
             {"id": offset + local_index, "start": item["start"], "end": item["end"], "text": item["text"]}
             for local_index, item in enumerate(batch)
+        ]
+        cached_by_id = {}
+        segment_hash_by_id = {}
+        if checkpoint_job_id:
+            for item in payload:
+                segment_fingerprint = hashlib.sha256(json.dumps({
+                    "start": item["start"], "end": item["end"],
+                    "text": item["text"], "model": selected_model,
+                }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+                segment_hash_by_id[item["id"]] = segment_fingerprint
+                cached = get_translation_cache(
+                    checkpoint_job_id, segment_fingerprint, db_path=checkpoint_db_path,
+                )
+                if isinstance(cached, dict):
+                    cached_row = dict(cached)
+                    cached_row["id"] = item["id"]
+                    cached_by_id[item["id"]] = cached_row
+        request_payload = [
+            item for item in payload if item["id"] not in cached_by_id
         ]
         prompt = (
             "Translate the following timestamped teacher speech into clear English. "
@@ -89,38 +127,124 @@ def translate_transcript_segments(
             "Return ONLY JSON: {\"translations\":[{\"id\":0,"
             "\"english_translation\":\"...\",\"uncertain_terms\":[\"...\"]}]}. "
             "Return exactly one item for every input id, without changing ids.\nINPUT:\n"
-            + json.dumps(payload, ensure_ascii=False)
+            + json.dumps(request_payload, ensure_ascii=False)
         )
-        response = client.models.generate_content(model=selected_model, contents=prompt)
-        parsed = _response_json(response)
-        rows = parsed.get("translations")
-        if not isinstance(rows, list):
-            raise ValueError(f"Translation batch {offset // batch_size} has no translations list.")
-        by_id = {}
-        for row in rows:
-            if not isinstance(row, dict) or isinstance(row.get("id"), bool) or not isinstance(row.get("id"), int):
-                raise ValueError("Translation response contains an invalid segment id.")
-            if row["id"] in by_id:
-                raise ValueError("Translation response contains a duplicate segment id.")
-            by_id[row["id"]] = row
-        expected_ids = set(range(offset, offset + len(batch)))
-        if set(by_id) != expected_ids:
-            raise ValueError("Translation response omitted or added transcript segments.")
+        batch_number = offset // batch_size
+        checkpoint_key = f"{checkpoint_item_prefix}:{batch_number}"
+        checkpoint_hash = hashlib.sha256(
+            json.dumps(
+                {"payload": payload, "model": selected_model},
+                ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
+        checkpoint = None
+        claimed = False
+        if checkpoint_job_id:
+            checkpoint = ensure_checkpoint(
+                checkpoint_job_id, "bilingual_translation", checkpoint_key,
+                checkpoint_hash, db_path=checkpoint_db_path,
+            )
+            if checkpoint["status"] == "completed":
+                saved = checkpoint.get("output") or {}
+                rows = saved.get("translations") if isinstance(saved, dict) else None
+                if not isinstance(rows, list):
+                    raise LearningCheckpointError("Completed translation checkpoint has invalid output.")
+                cached_by_id = {}
+                request_payload = payload
+            else:
+                claim = claim_checkpoint(
+                    checkpoint_job_id, "bilingual_translation", checkpoint_key,
+                    db_path=checkpoint_db_path, lease_seconds=180, max_attempts=5,
+                )
+                if claim is None:
+                    raise LearningCheckpointError(
+                        f"Translation batch {batch_number} is already running or waiting for retry; "
+                        "resume this workflow later without repeating completed batches."
+                    )
+                claimed = True
+                try:
+                    from gemini_request_gate import call_gemini, is_retryable_gemini_error
+                    if request_payload:
+                        response = call_gemini(
+                            lambda: client.models.generate_content(model=selected_model, contents=prompt),
+                            project_key=project_key, model=selected_model, db_path=request_gate_db_path,
+                            requests_per_minute=requests_per_minute,
+                        )
+                        parsed = _response_json(response)
+                        rows = parsed.get("translations")
+                        if not isinstance(rows, list):
+                            raise ValueError(f"Translation batch {batch_number} has no translations list.")
+                    else:
+                        rows = []
+                except Exception as error:
+                    if claimed:
+                        retryable = is_retryable_gemini_error(error)
+                        fail_checkpoint(
+                            checkpoint_job_id, "bilingual_translation", checkpoint_key,
+                            error, db_path=checkpoint_db_path, retryable=retryable,
+                        )
+                    raise
+        else:
+            response = call_gemini(
+                lambda: client.models.generate_content(model=selected_model, contents=prompt),
+                project_key=project_key, model=selected_model, db_path=request_gate_db_path,
+                requests_per_minute=requests_per_minute,
+            )
+            parsed = _response_json(response)
+            rows = parsed.get("translations")
+            if not isinstance(rows, list):
+                raise ValueError(f"Translation batch {batch_number} has no translations list.")
+        try:
+            by_id = dict(cached_by_id)
+            response_ids = set()
+            for row in rows:
+                if not isinstance(row, dict) or isinstance(row.get("id"), bool) or not isinstance(row.get("id"), int):
+                    raise ValueError("Translation response contains an invalid segment id.")
+                if row["id"] in response_ids or row["id"] in cached_by_id:
+                    raise ValueError("Translation response contains a duplicate or cached segment id.")
+                response_ids.add(row["id"])
+                by_id[row["id"]] = row
+            expected_ids = set(range(offset, offset + len(batch)))
+            requested_ids = {item["id"] for item in request_payload}
+            if response_ids != requested_ids or set(by_id) != expected_ids:
+                raise ValueError("Translation response omitted or added transcript segments.")
 
-        for local_index, original in enumerate(batch):
-            segment_id = offset + local_index
-            row = by_id[segment_id]
-            english = row.get("english_translation")
-            uncertain = row.get("uncertain_terms", [])
-            if not isinstance(english, str) or not english.strip():
-                raise ValueError(f"Translation for segment {segment_id} is empty or invalid.")
-            if not isinstance(uncertain, list) or any(not isinstance(term, str) for term in uncertain):
-                raise ValueError(f"Uncertain terms for segment {segment_id} are invalid.")
-            item = dict(original)
-            item["english_translation"] = english.strip()
-            item["translation_status"] = "uncertain" if uncertain else "translated"
-            item["translation_uncertain_terms"] = uncertain
-            translated.append(item)
+            for local_index, original in enumerate(batch):
+                segment_id = offset + local_index
+                row = by_id[segment_id]
+                english = row.get("english_translation")
+                uncertain = row.get("uncertain_terms", [])
+                if not isinstance(english, str) or not english.strip():
+                    raise ValueError(f"Translation for segment {segment_id} is empty or invalid.")
+                if not isinstance(uncertain, list) or any(not isinstance(term, str) for term in uncertain):
+                    raise ValueError(f"Uncertain terms for segment {segment_id} are invalid.")
+                item = dict(original)
+                item["english_translation"] = english.strip()
+                item["translation_status"] = "uncertain" if uncertain else "translated"
+                item["translation_uncertain_terms"] = uncertain
+                translated.append(item)
+
+        except Exception as error:
+            if checkpoint_job_id and claimed:
+                fail_checkpoint(
+                    checkpoint_job_id, "bilingual_translation", checkpoint_key,
+                    error, db_path=checkpoint_db_path, retryable=False,
+                )
+                claimed = False
+            raise
+        if checkpoint_job_id:
+            for segment_id, row in by_id.items():
+                save_translation_cache(
+                    checkpoint_job_id, segment_hash_by_id[segment_id], row,
+                    db_path=checkpoint_db_path,
+                )
+        if checkpoint_job_id and claimed:
+            complete_checkpoint(
+                checkpoint_job_id, "bilingual_translation", checkpoint_key,
+                {"translations": [by_id[index] for index in sorted(by_id)]},
+                db_path=checkpoint_db_path,
+            )
+            claimed = False
 
     return {
         "schema_version": 1,

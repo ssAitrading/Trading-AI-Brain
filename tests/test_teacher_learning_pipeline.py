@@ -1,0 +1,79 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from teacher_learning_pipeline import run_teacher_learning
+
+
+class TeacherLearningPipelineTests(unittest.TestCase):
+    def test_forex_source_is_quarantined_without_calling_gemini(self):
+        result = run_teacher_learning(
+            "missing-clip-index.json",
+            "unused-output",
+            market_type="forex",
+        )
+        self.assertEqual(result["status"], "quarantined_non_binary_options_source")
+        self.assertFalse(result["approved_for_signal_engine"])
+        self.assertEqual(result["assessment_status"], "not_applicable")
+
+    def test_pipeline_resumes_synthesis_without_repeating_completed_episode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            index_path = root / "clip_index.json"
+            source_sha = "a" * 64
+            manifest_path = root / "clip_manifest.json"
+            manifest_path.write_text(json.dumps({
+                "clip_id": "clip-01",
+                "source_video_sha256": source_sha,
+            }), encoding="utf-8")
+            index_path.write_text(json.dumps({
+                "clips": [{"clip_id": "clip-01", "manifest": str(manifest_path)}]
+            }), encoding="utf-8")
+            episode = {
+                "strategy_episode_id": "episode-01",
+                "source_video_sha256": source_sha,
+                "claims": [],
+            }
+            episodes = {
+                "analysis_coverage_complete": True,
+                "episode_count": 1,
+                "episodes": [episode],
+            }
+            with (
+                patch("scripts.analyze_strategy_clips._translate_clip_manifests", return_value={"translated_clip_count": 1}),
+                patch("gemini_strategy_teacher.analyze_clip_index", return_value={"failed": 0, "hypotheses_saved": 1}),
+                patch("teacher_learning_pipeline.load_dossiers", return_value=[{}]),
+                patch("teacher_learning_pipeline.build_strategy_episodes", return_value=episodes),
+                patch("teacher_learning_pipeline.synthesize_episode", return_value={
+                    "human_verified": False,
+                    "needs_human_review": True,
+                    "approved_for_signal_engine": False,
+                }) as synthesize,
+            ):
+                first = run_teacher_learning(
+                    index_path, root / "learning", market_type="binary_options_live",
+                    request_gate_db_path=root / "request-gate.sqlite3",
+                )
+                second = run_teacher_learning(
+                    index_path, root / "learning", market_type="binary_options_live",
+                    request_gate_db_path=root / "request-gate.sqlite3",
+                )
+            self.assertEqual(first["synthesis_count"], 1)
+            self.assertEqual(second["synthesis_count"], 1)
+            self.assertFalse(first["approved_for_signal_engine"])
+            self.assertEqual(first["assessment_status"], "awaiting_independent_held_out_cases")
+            synthesize.assert_called_once()
+
+    def test_unknown_market_type_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "explicit Live Binary Options"):
+            run_teacher_learning(
+                "missing-clip-index.json",
+                "unused-output",
+                market_type="unknown",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -13,11 +13,13 @@ on:
       - step-5-paper-trading
       - step-5-independent-forex-reference
       - feature/strategy-clip-understanding
+      - feature/durable-learning-checkpoints
   pull_request:
     branches:
       - main
       - binary-options-live-market
       - safe-improvements/db-integrity-2026-11-29
+      - feature/bilingual-teacher-transcription
 
 jobs:
   test:
@@ -50,7 +52,7 @@ jobs:
           rule_extractor.py transcription.py video_processor.py visual_analyzer.py
           scripts/smoke_test_lesson.py scripts/smoke_test_resumable_lesson.py scripts/evaluate_rule_benchmark.py
           strategy_understanding.py strategy_relationships.py learner_pipeline.py strategy_understanding_contract.py strategy_clip_builder.py gemini_strategy_teacher.py strategy_episode_builder.py strategy_application_assessment.py gemini_strategy_assessor.py gemini_strategy_episode_synthesizer.py scripts/synthesize_strategy_episodes.py scripts/predict_heldout_cases.py scripts/analyze_strategy_clips.py scripts/build_strategy_episodes.py scripts/assess_strategy_application.py tests/test_gemini_strategy_teacher.py tests/test_strategy_clip_builder.py tests/test_strategy_episode_builder.py tests/test_strategy_application_assessment.py tests/test_gemini_strategy_assessor.py tests/test_gemini_strategy_episode_synthesizer.py
-          resumable_upload.py upload_server.py processing_jobs.py lesson_job_runner.py completed_job_integrity.py chunked_transcription.py evidence_alignment.py
+          resumable_upload.py upload_server.py processing_jobs.py lesson_job_runner.py completed_job_integrity.py chunked_transcription.py evidence_alignment.py learning_checkpoints.py gemini_request_gate.py bilingual_transcription.py teacher_learning_pipeline.py tests/test_teacher_learning_pipeline.py tests/test_learning_checkpoints.py tests/test_gemini_request_gate.py tests/test_bilingual_transcription.py
           market_data.py live_provider.py platform_providers.py twelve_data_reference.py signal_evaluator.py structured_signal_evaluator.py signal_engine.py signal_session.py
           paper_trading.py tests/test_twelve_data_reference.py tests/test_paper_trading.py tests/test_live_provider.py tests/test_platform_providers.py
           tests/test_signal_evaluator.py tests/test_structured_signal_evaluator.py tests/test_signal_session.py tests/test_signal_readiness.py

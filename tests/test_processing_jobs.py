@@ -33,6 +33,21 @@ class ProcessingJobTests(unittest.TestCase):
         job = create_job(str(source), "Forex lesson", self.db, market_type="forex")
         self.assertEqual(job["market_type"], "forex")
 
+    def test_selected_audio_track_is_persisted_for_restart_recovery(self):
+        source = Path(self.temp.name) / "multi-audio.mp4"
+        source.write_bytes(b"video with multiple audio tracks")
+        job = create_job(
+            str(source), "Multi audio lesson", self.db,
+            market_type="binary_options_live", audio_track_index=2,
+        )
+        self.assertEqual(job["audio_track_index"], 2)
+
+    def test_invalid_audio_track_index_is_rejected(self):
+        with self.assertRaisesRegex(ProcessingJobError, "audio_track_index"):
+            create_job("/tmp/sample.mp4", "Bad audio index", self.db, audio_track_index=-1)
+        with self.assertRaisesRegex(ProcessingJobError, "audio_track_index"):
+            create_job("/tmp/sample.mp4", "Bad audio index", self.db, audio_track_index=True)
+
     def test_legacy_in_progress_job_receives_new_clip_stages(self):
         from processing_jobs import initialize_job_store
 
@@ -90,7 +105,7 @@ class ProcessingJobTests(unittest.TestCase):
         )
         self.assertEqual(
             migrated["stages"][-1]["stage_name"],
-            "extract_strategy_clips",
+            "understand_strategies",
         )
 
     def test_new_job_has_all_pending_stages(self):
@@ -131,6 +146,7 @@ class ProcessingJobTests(unittest.TestCase):
             }
         self.assertIn("source_sha256", columns)
         self.assertIn("market_type", columns)
+        self.assertIn("audio_track_index", columns)
 
     def test_resume_source_rejects_changed_original_file(self):
         source = Path(self.temp.name) / "source.mp4"

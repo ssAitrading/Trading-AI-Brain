@@ -43,6 +43,7 @@ class GeminiStrategyAssessorTests(unittest.TestCase):
             "strategy_episode_id": "episode-1",
             "market_type": "binary_options_live",
             "approved_for_signal_engine": False,
+            "understanding_status": "evidence_grounded_hypothesis",
             "source_video_sha256": "lesson-hash",
             "claims": [{
                 "claim_id": "claim_0001",

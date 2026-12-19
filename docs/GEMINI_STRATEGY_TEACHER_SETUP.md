@@ -76,6 +76,8 @@ Example held-out case structure (replace all labels and paths with independently
   "case_id": "lesson1_holdout_001",
   "split": "held_out",
   "answer_key_reviewed": true,
+  "rationale_reviewed": true,
+  "rationale_accepted": true,
   "market_type": "binary_options_live",
   "chart_evidence": ["case_001/frame_01.jpg", "case_001/frame_02.jpg"],
   "source_video_sha256": "SHA256_OF_SOURCE_VIDEO",
@@ -93,7 +95,7 @@ Example held-out case structure (replace all labels and paths with independently
 }
 ```
 
-The `expected` object is the private human answer key. The blind Gemini command deliberately omits it from the prompt. Keep held-out chart intervals separate from the source intervals used in the episode dossier.
+The `expected` object is the private human answer key. The blind Gemini command deliberately omits it from the prompt. After predictions are generated, a human must inspect each rationale and set `rationale_reviewed` and `rationale_accepted`; the reasoning axis receives no credit without that review. Keep held-out chart intervals separate from the source intervals used in the episode dossier.
 
 The acceptance gate requires at least 80% accuracy on each axis and at least 90% on no-trade decisions. These are minimum software gates, not proof of profitability or live-signal readiness. The assessment output always keeps `approved_for_signal_engine=false`. Do not mark the strategy learned until the answer key is independently reviewed and the held-out assessment passes.
 

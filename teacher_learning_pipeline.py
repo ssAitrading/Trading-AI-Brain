@@ -47,6 +47,31 @@ def _source_key(clip_index: dict[str, Any], index_path: Path) -> str:
     return hashlib.sha256(index_path.read_bytes()).hexdigest()
 
 
+def _validate_binary_options_clip_package(clip_index: dict[str, Any], index_path: Path) -> None:
+    if clip_index.get("market_type") != "binary_options_live":
+        raise ValueError("Clip package market_type must be binary_options_live.")
+    if clip_index.get("otc_allowed") is not False:
+        raise ValueError("Clip package must explicitly disable OTC.")
+    expected_source = clip_index.get("source_video_sha256")
+    if not isinstance(expected_source, str) or len(expected_source) != 64:
+        raise ValueError("Clip package is missing its source-video SHA-256.")
+    for item in clip_index["clips"]:
+        if not isinstance(item, dict) or not isinstance(item.get("manifest"), str):
+            raise ValueError("Clip package contains an invalid manifest reference.")
+        manifest_path = Path(item["manifest"]).expanduser()
+        if not manifest_path.is_absolute():
+            manifest_path = (index_path.parent / manifest_path).resolve()
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if (
+            manifest.get("market_type") != "binary_options_live"
+            or manifest.get("otc_allowed") is not False
+            or manifest.get("source_video_sha256") != expected_source
+        ):
+            raise ValueError(
+                f"Clip manifest {manifest_path} does not match Live Binary Options-only source scope."
+            )
+
+
 def run_teacher_learning(
     clip_index_path: str | Path,
     output_dir: str | Path,
@@ -75,6 +100,7 @@ def run_teacher_learning(
     clip_index = json.loads(index_path.read_text(encoding="utf-8"))
     if not isinstance(clip_index, dict) or not isinstance(clip_index.get("clips"), list):
         raise ValueError("Strategy clip index is invalid.")
+    _validate_binary_options_clip_package(clip_index, index_path)
 
     source_key = _source_key(clip_index, index_path)
     translation_summary = _translate_clip_manifests(

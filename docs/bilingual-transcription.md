@@ -42,3 +42,18 @@ Translation is not human verification, strategy approval, or permission to
 generate a live signal. Never replace the original transcript with translated
 text. Gemini free-tier data terms apply to the submitted teacher transcript;
 do not send private or confidential material.
+
+
+## Automatic translation during strategy analysis
+
+The strategy-clip analyzer now translates clip transcripts by default before
+calling Gemini's multimodal teacher-analysis adapter:
+
+```bash
+python3 scripts/analyze_strategy_clips.py path/to/clip_index.json
+```
+
+Use `--original-language-only` only when intentionally skipping the English
+layer. Existing translated manifests are reused and are not translated again.
+The standalone transcript CLI remains available when a full-lesson bilingual
+sidecar is needed before clip extraction.

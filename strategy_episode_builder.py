@@ -188,11 +188,21 @@ def build_strategy_episodes(
         }
         names = [str(item.get("strategy_name")) for item in group if item.get("strategy_name")]
         source_hashes = sorted({item.get("source_video_sha256") for item in group if item.get("source_video_sha256")})
+        source_clip_spans = [
+            {
+                "clip_id": item.get("clip_id"),
+                "source_video_sha256": item.get("source_video_sha256"),
+                "source_start_seconds": item.get("source_start_seconds"),
+                "source_end_seconds": item.get("source_end_seconds"),
+            }
+            for item in sorted(group, key=lambda value: str(value.get("clip_id") or ""))
+        ]
         episodes.append({
             "strategy_episode_id": _episode_id(lesson_id, clip_ids),
             "lesson_id": lesson_id,
             "source_video_sha256": source_hashes[0] if len(source_hashes) == 1 else None,
             "clip_ids": clip_ids,
+            "source_clip_spans": source_clip_spans,
             "strategy_name_candidates": sorted(set(names)),
             "linked_clip_count": len(group),
             "claims": claims,

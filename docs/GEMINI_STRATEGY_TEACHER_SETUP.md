@@ -1,0 +1,63 @@
+# Gemini Teacher Strategy Understanding
+
+## Purpose
+
+This optional adapter analyzes synchronized teacher MP4 clips with their original audio and chart context. It creates evidence-grounded strategy hypotheses, not summaries, rule approvals, model fine-tuning, or live signals.
+
+The adapter is deliberately separate from the media pipeline so lesson extraction remains usable without a provider key and existing clip artifacts can be analyzed later without reprocessing the source video.
+
+## Provider and model
+
+- Provider: Gemini Developer API through the official `google-genai` Python SDK.
+- Default model: `gemini-3.8-flash`; override with `GEMINI_MODEL`.
+- Video inputs include the MP4's audio track. The sidecar WAV remains preserved as source evidence.
+- The adapter uploads one clip at a time, waits for processing, analyzes it, then best-effort deletes the temporary Gemini Files API upload. Google documents automatic expiry for uploaded files.
+- Keep API keys in the Cloud Shell environment or a secret manager. Never commit a key, paste it into chat, or put it in a command that will be saved in shell history.
+
+## Free-tier data notice
+
+The user explicitly authorized analysis of public teacher-video clips with the Gemini free tier, understanding this condition: Google's Gemini API Additional Terms say unpaid-service prompts, uploaded files (including videos), and responses may be used to improve Google products and machine-learning technologies; human reviewers may read/annotate them. Do not send private, confidential, personal, or proprietary lesson material through the unpaid tier. A billing-enabled project is treated as paid service for data-use terms, but may incur charges; do not enable billing without the user's separate approval.
+
+## Install and configure
+
+From the repository root:
+
+```bash
+python3 -m pip install -r requirements-lesson-test.txt
+export GEMINI_API_KEY='YOUR_KEY'
+# Optional; the default is gemini-3.8-flash
+export GEMINI_MODEL='gemini-3.8-flash'
+```
+
+Create the key in Google AI Studio. Do not commit it to Git. In Cloud Shell, prefer a protected environment variable or Secret Manager rather than a saved plaintext command.
+
+## Analyze already-created clips
+
+```bash
+python3 scripts/analyze_strategy_clips.py PATH/TO/clip_index.json
+```
+
+The default output folder is `strategy_dossiers/` next to the clip index. Existing dossier files are skipped, so the command can be rerun after interrupted work. Each failed clip is reported separately.
+
+## What each dossier must capture
+
+- Strategy identity and purpose.
+- Required market context and prerequisites.
+- Market behaviour and rationale.
+- Chart setup and visual sequence.
+- Direction and confirmations.
+- Entry trigger and timing.
+- Expiry and timeframe only when the teacher states them.
+- Invalidation, failure, and no-trade conditions.
+- Exceptions and variations.
+- Positive/negative examples and unresolved questions.
+
+Every claim must identify its provenance (`teacher_stated`, `visual_observation`, or `model_hypothesis`) and cite source-video timestamps linked to the clip. The adapter rejects claims whose source timestamps do not align with clip-relative timestamps.
+
+## Safety and current limitations
+
+- All model output is marked `evidence_grounded_hypothesis`, `needs_human_review=true`, `human_verified=false`, and `approved_for_signal_engine=false`.
+- The adapter does not infer missing entry/expiry conditions or silently repair uncertain transcript words.
+- It analyzes clips individually. Cross-clip strategy-episode linking, conflict resolution across lesson segments, independent held-out chart assessment, and integration into the approved learner context are later stages.
+- Passing this adapter does not mean the AI has learned the strategy. Learning is only claimed after the separate held-out application assessment passes.
+- OTC is excluded; this workflow is scoped to Live Binary Options teacher lessons.

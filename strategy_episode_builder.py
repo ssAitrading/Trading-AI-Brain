@@ -116,6 +116,13 @@ def build_strategy_episodes(
     if clip_index:
         for item in clip_index.get("clips", []):
             manifest = item.get("manifest_data", {})
+            manifest_path = item.get("manifest")
+            if not manifest and manifest_path:
+                try:
+                    with Path(manifest_path).expanduser().open("r", encoding="utf-8") as stream:
+                        manifest = json.load(stream)
+                except (OSError, json.JSONDecodeError):
+                    manifest = {}
             episode_id = manifest.get("strategy_episode_id")
             if episode_id:
                 manifest_episode_by_clip[str(item.get("clip_id"))] = str(episode_id)
@@ -137,7 +144,7 @@ def build_strategy_episodes(
                 and record.get("_link_episode_id") == existing.get("_link_episode_id")
                 for existing in group
             )
-            if explicit_match or any(ok for ok, _ in decisions):
+            if explicit_match or any(_explicit_link(record, existing) for existing in group) or all(ok for ok, _ in decisions):
                 group.append(record)
                 placed = True
                 break

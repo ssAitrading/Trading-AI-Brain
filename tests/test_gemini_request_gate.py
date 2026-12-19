@@ -105,6 +105,12 @@ class GeminiRequestGateTests(unittest.TestCase):
         self.assertEqual(sleeps, [])
         self.assertGreater(blocked_until, __import__("time").time() + 19 * 3600)
 
+    def test_retry_after_timedelta_preserves_days_component(self):
+        from datetime import timedelta
+        error = RuntimeError("429 RESOURCE_EXHAUSTED")
+        error.retry_delay = timedelta(days=2, hours=3)
+        self.assertEqual(_retry_delay(error, 1, 30, 3600), 2 * 86400 + 3 * 3600)
+
     def test_existing_long_cooldown_fails_fast_without_sleeping_or_calling_api(self):
         calls = []
         sleeps = []

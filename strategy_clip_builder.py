@@ -149,6 +149,7 @@ def build_strategy_clips(
     output = Path(output_dir).expanduser().resolve()
     output.mkdir(parents=True, exist_ok=True)
     source_hash = _sha256(source)
+    selected_audio_hash = _sha256(selected_audio) if selected_audio is not None else None
     packages = []
 
     for index, window in enumerate(windows, 1):
@@ -234,7 +235,7 @@ def build_strategy_clips(
             "source_video": str(source),
             "source_video_sha256": source_hash,
             "source_audio": str(selected_audio) if selected_audio is not None else None,
-            "source_audio_sha256": _sha256(selected_audio) if selected_audio is not None else None,
+            "source_audio_sha256": selected_audio_hash,
             "market_type": market_type,
             "otc_allowed": False,
             "source_start_seconds": round(start, 3),

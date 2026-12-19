@@ -64,6 +64,9 @@ def _can_link(left: dict[str, Any], right: dict[str, Any]) -> tuple[bool, str]:
     left_lesson, right_lesson = left.get("lesson_id"), right.get("lesson_id")
     if left_lesson and right_lesson and left_lesson != right_lesson:
         return False, "different_source_lessons"
+    left_hash, right_hash = left.get("source_video_sha256"), right.get("source_video_sha256")
+    if left_hash and right_hash and left_hash != right_hash:
+        return False, "different_source_videos"
     if _explicit_link(left, right):
         return True, "teacher_or_manifest_explicit_link"
     left_id, right_id = left.get("strategy_id"), right.get("strategy_id")
@@ -144,7 +147,7 @@ def build_strategy_episodes(
                 and record.get("_link_episode_id") == existing.get("_link_episode_id")
                 for existing in group
             )
-            same_scope = not any(reason in {"different_source_lessons", "market_scope_mismatch", "not_live_binary_options"} for _, reason in decisions)
+            same_scope = not any(reason in {"different_source_lessons", "different_source_videos", "market_scope_mismatch", "not_live_binary_options"} for _, reason in decisions)
             if (explicit_match and same_scope) or any(_explicit_link(record, existing) for existing in group) or all(ok for ok, _ in decisions):
                 group.append(record)
                 placed = True
@@ -184,10 +187,11 @@ def build_strategy_episodes(
             "exceptions_and_variations", "positive_examples", "negative_examples",
         }
         names = [str(item.get("strategy_name")) for item in group if item.get("strategy_name")]
+        source_hashes = sorted({item.get("source_video_sha256") for item in group if item.get("source_video_sha256")})
         episodes.append({
             "strategy_episode_id": _episode_id(lesson_id, clip_ids),
             "lesson_id": lesson_id,
-            "source_video_sha256": next(iter({item.get("source_video_sha256") for item in group if item.get("source_video_sha256")}), None),
+            "source_video_sha256": source_hashes[0] if len(source_hashes) == 1 else None,
             "clip_ids": clip_ids,
             "strategy_name_candidates": sorted(set(names)),
             "linked_clip_count": len(group),

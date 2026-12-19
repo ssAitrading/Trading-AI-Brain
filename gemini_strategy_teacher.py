@@ -321,10 +321,13 @@ def analyze_clip_index(
             with video_file.open("rb") as stream:
                 for chunk in iter(lambda: stream.read(1024 * 1024), b""):
                     video_digest.update(chunk)
-            fingerprint = hashlib.sha256(
-                manifest_bytes + video_digest.hexdigest().encode("ascii")
-                + selected_model.encode("utf-8")
-            ).hexdigest()
+            prompt_fingerprint = hashlib.sha256(DOSSIER_PROMPT.encode("utf-8")).hexdigest()
+            fingerprint = hashlib.sha256(json.dumps({
+                "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+                "video_sha256": video_digest.hexdigest(),
+                "model": selected_model,
+                "prompt_sha256": prompt_fingerprint,
+            }, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
             manifest_data = json.loads(manifest_bytes.decode("utf-8"))
             source_key = manifest_data.get("source_video_sha256")
             if not isinstance(source_key, str) or len(source_key) != 64:

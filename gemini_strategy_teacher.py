@@ -21,10 +21,15 @@ DOSSIER_PROMPT = """You are studying a teacher's live binary-options lesson.
 Your job is to understand the strategy being taught, not to summarize or make notes.
 
 Watch and listen to the COMPLETE supplied clip. Use both the spoken explanation
-and what actually appears on the chart. The transcript is supporting evidence
-only; it may contain speech-recognition errors. Never silently repair a key
-trading term or invent missing instructions. If speech or chart evidence is
-unclear, record an unresolved question.
+and what actually appears on the chart. The original audio is the primary source
+of truth. Transcript segments may include an "english_translation" field; use
+that English text as a reading aid alongside the original "text", never as a
+replacement for the audio. Preserve the original Urdu/Hindi wording and English
+trading terms as evidence. A translation marked "uncertain" or listing
+"translation_uncertain_terms" must remain uncertain. Never silently repair a
+key trading term, treat a translation as a teacher-verified statement, or invent
+missing instructions. If speech or chart evidence is unclear, record an
+unresolved question.
 
 Build a detailed strategy dossier covering:
 - identity_and_purpose: what the strategy is and what it is intended to do

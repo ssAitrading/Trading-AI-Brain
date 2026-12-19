@@ -108,6 +108,17 @@ class StrategyApplicationAssessmentTests(unittest.TestCase):
         with self.assertRaises(StrategyUnderstandingError):
             score_held_out_cases(episode(), items, predictions(items))
 
+    def test_rejects_boolean_source_timestamps(self):
+        items = cases()
+        items[0]["source_start_seconds"] = True
+        with self.assertRaisesRegex(StrategyUnderstandingError, "invalid source timestamps"):
+            score_held_out_cases(episode(), items, predictions(items))
+        malformed_episode = episode()
+        malformed_episode["source_clip_spans"][0]["source_start_seconds"] = True
+        items = cases()
+        with self.assertRaisesRegex(StrategyUnderstandingError, "invalid timestamps"):
+            score_held_out_cases(malformed_episode, items, predictions(items))
+
     def test_rejects_episode_missing_full_clip_boundaries(self):
         incomplete = episode()
         incomplete.pop("source_clip_spans")

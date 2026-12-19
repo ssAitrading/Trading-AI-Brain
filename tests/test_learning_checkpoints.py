@@ -48,6 +48,19 @@ class LearningCheckpointTests(unittest.TestCase):
         self.assertIsNotNone(failed["retry_at"])
         self.assertIsNone(claim_checkpoint(*self.key, db_path=self.db))
 
+    def test_server_retry_after_is_preserved_beyond_backoff_cap(self):
+        import time
+        from datetime import datetime
+        claim_checkpoint(*self.key, db_path=self.db)
+        before = time.time()
+        failed = fail_checkpoint(
+            *self.key, "429 daily quota", db_path=self.db,
+            retryable=True, retry_after_seconds=20 * 3600,
+        )
+        retry_at = datetime.fromisoformat(failed["retry_at"]).timestamp()
+        self.assertGreaterEqual(retry_at, before + 20 * 3600 - 1)
+        self.assertIsNone(claim_checkpoint(*self.key, db_path=self.db))
+
     def test_non_retryable_failure_is_not_claimed_again(self):
         claim_checkpoint(*self.key, db_path=self.db)
         fail_checkpoint(*self.key, "invalid request", db_path=self.db,

@@ -19,6 +19,35 @@ class LessonJobRunnerRecoveryTests(unittest.TestCase):
         self.video = Path(self.temp.name) / "source_video.mp4"
         self.video.write_bytes(b"synthetic source video")
 
+    def _fake_build_strategy_clips(self, video_path, windows, transcript, output_dir, frames, **kwargs):
+        output_dir = Path(output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        clip_dir = output_dir / "strategy_clip_0001"
+        clip_dir.mkdir()
+        video = clip_dir / "source_clip.mp4"
+        audio = clip_dir / "source_audio.wav"
+        manifest = clip_dir / "clip_manifest.json"
+        video.write_bytes(b"synthetic mp4 clip")
+        audio.write_bytes(b"synthetic wav audio")
+        manifest.write_text(json.dumps({
+            "source_start_seconds": windows[0]["start"],
+            "source_end_seconds": windows[0]["end"],
+            "transcript_segments": transcript,
+            "understanding_status": "not_performed",
+            "approved_for_signal_engine": False,
+        }), encoding="utf-8")
+        index = {
+            "clip_count": 1,
+            "clips": [{
+                "clip_id": "strategy_clip_0001",
+                "video": str(video),
+                "audio": str(audio),
+                "manifest": str(manifest),
+            }],
+        }
+        (output_dir / "clip_index.json").write_text(json.dumps(index), encoding="utf-8")
+        return index
+
     def _install_pipeline_mocks(self, frame_failure_once=False):
         def fake_extract_audio(video_path, output_path, track_index=0):
             Path(output_path).write_bytes(b"synthetic audio")
@@ -81,6 +110,7 @@ class LessonJobRunnerRecoveryTests(unittest.TestCase):
             }]),
             patch("lesson_job_runner.save_lesson_with_rules", return_value=42),
             patch("lesson_job_runner.verify_completed_job", return_value=42),
+        patch("lesson_job_runner.build_strategy_clips", side_effect=self._fake_build_strategy_clips),
         ]
         mocks = [item.start() for item in patchers]
         for item in patchers:
@@ -106,7 +136,7 @@ class LessonJobRunnerRecoveryTests(unittest.TestCase):
             [
                 "inspect_video", "extract_audio", "transcribe_audio",
                 "extract_frames", "link_evidence", "extract_candidates",
-                "save_lesson",
+                "save_lesson", "build_teaching_windows", "extract_strategy_clips",
             ],
         )
         lesson_data = Path("lesson_output") / job_id / "lesson_data.json"
@@ -114,6 +144,11 @@ class LessonJobRunnerRecoveryTests(unittest.TestCase):
         saved = json.loads(lesson_data.read_text(encoding="utf-8"))
         self.assertEqual(saved["processing_job_id"], job_id)
         self.assertEqual(saved["frames"][0]["sample_reason"], "fixed_interval")
+        clip_index = Path("lesson_output") / job_id / "strategy_clips" / "clip_index.json"
+        self.assertTrue(clip_index.is_file())
+        clip_manifest = Path("lesson_output") / job_id / "strategy_clips" / "strategy_clip_0001" / "clip_manifest.json"
+        self.assertTrue(clip_manifest.is_file())
+        self.assertEqual(job["stages"][-1]["output"]["understanding_status"], "not_performed")
         self.assertEqual(mocks["frame_calls"]["count"], 1)
 
     def test_forex_source_market_is_persisted_through_resumable_pipeline(self):

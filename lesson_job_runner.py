@@ -15,8 +15,9 @@ from processing_jobs import (
     fail_job, fail_stage, get_job, resume_job, validate_job_source,
 )
 from rule_extractor import extract_rule_candidates
-from video_processor import extract_audio, get_video_info
+from video_processor import FFMPEG_EXE, extract_audio, get_video_info
 from visual_analyzer import extract_frames
+from strategy_clip_builder import build_strategy_clips, propose_teaching_windows
 
 
 def _link_transcript_to_frames(transcript, frames):
@@ -44,11 +45,15 @@ def _read_json(path):
 
 def _stage_artifact_paths(output):
     """Return all file-backed checkpoints, including the transcription manifest."""
-    return {
+    paths = {
         key: value for key, value in output.items()
         if (key.endswith("_path") or key == "checkpoint_manifest")
         and isinstance(value, str)
     }
+    for index, value in enumerate(output.get("artifact_paths", [])):
+        if isinstance(value, str):
+            paths[f"artifact_{index:04d}_path"] = value
+    return paths
 
 
 def _nested_json_file_paths(json_path):
@@ -427,7 +432,60 @@ def process_lesson_resumable(
             }
 
         saved = _run_stage(job_id, "save_lesson", save)
-        return True, f"Lesson processed successfully. Lesson ID: {saved['lesson_id']}", job_id
+
+        review_windows_path = output_dir / "proposed_review_windows.json"
+
+        def build_windows():
+            duration = info.get("duration")
+            if duration is None:
+                fps = info.get("fps")
+                frame_total = info.get("frames")
+                if isinstance(fps, (int, float)) and fps > 0 and isinstance(frame_total, (int, float)):
+                    duration = frame_total / fps
+            if not isinstance(duration, (int, float)) or duration <= 0:
+                raise RuntimeError("Video duration is unavailable; cannot build timestamped teaching windows.")
+            windows = propose_teaching_windows(transcript, float(duration))
+            if not windows:
+                raise RuntimeError("No timestamped teaching windows could be proposed from the lesson transcript.")
+            return {
+                "review_windows_path": _write_json(review_windows_path, windows),
+                "window_count": len(windows),
+                "duration_seconds": float(duration),
+                "status": "review_windows_only_not_strategy_labels",
+            }
+
+        windows_result = _run_stage(job_id, "build_teaching_windows", build_windows)
+        windows = _read_json(windows_result["review_windows_path"])
+
+        clip_output_dir = output_dir / "strategy_clips"
+
+        def extract_clips():
+            index = build_strategy_clips(
+                video_path, windows, transcript, clip_output_dir, frames,
+                market_type=market_type, lesson_id=str(saved["lesson_id"]),
+                ffmpeg=FFMPEG_EXE, source_audio_path=audio_file,
+            )
+            index_path = clip_output_dir / "clip_index.json"
+            artifact_paths = [str(index_path), windows_result["review_windows_path"]]
+            for package in index.get("clips", []):
+                for key in ("video", "audio", "manifest"):
+                    value = package.get(key)
+                    if isinstance(value, str):
+                        artifact_paths.append(value)
+            return {
+                "clip_index_path": str(index_path),
+                "clip_count": index.get("clip_count", 0),
+                "artifact_paths": artifact_paths,
+                "understanding_status": "not_performed",
+                "approved_for_signal_engine": False,
+            }
+
+        clips_result = _run_stage(job_id, "extract_strategy_clips", extract_clips)
+        return True, (
+            f"Lesson processed successfully. Lesson ID: {saved['lesson_id']}. "
+            f"Timestamped review clips created: {clips_result['clip_count']}. "
+            "Strategy understanding has not yet been performed."
+        ), job_id
 
     except Exception as error:
         if job_id:

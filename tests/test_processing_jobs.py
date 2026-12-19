@@ -33,6 +33,66 @@ class ProcessingJobTests(unittest.TestCase):
         job = create_job(str(source), "Forex lesson", self.db, market_type="forex")
         self.assertEqual(job["market_type"], "forex")
 
+    def test_legacy_in_progress_job_receives_new_clip_stages(self):
+        from processing_jobs import initialize_job_store
+
+        legacy_db = str(Path(self.temp.name) / "legacy_stages.sqlite3")
+        with sqlite3.connect(legacy_db) as connection:
+            connection.execute("""
+                CREATE TABLE processing_jobs (
+                    job_id TEXT PRIMARY KEY,
+                    lesson_name TEXT NOT NULL,
+                    video_path TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    current_stage TEXT,
+                    error TEXT,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    source_sha256 TEXT,
+                    market_type TEXT NOT NULL DEFAULT 'binary_options_live'
+                )
+            """)
+            connection.execute("""
+                CREATE TABLE processing_job_stages (
+                    job_id TEXT NOT NULL,
+                    stage_name TEXT NOT NULL,
+                    stage_order INTEGER NOT NULL,
+                    status TEXT NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    output_json TEXT,
+                    error TEXT,
+                    started_at TEXT,
+                    completed_at TEXT,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY(job_id, stage_name)
+                )
+            """)
+            connection.execute(
+                "INSERT INTO processing_jobs (job_id, lesson_name, video_path, status) VALUES (?, ?, ?, ?)",
+                ("a" * 32, "Legacy lesson", "/tmp/lesson.mp4", "failed"),
+            )
+            legacy_stages = (
+                "inspect_video", "extract_audio", "transcribe_audio",
+                "extract_frames", "link_evidence", "extract_candidates", "save_lesson",
+            )
+            connection.executemany(
+                "INSERT INTO processing_job_stages (job_id, stage_name, stage_order, status) VALUES (?, ?, ?, ?)",
+                [("a" * 32, name, index, "completed" if index < 7 else "pending")
+                 for index, name in enumerate(legacy_stages)],
+            )
+
+        initialize_job_store(legacy_db)
+        migrated = get_job("a" * 32, legacy_db)
+        self.assertEqual(migrated["completed_stages"], list(legacy_stages))
+        self.assertEqual(
+            migrated["next_stage"],
+            "build_teaching_windows",
+        )
+        self.assertEqual(
+            migrated["stages"][-1]["stage_name"],
+            "extract_strategy_clips",
+        )
+
     def test_new_job_has_all_pending_stages(self):
         self.assertEqual(self.job["status"], "queued")
         self.assertEqual(self.job["next_stage"], STAGES[0])

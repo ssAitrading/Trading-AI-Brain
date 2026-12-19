@@ -12,6 +12,7 @@ on:
       - step-4-safety-fixes
       - step-5-paper-trading
       - step-5-independent-forex-reference
+      - feature/strategy-clip-understanding
   pull_request:
     branches:
       - main

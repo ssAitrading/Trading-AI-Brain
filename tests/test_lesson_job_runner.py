@@ -112,6 +112,7 @@ class LessonJobRunnerRecoveryTests(unittest.TestCase):
             patch("lesson_job_runner.verify_completed_job", return_value=42),
             patch("lesson_job_runner.build_strategy_clips", side_effect=self._fake_build_strategy_clips),
             patch("teacher_learning_pipeline.run_teacher_learning", side_effect=lambda *args, **kwargs: {
+                "status": "quarantined_non_binary_options_source" if kwargs.get("market_type") == "forex" else "evidence_grounded_hypotheses_saved_needs_human_review",
                 "understanding_status": "quarantined" if kwargs.get("market_type") == "forex" else "hypothesis_only",
                 "synthesis_count": 0 if kwargs.get("market_type") == "forex" else 1,
                 "approved_for_signal_engine": False,

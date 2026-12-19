@@ -221,11 +221,14 @@ def build_strategy_episodes(
     }
 
 
-def load_dossiers(directory: Path) -> list[dict[str, Any]]:
+def load_dossiers(directory: Path, allowed_clip_ids: set[str] | None = None) -> list[dict[str, Any]]:
     values = []
     for path in sorted(directory.glob("*_dossier.json")):
         with path.open("r", encoding="utf-8") as stream:
-            values.append(json.load(stream))
+            dossier = json.load(stream)
+        if allowed_clip_ids is not None and str(dossier.get("clip_id")) not in allowed_clip_ids:
+            continue
+        values.append(dossier)
     return values
 
 
@@ -241,6 +244,12 @@ def main() -> int:
     if args.clip_index:
         with Path(args.clip_index).expanduser().open("r", encoding="utf-8") as stream:
             clip_index = json.load(stream)
+    allowed_clip_ids = {
+        str(item.get("clip_id")) for item in (clip_index or {}).get("clips", [])
+        if item.get("clip_id")
+    } or None
+    if allowed_clip_ids is not None:
+        dossiers = [item for item in dossiers if str(item.get("clip_id")) in allowed_clip_ids]
     result = build_strategy_episodes(dossiers, clip_index=clip_index)
     output = Path(args.output).expanduser().resolve() if args.output else directory / "strategy_episodes.json"
     output.parent.mkdir(parents=True, exist_ok=True)

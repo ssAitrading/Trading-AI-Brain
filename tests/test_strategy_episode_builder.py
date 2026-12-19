@@ -61,6 +61,14 @@ class StrategyEpisodeBuilderTests(unittest.TestCase):
         self.assertTrue(episode["conflicts"])
         self.assertEqual(episode["conflicts"][0]["status"], "unresolved_conflict_requires_human_review")
 
+    def test_does_not_merge_transitive_weak_name_matches(self):
+        result = build_strategy_episodes([
+            dossier("clip_a", "id-a", "Candle rejection support", "Wait for candle rejection."),
+            dossier("clip_b", "id-b", "Candle rejection support zone", "Wait for rejection at support zone."),
+            dossier("clip_c", "id-c", "Rejection support zone breakout", "Wait for breakout after rejection."),
+        ])
+        self.assertGreaterEqual(result["episode_count"], 2)
+
     def test_rejects_forex_dossiers(self):
         item = dossier("clip_a", "x", "Forex setup", "Buy at support.")
         item["market_type"] = "forex"

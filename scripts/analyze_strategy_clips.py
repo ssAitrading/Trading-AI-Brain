@@ -1,11 +1,79 @@
 #!/usr/bin/env python3
-"""Analyze timestamped clips and assemble cross-clip strategy episode hypotheses."""
+"""Translate clip transcripts and analyze timestamped teacher clips."""
 import argparse
 import json
+import os
 from pathlib import Path
 
 from gemini_strategy_teacher import analyze_clip_index
 from strategy_episode_builder import build_strategy_episodes, load_dossiers
+
+
+def _atomic_json(path: Path, value: dict) -> None:
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(
+        json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False),
+        encoding="utf-8",
+    )
+    temporary.replace(path)
+
+
+def _translate_clip_manifests(index_path: Path, clip_index: dict, model=None) -> dict:
+    """Add English sidecar fields to clip manifests before Gemini strategy analysis."""
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError(
+            "GEMINI_API_KEY is required for automatic bilingual transcription. "
+            "Use --original-language-only to skip translation."
+        )
+    from google import genai
+    from bilingual_transcription import translate_transcript_segments, transcript_sha256
+
+    client = genai.Client(api_key=api_key)
+    translated_clips = 0
+    translated_segments = 0
+    uncertain_segments = 0
+
+    for package in clip_index.get("clips", []):
+        if not isinstance(package, dict) or not isinstance(package.get("manifest"), str):
+            raise ValueError("Clip index contains a package without a manifest path.")
+        manifest_path = Path(package["manifest"]).expanduser()
+        if not manifest_path.is_absolute():
+            manifest_path = (index_path.parent / manifest_path).resolve()
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        segments = manifest.get("transcript_segments")
+        if not isinstance(segments, list):
+            raise ValueError(f"Clip manifest has no transcript segment list: {manifest_path}")
+        if not segments or all(
+            isinstance(segment, dict) and isinstance(segment.get("english_translation"), str)
+            for segment in segments
+        ):
+            continue
+
+        result = translate_transcript_segments(segments, model=model, client=client)
+        manifest["transcript_segments"] = result["segments"]
+        manifest["transcript_translation"] = {
+            "schema_version": result["schema_version"],
+            "source_transcript_sha256": transcript_sha256(segments),
+            "translation_model": result["translation_model"],
+            "target_language": "en",
+            "original_transcript_preserved": True,
+            "status": "complete",
+        }
+        _atomic_json(manifest_path, manifest)
+        translated_clips += 1
+        translated_segments += len(result["segments"])
+        uncertain_segments += sum(
+            segment["translation_status"] == "uncertain"
+            for segment in result["segments"]
+        )
+
+    return {
+        "translated_clip_count": translated_clips,
+        "translated_segment_count": translated_segments,
+        "uncertain_segment_count": uncertain_segments,
+        "original_transcript_preserved": True,
+    }
 
 
 def main() -> int:
@@ -13,12 +81,24 @@ def main() -> int:
     parser.add_argument("clip_index")
     parser.add_argument("--output-dir")
     parser.add_argument("--model", default=None)
+    parser.add_argument(
+        "--original-language-only",
+        action="store_true",
+        help="Skip the default Urdu/Hindi-to-English translation step.",
+    )
+    parser.add_argument("--translation-model", default=None)
     args = parser.parse_args()
     index_path = Path(args.clip_index).expanduser().resolve()
     output = Path(args.output_dir).expanduser().resolve() if args.output_dir else index_path.parent / "strategy_dossiers"
-    summary = analyze_clip_index(index_path, output, model=args.model)
     with index_path.open("r", encoding="utf-8") as stream:
         clip_index = json.load(stream)
+    if not isinstance(clip_index, dict) or not isinstance(clip_index.get("clips"), list):
+        raise ValueError("Clip index is invalid.")
+
+    translation_summary = {"status": "skipped", "reason": "original-language-only"} if args.original_language_only else _translate_clip_manifests(
+        index_path, clip_index, model=args.translation_model
+    )
+    summary = analyze_clip_index(index_path, output, model=args.model)
     allowed_clip_ids = {
         str(item.get("clip_id")) for item in clip_index.get("clips", [])
         if item.get("clip_id")
@@ -30,6 +110,7 @@ def main() -> int:
     temp = episode_path.with_suffix(".json.tmp")
     temp.write_text(json.dumps(episodes, ensure_ascii=False, indent=2), encoding="utf-8")
     temp.replace(episode_path)
+    summary["bilingual_translation"] = translation_summary
     summary["episode_build"] = {
         "episode_count": episodes["episode_count"],
         "analyzed_clip_count": episodes["analyzed_clip_count"],

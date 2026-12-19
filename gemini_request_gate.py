@@ -127,6 +127,12 @@ def _retry_delay(error: Exception, attempt: int, base: float, cap: float) -> flo
         return None
     retry_after = getattr(error, "retry_delay", None)
     if retry_after is not None:
+        total_seconds = getattr(retry_after, "total_seconds", None)
+        if callable(total_seconds):
+            try:
+                return max(0.0, float(total_seconds()))
+            except (TypeError, ValueError, OverflowError):
+                pass
         seconds = getattr(retry_after, "seconds", None)
         if seconds is not None:
             return max(0.0, float(seconds))

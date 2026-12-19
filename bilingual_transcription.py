@@ -101,8 +101,8 @@ def translate_transcript_segments(
         "breakout, expiry, entry, timeframe). Do not add explanations, repair unclear "
         "speech by guessing, or change the speaker's meaning. If a word or phrase is "
         "ambiguous, keep the closest literal rendering and list it in uncertain_terms. "
-        "Return ONLY JSON: {\\"translations\\":[{\\"id\\":0,"
-        "\\"english_translation\\":\\"...\\",\\"uncertain_terms\\":[\\"...\\"]}]}. "
+        'Return ONLY JSON: {"translations":[{"id":0,'
+        '"english_translation":"...","uncertain_terms":["..."]}]}. '
         "Return exactly one item for every input id, without changing ids."
     )
     prompt_fingerprint = hashlib.sha256(

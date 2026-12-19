@@ -43,6 +43,34 @@ class StrategyClipBuilderTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build_strategy_clips(source, [{"start": 0, "end": 2}], [], Path(temp) / "out", market_type="otc")
 
+    def test_uses_the_selected_audio_track_for_video_and_audio_clips(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "lesson.mp4"
+            selected_audio = root / "selected_track.wav"
+            source.write_bytes(b"fake video")
+            selected_audio.write_bytes(b"selected audio track")
+            commands = []
+
+            def fake_run(command):
+                commands.append(command)
+                Path(command[-1]).write_bytes(b"generated media")
+
+            with patch("strategy_clip_builder._run", side_effect=fake_run):
+                result = build_strategy_clips(
+                    source, [{"clip_id": "selected_track", "start": 2, "end": 5}],
+                    [], root / "clips", source_audio_path=selected_audio,
+                )
+
+            self.assertIn(str(selected_audio), commands[0])
+            self.assertEqual(commands[1][commands[1].index("-i") + 1], str(selected_audio))
+            manifest = json.loads(
+                (root / "clips" / "selected_track" / "clip_manifest.json").read_text()
+            )
+            self.assertEqual(manifest["source_audio"], str(selected_audio.resolve()))
+            self.assertTrue(manifest["source_audio_sha256"])
+            self.assertEqual(result["clip_count"], 1)
+
     def test_builds_aligned_transcript_and_frame_metadata(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

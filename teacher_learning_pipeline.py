@@ -117,6 +117,11 @@ def run_teacher_learning(
             f"Strategy analysis is incomplete: {analysis_summary['failed']} clip(s) failed. "
             "Completed clip checkpoints are preserved for resume."
         )
+    if analysis_summary.get("waiting", 0):
+        raise RuntimeError(
+            f"Strategy analysis has {analysis_summary['waiting']} clip(s) waiting for a retry "
+            "or active worker. Episode synthesis is paused so stale dossier files cannot be reused."
+        )
 
     allowed_clip_ids = {
         str(item.get("clip_id")) for item in clip_index["clips"]

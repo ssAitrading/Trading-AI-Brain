@@ -25,6 +25,11 @@ class TranslationManifestFreshnessTests(unittest.TestCase):
                 }],
                 "transcript_translation": {
                     "source_transcript_sha256": transcript_sha256(original),
+                    "translation_output_sha256": transcript_sha256([{
+                        "english_translation": "support",
+                        "translation_status": "translated",
+                        "translation_uncertain_terms": [],
+                    }]),
                     "translation_model": "gemini-3.8-flash",
                     "original_transcript_preserved": True,
                 },

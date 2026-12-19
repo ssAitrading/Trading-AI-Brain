@@ -57,7 +57,7 @@ Unknown information must remain unknown. The system must distinguish teacher-sta
 
 Test on examples not used to construct the strategy dossier. Include:
 
-Held-out intervals must be disjoint from the **entire source clip intervals** used in the episode, not only narrower claim excerpts. Cases from the same source video must also have non-overlapping source intervals, and chart evidence references cannot be reused across cases. Each episode must retain one fingerprinted start/end span for every source clip; older episode artifacts without complete clip boundaries must be rebuilt before assessment.
+Held-out intervals must be disjoint from the **entire source clip intervals** used in the episode, not only narrower claim excerpts. Cases from the same source video must also have non-overlapping source intervals, and chart evidence references cannot be reused across cases. Each episode must retain one fingerprinted start/end span for every source clip; older episode artifacts without complete clip boundaries must be rebuilt before assessment. Clip spans and case intervals must use finite numeric timestamps (booleans are invalid), and every clip span must match the episode's source-video fingerprint.
 
 - Valid setup examples.
 - Near-miss and false-positive examples.

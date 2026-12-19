@@ -45,6 +45,13 @@ class GeminiStrategyAssessorTests(unittest.TestCase):
             "approved_for_signal_engine": False,
             "understanding_status": "episode_synthesis_hypothesis",
             "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "clip_ids": ["teaching-clip"],
+            "source_clip_spans": [{
+                "clip_id": "teaching-clip",
+                "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "source_start_seconds": 0.0,
+                "source_end_seconds": 60.0,
+            }],
             "claims": [{
                 "claim_id": "claim_0001",
                 "statement": "Wait for candle confirmation.",

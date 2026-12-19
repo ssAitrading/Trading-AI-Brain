@@ -98,16 +98,22 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
             raise StrategyUnderstandingError("Synthesis has an invalid evidence status.")
         if not isinstance(refs, list):
             raise StrategyUnderstandingError("Synthesis claim_ids must be a list.")
+        if len(set(map(str, refs))) != len(refs):
+            raise StrategyUnderstandingError("Synthesis claim citations must be unique.")
         if status == "unknown":
             if refs:
                 raise StrategyUnderstandingError("Unknown statements must not claim evidence.")
         elif not refs or any(str(ref) not in claim_map for ref in refs):
             raise StrategyUnderstandingError("Synthesis cites missing or invalid episode claim IDs.")
+        elif status == "evidence_inferred" and len(set(map(str, refs))) < 2:
+            raise StrategyUnderstandingError("Evidence-inferred statements must connect at least two source claims.")
         if status in {"teacher_stated", "visual_observation"}:
             expected_kind = status
             if any(claim_map[str(ref)].get("kind") != expected_kind for ref in refs):
                 raise StrategyUnderstandingError("Synthesis provenance does not match cited claim kind.")
 
+    if not isinstance(raw.get("strategy_name"), str) or not raw["strategy_name"].strip():
+        raise StrategyUnderstandingError("Episode synthesis needs a provisional strategy name.")
     scalar_fields = ("purpose", "mechanism", "market_context")
     for field in scalar_fields:
         validate_item(raw.get(field), "statement")
@@ -135,13 +141,15 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
     for conflict in conflicts:
         if not isinstance(conflict, dict) or conflict.get("resolution") != "unresolved":
             raise StrategyUnderstandingError("Conflicts must remain explicitly unresolved.")
+        if not isinstance(conflict.get("topic"), str) or not conflict["topic"].strip():
+            raise StrategyUnderstandingError("Every conflict needs a topic.")
         refs = conflict.get("claim_ids")
         statements = conflict.get("competing_statements")
         if not isinstance(refs, list) or len(set(map(str, refs))) < 2:
             raise StrategyUnderstandingError("A conflict must cite at least two distinct claims.")
         if any(str(ref) not in claim_map for ref in refs):
             raise StrategyUnderstandingError("Conflict cites a claim outside the episode.")
-        if not isinstance(statements, list) or len(statements) < 2:
+        if not isinstance(statements, list) or len(statements) < 2 or any(not isinstance(x, str) or not x.strip() for x in statements):
             raise StrategyUnderstandingError("Conflict must retain both competing statements.")
         observed_pairs.add(frozenset(map(str, refs)))
     for original in episode.get("conflicts", []):
@@ -158,6 +166,8 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
     for item in unknowns:
         if not isinstance(item, dict) or not isinstance(item.get("question"), str) or not item["question"].strip():
             raise StrategyUnderstandingError("Every unknown must contain a clear question.")
+        if item.get("dimension") not in required_dimensions:
+            raise StrategyUnderstandingError("Every unknown must identify a required strategy dimension.")
 
     coverage = raw.get("coverage")
     required_dimensions = {
@@ -175,14 +185,21 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
         refs = record.get("claim_ids")
         if not isinstance(refs, list) or any(str(ref) not in claim_map for ref in refs):
             raise StrategyUnderstandingError(f"Invalid coverage citations for {dimension}.")
-        if record["status"] in {"missing"} and refs:
+        if record["status"] == "missing" and refs:
             raise StrategyUnderstandingError(f"Missing dimension {dimension} must not cite evidence.")
+        if record["status"] in {"supported", "partial"} and not refs:
+            raise StrategyUnderstandingError(f"Covered dimension {dimension} must cite evidence.")
+        if record["status"] == "conflicted" and len(set(map(str, refs))) < 2:
+            raise StrategyUnderstandingError(f"Conflicted dimension {dimension} must cite competing claims.")
 
     result = dict(raw)
     result["human_verified"] = False
     result["needs_human_review"] = True
     result["understanding_status"] = "episode_synthesis_hypothesis"
     result["approved_for_signal_engine"] = False
+    result["lesson_id"] = episode.get("lesson_id")
+    result["source_video_sha256"] = episode.get("source_video_sha256")
+    result["source_claim_ids"] = sorted(claim_map)
     result["source_claim_count"] = len(claim_map)
     result["source_conflict_count"] = len(episode.get("conflicts", []))
     return result

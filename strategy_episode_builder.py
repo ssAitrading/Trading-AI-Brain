@@ -183,6 +183,7 @@ def build_strategy_episodes(
         episodes.append({
             "strategy_episode_id": _episode_id(lesson_id, clip_ids),
             "lesson_id": lesson_id,
+            "source_video_sha256": next(iter({item.get("source_video_sha256") for item in group if item.get("source_video_sha256")}), None),
             "clip_ids": clip_ids,
             "strategy_name_candidates": sorted(set(names)),
             "linked_clip_count": len(group),

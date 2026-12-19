@@ -119,6 +119,7 @@ def _clip_context(manifest: dict[str, Any]) -> dict[str, Any]:
         "transcript_segments": manifest.get("transcript_segments", []),
         "chart_frames": manifest.get("chart_frames", []),
         "market_type": manifest.get("market_type", "binary_options_live"),
+        "strategy_episode_id": manifest.get("strategy_episode_id"),
     }
 
 
@@ -163,6 +164,11 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
     normalized["claims"] = normalized_claims
     normalized["strategy_id"] = str(normalized.get("strategy_id") or context["clip_id"])
     normalized["market_type"] = context["market_type"]
+    normalized["clip_id"] = context["clip_id"]
+    normalized["lesson_id"] = context.get("lesson_id")
+    normalized["source_start_seconds"] = context["source_start_seconds"]
+    normalized["source_end_seconds"] = context["source_end_seconds"]
+    normalized["strategy_episode_id"] = context.get("strategy_episode_id")
     normalized["human_verified"] = False
     normalized["needs_human_review"] = True
     normalized["understanding_status"] = "evidence_grounded_hypothesis"

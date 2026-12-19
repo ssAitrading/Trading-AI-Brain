@@ -59,8 +59,6 @@ class GeminiStrategyAssessorTests(unittest.TestCase):
             "case_id": "case-1",
             "split": "held_out",
             "answer_key_reviewed": True,
-            "rationale_reviewed": True,
-            "rationale_accepted": True,
             "market_type": "binary_options_live",
             "chart_evidence": ["chart.jpg"],
             "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -89,6 +87,8 @@ class GeminiStrategyAssessorTests(unittest.TestCase):
                 client=client,
             )
         self.assertEqual(len(result), 1)
+        self.assertNotIn("rationale_reviewed", result[0])
+        self.assertNotIn("rationale_accepted", result[0])
         prompt = client.models.calls[0]["contents"][0]
         self.assertNotIn("expected", prompt)
         self.assertNotIn("SECRET_TIMING_LABEL", prompt)

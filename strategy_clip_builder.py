@@ -127,11 +127,20 @@ def build_strategy_clips(
     market_type: str = "binary_options_live",
     lesson_id: str | None = None,
     ffmpeg: str = "ffmpeg",
+    source_audio_path: str | Path | None = None,
 ) -> dict:
-    """Create MP4 + WAV + timestamped transcript/frame links per source interval."""
+    """Create MP4 + WAV + timestamped transcript/frame links per source interval.
+
+    When supplied, source_audio_path must be the exact audio track selected and
+    extracted by the lesson pipeline. This prevents clip audio from silently
+    switching to a different stream in multi-track teacher videos.
+    """
     source = Path(video_path).expanduser().resolve()
     if not source.is_file():
         raise FileNotFoundError(source)
+    selected_audio = Path(source_audio_path).expanduser().resolve() if source_audio_path else None
+    if selected_audio is not None and not selected_audio.is_file():
+        raise FileNotFoundError(selected_audio)
     if market_type not in {"binary_options_live", "forex"}:
         raise ValueError("Only live Binary Options or live Forex lesson sources are allowed; OTC is disabled.")
     if not windows:
@@ -157,20 +166,34 @@ def build_strategy_clips(
         video_out = clip_dir / "source_clip.mp4"
         audio_out = clip_dir / "source_audio.wav"
 
-        # Seeking after input preserves the exact source-relative interval.
-        _run([
-            ffmpeg, "-y", "-v", "error", "-i", str(source),
+        # Output seeking after inputs preserves the same source-relative interval.
+        video_command = [ffmpeg, "-y", "-v", "error", "-i", str(source)]
+        if selected_audio is not None:
+            video_command.extend(["-i", str(selected_audio)])
+        video_command.extend([
             "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}",
-            "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264",
-            "-preset", "veryfast", "-crf", "18", "-c:a", "aac",
-            "-movflags", "+faststart", str(video_out),
+            "-map", "0:v:0",
         ])
-        _run([
-            ffmpeg, "-y", "-v", "error", "-i", str(source),
+        if selected_audio is not None:
+            video_command.extend(["-map", "1:a:0"])
+        else:
+            video_command.extend(["-map", "0:a:0?"])
+        video_command.extend([
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+            "-c:a", "aac", "-movflags", "+faststart", str(video_out),
+        ])
+        _run(video_command)
+
+        audio_source = selected_audio if selected_audio is not None else source
+        audio_command = [ffmpeg, "-y", "-v", "error", "-i", str(audio_source)]
+        if selected_audio is None:
+            audio_command.extend(["-map", "0:a:0"])
+        audio_command.extend([
             "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}",
-            "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000",
+            "-vn", "-ac", "1", "-ar", "16000",
             "-c:a", "pcm_s16le", str(audio_out),
         ])
+        _run(audio_command)
 
         selected_transcript = []
         for segment in transcript_segments:
@@ -210,6 +233,8 @@ def build_strategy_clips(
             "lesson_id": lesson_id,
             "source_video": str(source),
             "source_video_sha256": source_hash,
+            "source_audio": str(selected_audio) if selected_audio is not None else None,
+            "source_audio_sha256": _sha256(selected_audio) if selected_audio is not None else None,
             "market_type": market_type,
             "otc_allowed": False,
             "source_start_seconds": round(start, 3),

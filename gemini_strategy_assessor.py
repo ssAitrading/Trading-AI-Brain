@@ -12,7 +12,9 @@ import os
 from pathlib import Path
 from typing import Any
 
-from gemini_request_gate import call_gemini, is_retryable_gemini_error
+from gemini_request_gate import (
+    call_gemini, gemini_retry_delay_seconds, is_retryable_gemini_error,
+)
 from strategy_understanding_contract import StrategyUnderstandingError
 from learning_checkpoints import (
     claim_checkpoint, complete_checkpoint, ensure_checkpoint, fail_checkpoint,
@@ -174,6 +176,11 @@ def predict_held_out_cases(
                 predictions.append(prediction)
                 persist_predictions()
                 continue
+            if existing and existing.get("status") == "failed" and not existing.get("retryable", 0):
+                raise RuntimeError(
+                    f"Case {case_id} reached a terminal failure after "
+                    f"{existing.get('attempts', 0)} attempts: {existing.get('error')}"
+                )
             raise RuntimeError(
                 f"Case {case_id} is already running or waiting for its durable retry window."
             )
@@ -233,6 +240,7 @@ def predict_held_out_cases(
                 fail_checkpoint(
                     checkpoint_job_id, "held_out_case_prediction", case_id, error,
                     db_path=checkpoint_db_path, retryable=retryable,
+                    retry_after_seconds=gemini_retry_delay_seconds(error),
                 )
             raise
 

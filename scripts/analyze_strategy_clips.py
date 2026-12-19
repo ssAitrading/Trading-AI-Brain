@@ -19,7 +19,13 @@ def main() -> int:
     summary = analyze_clip_index(index_path, output, model=args.model)
     with index_path.open("r", encoding="utf-8") as stream:
         clip_index = json.load(stream)
-    episodes = build_strategy_episodes(load_dossiers(output), clip_index=clip_index)
+    allowed_clip_ids = {
+        str(item.get("clip_id")) for item in clip_index.get("clips", [])
+        if item.get("clip_id")
+    }
+    episodes = build_strategy_episodes(
+        load_dossiers(output, allowed_clip_ids), clip_index=clip_index,
+    )
     episode_path = output / "strategy_episodes.json"
     temp = episode_path.with_suffix(".json.tmp")
     temp.write_text(json.dumps(episodes, ensure_ascii=False, indent=2), encoding="utf-8")

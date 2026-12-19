@@ -14,7 +14,7 @@ from gemini_request_gate import gemini_retry_delay_seconds, is_retryable_gemini_
 from learning_checkpoints import (
     claim_checkpoint, complete_checkpoint, ensure_checkpoint, fail_checkpoint,
 )
-from gemini_strategy_episode_synthesizer import synthesize_episode
+from gemini_strategy_episode_synthesizer import SYNTHESIS_PROMPT, synthesize_episode
 from strategy_episode_builder import build_strategy_episodes, load_dossiers
 
 
@@ -149,7 +149,11 @@ def run_teacher_learning(
         episode_id = str(episode.get("strategy_episode_id", "unknown"))
         target = synthesis_dir / f"{episode_id}_synthesis.json"
         fingerprint = hashlib.sha256(json.dumps(
-            {"episode": episode, "model": selected_synthesis_model},
+            {
+                "episode": episode,
+                "model": selected_synthesis_model,
+                "prompt_sha256": hashlib.sha256(SYNTHESIS_PROMPT.encode("utf-8")).hexdigest(),
+            },
             ensure_ascii=False, sort_keys=True, separators=(",", ":"),
         ).encode("utf-8")).hexdigest()
         checkpoint = ensure_checkpoint(

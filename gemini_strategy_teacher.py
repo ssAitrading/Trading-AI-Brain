@@ -354,7 +354,12 @@ def analyze_clip_index(
                 db_path=checkpoint_db, lease_seconds=1200, max_attempts=5,
             )
             if claim is None:
-                results.append({"clip_id": clip_id, "status": "waiting_for_retry_or_active_worker"})
+                terminal = checkpoint["status"] == "failed" and not checkpoint.get("retryable", 0)
+                results.append({
+                    "clip_id": clip_id,
+                    "status": "terminal_failure" if terminal else "waiting_for_retry_or_active_worker",
+                    "error": checkpoint.get("error") if terminal else None,
+                })
                 continue
 
             # Recover the narrow crash window after the validated dossier was
@@ -409,7 +414,7 @@ def analyze_clip_index(
         "hypotheses_saved": sum(item["status"] == "hypothesis_saved" for item in results),
         "already_analyzed": sum(item["status"] == "already_analyzed" for item in results),
         "recovered_saved_dossiers": sum(item["status"] == "recovered_saved_dossier" for item in results),
-        "failed": sum(item["status"] in {"failed", "invalid_index_entry"} for item in results),
+        "failed": sum(item["status"] in {"failed", "invalid_index_entry", "terminal_failure"} for item in results),
         "waiting": sum(item["status"] == "waiting_for_retry_or_active_worker" for item in results),
         "approved_for_signal_engine": False,
         "results": results,

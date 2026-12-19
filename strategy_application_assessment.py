@@ -45,6 +45,8 @@ def _source_spans(episode: dict[str, Any]) -> list[tuple[str, float, float]]:
 
 
 def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]) -> None:
+    if episode.get("market_type") != "binary_options_live":
+        raise StrategyUnderstandingError("Assessment episode must remain in Live Binary Options scope.")
     if episode.get("approved_for_signal_engine") is not False:
         raise StrategyUnderstandingError("Episode must remain unapproved during assessment.")
     if episode.get("understanding_status") != "episode_synthesis_hypothesis":

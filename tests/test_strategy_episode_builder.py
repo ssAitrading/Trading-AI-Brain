@@ -69,6 +69,14 @@ class StrategyEpisodeBuilderTests(unittest.TestCase):
         ])
         self.assertGreaterEqual(result["episode_count"], 2)
 
+    def test_manifest_episode_id_cannot_merge_different_lessons(self):
+        first = dossier("clip_a", "id-a", "Support rejection", "Mark support.", lesson="lesson-1")
+        second = dossier("clip_b", "id-b", "Resistance rejection", "Mark resistance.", lesson="lesson-2")
+        first["strategy_episode_id"] = "teacher-episode-1"
+        second["strategy_episode_id"] = "teacher-episode-1"
+        result = build_strategy_episodes([first, second])
+        self.assertEqual(result["episode_count"], 2)
+
     def test_rejects_forex_dossiers(self):
         item = dossier("clip_a", "x", "Forex setup", "Buy at support.")
         item["market_type"] = "forex"

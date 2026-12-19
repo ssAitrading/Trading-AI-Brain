@@ -3,7 +3,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gemini_request_gate import _extend_cooldown, _reserve_slot, call_gemini, initialize_request_gate
+from gemini_request_gate import (
+    _extend_cooldown, _reserve_slot, _retry_delay, call_gemini,
+    initialize_request_gate,
+)
 
 
 class GeminiRequestGateTests(unittest.TestCase):
@@ -62,6 +65,39 @@ class GeminiRequestGateTests(unittest.TestCase):
             _extend_cooldown("project-a", "model-a", db, 20)
             wait = _reserve_slot("project-a", "model-a", db, 15)
         self.assertGreater(wait, 10)
+
+    def test_parses_gemini_daily_quota_retry_duration_without_truncation(self):
+        error = RuntimeError(
+            "RESOURCE_EXHAUSTED. Please retry in 20h12m36.892751632s."
+        )
+        delay = _retry_delay(error, 1, 30, 3600)
+        self.assertAlmostEqual(delay, 20 * 3600 + 12 * 60 + 36.892751632, places=3)
+
+    def test_long_server_retry_delay_fails_fast_and_persists_cooldown(self):
+        calls = []
+        sleeps = []
+        error = RuntimeError("429 RESOURCE_EXHAUSTED. Please retry in 20h12m36s.")
+
+        def operation():
+            calls.append(1)
+            raise error
+
+        with tempfile.TemporaryDirectory() as directory:
+            db = Path(directory) / "gate.sqlite3"
+            with self.assertRaisesRegex(RuntimeError, "20h12m36s"):
+                call_gemini(
+                    operation, project_key="project-a", model="model-a",
+                    db_path=db, requests_per_minute=100000,
+                    max_attempts=5, max_retry_seconds=3600, sleep=sleeps.append,
+                )
+            with sqlite3.connect(db) as connection:
+                blocked_until = connection.execute(
+                    "SELECT blocked_until FROM gemini_request_gate "
+                    "WHERE project_key='project-a' AND model='model-a'"
+                ).fetchone()[0]
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(sleeps, [])
+        self.assertGreater(blocked_until, __import__("time").time() + 19 * 3600)
 
     def test_gate_persists_blocked_until(self):
         with tempfile.TemporaryDirectory() as directory:

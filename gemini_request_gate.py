@@ -117,9 +117,9 @@ def _retry_delay(error: Exception, attempt: int, base: float, cap: float) -> flo
     if retry_after is not None:
         seconds = getattr(retry_after, "seconds", None)
         if seconds is not None:
-            return min(cap, max(0.0, float(seconds)))
+            return max(0.0, float(seconds))
         try:
-            return min(cap, max(0.0, float(retry_after)))
+            return max(0.0, float(retry_after))
         except (TypeError, ValueError):
             pass
     # Honor Gemini's human-readable daily-quota durations, e.g. 20h12m36.8s.

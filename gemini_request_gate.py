@@ -169,14 +169,17 @@ def call_gemini(
     max_attempts: int = DEFAULT_MAX_ATTEMPTS,
     base_retry_seconds: float = 30.0,
     max_retry_seconds: float = 3600.0,
+    max_wait_seconds: float = 60.0,
     sleep: Callable[[float], None] = time.sleep,
 ) -> T:
     """Run a synchronous Gemini request with shared pacing and bounded retries."""
     if isinstance(max_attempts, bool) or max_attempts < 1:
         raise ValueError("max_attempts must be positive.")
+    if isinstance(max_wait_seconds, bool) or max_wait_seconds < 0:
+        raise ValueError("max_wait_seconds must be non-negative.")
     for attempt in range(1, max_attempts + 1):
         wait = _reserve_slot(project_key, model, db_path, requests_per_minute)
-        if wait > max_retry_seconds:
+        if wait > max_wait_seconds:
             # A server-directed daily quota cooldown can last many hours. Do not
             # block a worker/process for that duration; let the durable item
             # checkpoint persist this exact retry deadline and exit cleanly.

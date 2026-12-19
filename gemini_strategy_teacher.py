@@ -5,11 +5,19 @@ No API key is stored in source; callers provide GEMINI_API_KEY at runtime.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
 from pathlib import Path
 from typing import Any
+
+from gemini_request_gate import (
+    call_gemini, gemini_retry_delay_seconds, is_retryable_gemini_error,
+)
+from learning_checkpoints import (
+    claim_checkpoint, complete_checkpoint, ensure_checkpoint, fail_checkpoint,
+)
 
 from strategy_understanding_contract import (
     StrategyUnderstandingError,
@@ -200,6 +208,7 @@ def analyze_strategy_clip(
     client: Any = None,
     poll_interval_seconds: float = 2.0,
     upload_timeout_seconds: float = 180.0,
+    request_gate_db_path: str | Path = "processing_jobs.sqlite3",
 ) -> dict[str, Any]:
     """Upload one synchronized MP4 clip, analyze it, validate and save hypothesis."""
     video_path = Path(clip_video_path).expanduser().resolve()
@@ -240,14 +249,19 @@ def analyze_strategy_clip(
         if state and not (state.endswith("ACTIVE") or state == "FILESTATE.ACTIVE"):
             raise RuntimeError(f"Gemini rejected the uploaded clip; file state: {state}")
         from google.genai import types
-        response = client.models.generate_content(
-            model=selected_model,
-            contents=[uploaded, prompt],
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=0.1,
-                max_output_tokens=8192,
+        response = call_gemini(
+            lambda: client.models.generate_content(
+                model=selected_model,
+                contents=[uploaded, prompt],
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=0.1,
+                    max_output_tokens=8192,
+                ),
             ),
+            project_key=os.getenv("GEMINI_PROJECT_KEY", "default-gemini-project"),
+            model=selected_model,
+            db_path=request_gate_db_path,
         )
         text = getattr(response, "text", None)
         if not isinstance(text, str) or not text.strip():
@@ -279,7 +293,7 @@ def analyze_clip_index(
     model: str | None = None,
     client: Any = None,
 ) -> dict[str, Any]:
-    """Analyze every clip in an index; keep per-clip failures visible and resumable."""
+    """Analyze every clip with fingerprint-bound, recoverable dossier checkpoints."""
     index_path = Path(clip_index_path).expanduser().resolve()
     index = _read_json(index_path)
     clips = index.get("clips")
@@ -288,35 +302,126 @@ def analyze_clip_index(
     destination = Path(output_dir).expanduser().resolve()
     destination.mkdir(parents=True, exist_ok=True)
     results = []
+    checkpoint_db = index_path.parent / "processing_jobs.sqlite3"
+    selected_model = model or os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
+
     for item in clips:
-        clip_id = str(item.get("clip_id", ""))
-        manifest_path = item.get("manifest")
-        video_path = item.get("video")
+        clip_id = str(item.get("clip_id", "")) if isinstance(item, dict) else ""
+        manifest_path = item.get("manifest") if isinstance(item, dict) else None
+        video_path = item.get("video") if isinstance(item, dict) else None
         if not clip_id or not manifest_path or not video_path:
             results.append({"clip_id": clip_id, "status": "invalid_index_entry"})
             continue
         target = destination / f"{clip_id}_dossier.json"
-        if target.is_file():
-            results.append({"clip_id": clip_id, "status": "already_analyzed", "dossier_path": str(target)})
-            continue
         try:
-            analyze_strategy_clip(
-                video_path, manifest_path, target,
-                api_key=api_key, model=model, client=client,
+            manifest_file = Path(manifest_path).expanduser().resolve()
+            video_file = Path(video_path).expanduser().resolve()
+            manifest_bytes = manifest_file.read_bytes()
+            video_digest = hashlib.sha256()
+            with video_file.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    video_digest.update(chunk)
+            prompt_fingerprint = hashlib.sha256(DOSSIER_PROMPT.encode("utf-8")).hexdigest()
+            fingerprint = hashlib.sha256(json.dumps({
+                "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+                "video_sha256": video_digest.hexdigest(),
+                "model": selected_model,
+                "prompt_sha256": prompt_fingerprint,
+            }, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+            manifest_data = json.loads(manifest_bytes.decode("utf-8"))
+            source_key = manifest_data.get("source_video_sha256")
+            if not isinstance(source_key, str) or len(source_key) != 64:
+                source_key = hashlib.sha256(str(index_path).encode("utf-8")).hexdigest()
+
+            checkpoint = ensure_checkpoint(
+                source_key, "strategy_clip_analysis", clip_id, fingerprint,
+                db_path=checkpoint_db,
             )
-            results.append({"clip_id": clip_id, "status": "hypothesis_saved", "dossier_path": str(target)})
+            if checkpoint["status"] == "completed":
+                saved = checkpoint.get("output")
+                if not isinstance(saved, dict) or saved.get("clip_id") != clip_id:
+                    raise RuntimeError(
+                        f"Completed strategy checkpoint for {clip_id} has invalid saved dossier output."
+                    )
+                saved = dict(saved)
+                saved["_learning_input_sha256"] = fingerprint
+                _atomic_json(target, saved)
+                results.append({
+                    "clip_id": clip_id, "status": "already_analyzed",
+                    "dossier_path": str(target),
+                })
+                continue
+
+            claim = claim_checkpoint(
+                source_key, "strategy_clip_analysis", clip_id,
+                db_path=checkpoint_db, lease_seconds=1200, max_attempts=5,
+            )
+            if claim is None:
+                terminal = checkpoint["status"] == "failed" and not checkpoint.get("retryable", 0)
+                results.append({
+                    "clip_id": clip_id,
+                    "status": "terminal_failure" if terminal else "waiting_for_retry_or_active_worker",
+                    "error": checkpoint.get("error") if terminal else None,
+                })
+                continue
+
+            # Recover the narrow crash window after the validated dossier was
+            # written but before its SQLite completion transaction committed.
+            if target.is_file():
+                try:
+                    existing = _read_json(target)
+                except (OSError, ValueError, json.JSONDecodeError):
+                    existing = None
+                if (
+                    isinstance(existing, dict)
+                    and existing.get("_learning_input_sha256") == fingerprint
+                    and existing.get("clip_id") == clip_id
+                    and existing.get("approved_for_signal_engine") is False
+                ):
+                    complete_checkpoint(
+                        source_key, "strategy_clip_analysis", clip_id, existing,
+                        db_path=checkpoint_db,
+                    )
+                    results.append({
+                        "clip_id": clip_id, "status": "recovered_saved_dossier",
+                        "dossier_path": str(target),
+                    })
+                    continue
+
+            try:
+                dossier = analyze_strategy_clip(
+                    video_path, manifest_path, target,
+                    api_key=api_key, model=selected_model, client=client,
+                    request_gate_db_path=Path.cwd() / "processing_jobs.sqlite3",
+                )
+                dossier["_learning_input_sha256"] = fingerprint
+                _atomic_json(target, dossier)
+                complete_checkpoint(
+                    source_key, "strategy_clip_analysis", clip_id, dossier,
+                    db_path=checkpoint_db,
+                )
+                results.append({"clip_id": clip_id, "status": "hypothesis_saved", "dossier_path": str(target)})
+            except Exception as error:
+                retryable = is_retryable_gemini_error(error)
+                fail_checkpoint(
+                    source_key, "strategy_clip_analysis", clip_id, error,
+                    db_path=checkpoint_db, retryable=retryable,
+                    retry_after_seconds=gemini_retry_delay_seconds(error),
+                )
+                raise
         except Exception as error:
             results.append({"clip_id": clip_id, "status": "failed", "error": str(error)})
     return {
-        "model": model or os.environ.get("GEMINI_MODEL", DEFAULT_MODEL),
+        "model": selected_model,
         "clip_count": len(clips),
         "hypotheses_saved": sum(item["status"] == "hypothesis_saved" for item in results),
         "already_analyzed": sum(item["status"] == "already_analyzed" for item in results),
-        "failed": sum(item["status"] in {"failed", "invalid_index_entry"} for item in results),
+        "recovered_saved_dossiers": sum(item["status"] == "recovered_saved_dossier" for item in results),
+        "failed": sum(item["status"] in {"failed", "invalid_index_entry", "terminal_failure"} for item in results),
+        "waiting": sum(item["status"] == "waiting_for_retry_or_active_worker" for item in results),
         "approved_for_signal_engine": False,
         "results": results,
     }
-
 
 def main() -> int:
     import argparse

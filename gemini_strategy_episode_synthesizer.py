@@ -6,13 +6,21 @@ approve a strategy or write to the live signal engine.
 """
 from __future__ import annotations
 
+from gemini_request_gate import (
+    call_gemini, gemini_retry_delay_seconds, is_retryable_gemini_error,
+)
+
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 from typing import Any
 
 from strategy_understanding_contract import StrategyUnderstandingError
+from learning_checkpoints import (
+    claim_checkpoint, complete_checkpoint, ensure_checkpoint, fail_checkpoint,
+)
 
 DEFAULT_MODEL = "gemini-3.8-flash"
 SYNTHESIS_PROMPT = """You are synthesizing a teacher's complete Live Binary Options strategy explanation
@@ -221,6 +229,7 @@ def synthesize_episode(
     api_key: str | None = None,
     model: str | None = None,
     client: Any = None,
+    request_gate_db_path: str | Path = "processing_jobs.sqlite3",
 ) -> dict[str, Any]:
     if episode.get("market_type", "binary_options_live") != "binary_options_live":
         raise StrategyUnderstandingError("Only Live Binary Options episodes may be synthesized.")
@@ -244,14 +253,19 @@ def synthesize_episode(
         + json.dumps(episode, ensure_ascii=False)
         + "\nThe source claims are immutable. Do not alter, remove, or merge their wording."
     )
-    response = client.models.generate_content(
-        model=selected_model,
-        contents=[prompt],
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.1,
-            max_output_tokens=8192,
+    response = call_gemini(
+        lambda: client.models.generate_content(
+            model=selected_model,
+            contents=[prompt],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.1,
+                max_output_tokens=8192,
+            ),
         ),
+        project_key=os.getenv("GEMINI_PROJECT_KEY", "default-gemini-project"),
+        model=selected_model,
+        db_path=request_gate_db_path,
     )
     text = getattr(response, "text", None)
     if not isinstance(text, str) or not text.strip():
@@ -279,28 +293,107 @@ def main() -> int:
     output = Path(args.output_dir).expanduser()
     output.mkdir(parents=True, exist_ok=True)
     summary = []
+    checkpoint_db = output / "processing_jobs.sqlite3"
+    request_gate_db = Path.cwd() / "processing_jobs.sqlite3"
+    selected_model = args.model or os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
+
     for episode in episodes:
         episode_id = str(episode.get("strategy_episode_id", "unknown"))
         target = output / f"{episode_id}_synthesis.json"
-        if target.is_file():
-            summary.append({"episode_id": episode_id, "status": "already_synthesized"})
-            continue
         try:
-            result = synthesize_episode(episode, model=args.model)
-            temp = target.with_suffix(".json.tmp")
-            temp.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-            temp.replace(target)
-            summary.append({"episode_id": episode_id, "status": "hypothesis_saved", "output": str(target)})
+            source_key = episode.get("source_video_sha256")
+            if not isinstance(source_key, str) or len(source_key) != 64:
+                source_key = hashlib.sha256(str(episode.get("lesson_id", "unknown")).encode()).hexdigest()
+            fingerprint = hashlib.sha256(
+                json.dumps(
+                    {
+                        "episode": episode, "model": selected_model,
+                        "prompt_sha256": hashlib.sha256(SYNTHESIS_PROMPT.encode("utf-8")).hexdigest(),
+                    },
+                    ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                ).encode("utf-8")
+            ).hexdigest()
+            checkpoint = ensure_checkpoint(
+                source_key, "strategy_episode_synthesis", episode_id, fingerprint,
+                db_path=checkpoint_db,
+            )
+            if checkpoint["status"] == "completed":
+                saved = checkpoint.get("output")
+                if not isinstance(saved, dict) or saved.get("strategy_episode_id") != episode_id:
+                    raise RuntimeError(f"Completed synthesis checkpoint for {episode_id} has invalid output.")
+                saved = dict(saved)
+                saved["_learning_input_sha256"] = fingerprint
+                temp = target.with_suffix(".json.tmp")
+                temp.write_text(json.dumps(saved, ensure_ascii=False, indent=2), encoding="utf-8")
+                temp.replace(target)
+                summary.append({"episode_id": episode_id, "status": "already_synthesized"})
+                continue
+
+            claim = claim_checkpoint(
+                source_key, "strategy_episode_synthesis", episode_id,
+                db_path=checkpoint_db, lease_seconds=900, max_attempts=5,
+            )
+            if claim is None:
+                terminal = checkpoint["status"] == "failed" and not checkpoint.get("retryable", 0)
+                summary.append({
+                    "episode_id": episode_id,
+                    "status": "terminal_failure" if terminal else "waiting_for_retry_or_active_worker",
+                    "error": checkpoint.get("error") if terminal else None,
+                })
+                continue
+
+            # Recover an output written just before a process interruption.
+            if target.is_file():
+                try:
+                    existing = json.loads(target.read_text(encoding="utf-8"))
+                except (OSError, ValueError, json.JSONDecodeError):
+                    existing = None
+                if (
+                    isinstance(existing, dict)
+                    and existing.get("_learning_input_sha256") == fingerprint
+                    and existing.get("strategy_episode_id") == episode_id
+                    and existing.get("approved_for_signal_engine") is False
+                ):
+                    complete_checkpoint(
+                        source_key, "strategy_episode_synthesis", episode_id, existing,
+                        db_path=checkpoint_db,
+                    )
+                    summary.append({"episode_id": episode_id, "status": "recovered_synthesis", "output": str(target)})
+                    continue
+
+            try:
+                result = synthesize_episode(
+                    episode, model=selected_model, request_gate_db_path=request_gate_db,
+                )
+                result["_learning_input_sha256"] = fingerprint
+                temp = target.with_suffix(".json.tmp")
+                temp.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+                temp.replace(target)
+                complete_checkpoint(
+                    source_key, "strategy_episode_synthesis", episode_id, result,
+                    db_path=checkpoint_db,
+                )
+                summary.append({"episode_id": episode_id, "status": "hypothesis_saved", "output": str(target)})
+            except Exception as error:
+                retryable = is_retryable_gemini_error(error)
+                fail_checkpoint(
+                    source_key, "strategy_episode_synthesis", episode_id, error,
+                    db_path=checkpoint_db, retryable=retryable,
+                    retry_after_seconds=gemini_retry_delay_seconds(error),
+                )
+                raise
         except Exception as error:
             summary.append({"episode_id": episode_id, "status": "failed", "error": str(error)})
     print(json.dumps({
         "episode_count": len(episodes),
         "syntheses_saved": sum(item["status"] == "hypothesis_saved" for item in summary),
-        "failed": sum(item["status"] == "failed" for item in summary),
+        "failed": sum(item["status"] in {"failed", "terminal_failure"} for item in summary),
+        "waiting": sum(item["status"] == "waiting_for_retry_or_active_worker" for item in summary),
+        "recovered": sum(item["status"] == "recovered_synthesis" for item in summary),
         "approved_for_signal_engine": False,
         "results": summary,
     }, ensure_ascii=False, indent=2))
-    return 0 if all(item["status"] != "failed" for item in summary) else 1
+    return 0 if all(item["status"] in {"hypothesis_saved", "already_synthesized", "recovered_synthesis"} for item in summary) else 1
 
 
 if __name__ == "__main__":

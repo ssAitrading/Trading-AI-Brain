@@ -25,6 +25,7 @@ STAGES = (
     "save_lesson",
     "build_teaching_windows",
     "extract_strategy_clips",
+    "understand_strategies",
 )
 JOB_STATUSES = {"queued", "running", "completed", "failed"}
 STAGE_STATUSES = {"pending", "running", "completed", "failed"}
@@ -79,6 +80,10 @@ def initialize_job_store(db_path=DEFAULT_DB_PATH):
             connection.execute(
                 "ALTER TABLE processing_jobs ADD COLUMN market_type TEXT NOT NULL DEFAULT 'binary_options_live'"
             )
+        if "audio_track_index" not in columns:
+            connection.execute(
+                "ALTER TABLE processing_jobs ADD COLUMN audio_track_index INTEGER NOT NULL DEFAULT 0"
+            )
         connection.execute("""
             CREATE TABLE IF NOT EXISTS processing_job_stages (
                 job_id TEXT NOT NULL,
@@ -123,7 +128,7 @@ def initialize_job_store(db_path=DEFAULT_DB_PATH):
 
 
 def create_job(video_path, lesson_name="Trading Lesson", db_path=DEFAULT_DB_PATH,
-               market_type="binary_options_live"):
+               market_type="binary_options_live", audio_track_index=0):
     if not isinstance(video_path, str) or not video_path.strip():
         raise ProcessingJobError("video_path is required.")
     if not isinstance(lesson_name, str) or not lesson_name.strip():
@@ -133,6 +138,8 @@ def create_job(video_path, lesson_name="Trading Lesson", db_path=DEFAULT_DB_PATH
     ):
         raise ProcessingJobError("Lesson source must be Live Forex or Live Binary Options; OTC is disabled.")
     market_type = market_type.casefold().strip()
+    if isinstance(audio_track_index, bool) or not isinstance(audio_track_index, int) or audio_track_index < 0:
+        raise ProcessingJobError("audio_track_index must be a non-negative integer.")
     initialize_job_store(db_path)
     job_id = uuid.uuid4().hex
     absolute_video_path = os.path.abspath(video_path)
@@ -143,9 +150,9 @@ def create_job(video_path, lesson_name="Trading Lesson", db_path=DEFAULT_DB_PATH
     with _connect(db_path) as connection:
         connection.execute(
             """INSERT INTO processing_jobs
-               (job_id, lesson_name, video_path, source_sha256, market_type, status)
-               VALUES (?, ?, ?, ?, ?, 'queued')""",
-            (job_id, lesson_name.strip(), absolute_video_path, source_sha256, market_type),
+               (job_id, lesson_name, video_path, source_sha256, market_type, audio_track_index, status)
+               VALUES (?, ?, ?, ?, ?, ?, 'queued')""",
+            (job_id, lesson_name.strip(), absolute_video_path, source_sha256, market_type, audio_track_index),
         )
         connection.executemany(
             """INSERT INTO processing_job_stages

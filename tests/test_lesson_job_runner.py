@@ -110,7 +110,16 @@ class LessonJobRunnerRecoveryTests(unittest.TestCase):
             }]),
             patch("lesson_job_runner.save_lesson_with_rules", return_value=42),
             patch("lesson_job_runner.verify_completed_job", return_value=42),
-        patch("lesson_job_runner.build_strategy_clips", side_effect=self._fake_build_strategy_clips),
+            patch("lesson_job_runner.build_strategy_clips", side_effect=self._fake_build_strategy_clips),
+            patch("teacher_learning_pipeline.run_teacher_learning", side_effect=lambda *args, **kwargs: {
+                "status": "quarantined_non_binary_options_source" if kwargs.get("market_type") == "forex" else "evidence_grounded_hypotheses_saved_needs_human_review",
+                "understanding_status": "quarantined" if kwargs.get("market_type") == "forex" else "hypothesis_only",
+                "synthesis_count": 0 if kwargs.get("market_type") == "forex" else 1,
+                "approved_for_signal_engine": False,
+                "human_verified": False,
+                "needs_human_review": True,
+                "assessment_status": "not_applicable" if kwargs.get("market_type") == "forex" else "awaiting_independent_held_out_cases",
+            }),
         ]
         mocks = [item.start() for item in patchers]
         for item in patchers:
@@ -137,6 +146,7 @@ class LessonJobRunnerRecoveryTests(unittest.TestCase):
                 "inspect_video", "extract_audio", "transcribe_audio",
                 "extract_frames", "link_evidence", "extract_candidates",
                 "save_lesson", "build_teaching_windows", "extract_strategy_clips",
+                "understand_strategies",
             ],
         )
         lesson_data = Path("lesson_output") / job_id / "lesson_data.json"
@@ -148,7 +158,8 @@ class LessonJobRunnerRecoveryTests(unittest.TestCase):
         self.assertTrue(clip_index.is_file())
         clip_manifest = Path("lesson_output") / job_id / "strategy_clips" / "strategy_clip_0001" / "clip_manifest.json"
         self.assertTrue(clip_manifest.is_file())
-        self.assertEqual(job["stages"][-1]["output"]["understanding_status"], "not_performed")
+        self.assertEqual(job["stages"][-1]["output"]["understanding_status"], "hypothesis_only")
+        self.assertFalse(job["stages"][-1]["output"]["approved_for_signal_engine"])
         self.assertEqual(mocks["frame_calls"]["count"], 1)
 
     def test_forex_source_market_is_persisted_through_resumable_pipeline(self):

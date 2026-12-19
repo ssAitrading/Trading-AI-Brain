@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Translate clip transcripts and analyze timestamped teacher clips."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -19,17 +20,14 @@ def _atomic_json(path: Path, value: dict) -> None:
 
 
 def _translate_clip_manifests(index_path: Path, clip_index: dict, model=None) -> dict:
-    """Add English sidecar fields to clip manifests before Gemini strategy analysis."""
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        raise RuntimeError(
-            "GEMINI_API_KEY is required for automatic bilingual transcription. "
-            "Use --original-language-only to skip translation."
-        )
-    from google import genai
-    from bilingual_transcription import translate_transcript_segments, transcript_sha256
+    """Add model- and transcript-bound English sidecar fields to clip manifests."""
+    from bilingual_transcription import (
+        DEFAULT_MODEL, translate_transcript_segments, transcript_sha256,
+    )
 
-    client = genai.Client(api_key=api_key)
+    selected_model = model or os.getenv("GEMINI_TRANSLATION_MODEL", DEFAULT_MODEL)
+    api_key = os.getenv("GEMINI_API_KEY")
+    client = None
     translated_clips = 0
     translated_segments = 0
     uncertain_segments = 0
@@ -44,17 +42,90 @@ def _translate_clip_manifests(index_path: Path, clip_index: dict, model=None) ->
         segments = manifest.get("transcript_segments")
         if not isinstance(segments, list):
             raise ValueError(f"Clip manifest has no transcript segment list: {manifest_path}")
-        if not segments or all(
-            isinstance(segment, dict) and isinstance(segment.get("english_translation"), str)
-            for segment in segments
-        ):
+        if not segments:
             continue
 
-        result = translate_transcript_segments(segments, model=model, client=client)
+        # Hash only the original transcript fields. Existing English sidecars
+        # must not make a changed source transcript look unchanged.
+        original_segments = [
+            {
+                key: value for key, value in segment.items()
+                if key not in {
+                    "english_translation", "translation_status",
+                    "translation_uncertain_terms",
+                }
+            }
+            for segment in segments
+            if isinstance(segment, dict)
+        ]
+        source_transcript_hash = transcript_sha256(original_segments)
+        sidecar_fingerprint = transcript_sha256([
+            {
+                "english_translation": segment.get("english_translation"),
+                "translation_status": segment.get("translation_status"),
+                "translation_uncertain_terms": segment.get("translation_uncertain_terms"),
+            }
+            for segment in segments if isinstance(segment, dict)
+        ])
+        translation_meta = manifest.get("transcript_translation", {})
+        source_and_model_current = (
+            len(original_segments) == len(segments)
+            and all(isinstance(segment.get("english_translation"), str)
+                    and segment["english_translation"].strip() for segment in segments)
+            and isinstance(translation_meta, dict)
+            and translation_meta.get("source_transcript_sha256") == source_transcript_hash
+            and translation_meta.get("translation_model") == selected_model
+            and translation_meta.get("original_transcript_preserved") is True
+        )
+        if source_and_model_current and not translation_meta.get("translation_output_sha256"):
+            # Backfill the integrity digest for manifests produced by the
+            # earlier checkpoint version; do not retransmit already translated
+            # segments or spend the user's limited free-tier quota.
+            translation_meta["translation_output_sha256"] = sidecar_fingerprint
+            manifest["transcript_translation"] = translation_meta
+            _atomic_json(manifest_path, manifest)
+            continue
+        already_current = (
+            source_and_model_current
+            and translation_meta.get("translation_output_sha256") == sidecar_fingerprint
+        )
+        if already_current:
+            continue
+
+        if client is None:
+            if not api_key:
+                raise RuntimeError(
+                    "GEMINI_API_KEY is required for untranslated or stale Urdu/Hindi transcript segments."
+                )
+            from google import genai
+            client = genai.Client(api_key=api_key)
+
+        source_fingerprint = manifest.get("source_video_sha256")
+        if not isinstance(source_fingerprint, str) or len(source_fingerprint) != 64:
+            source_fingerprint = hashlib.sha256(
+                str(index_path).encode("utf-8")
+            ).hexdigest()
+        clip_id = str(manifest.get("clip_id") or package.get("clip_id") or manifest_path.stem)
+        result = translate_transcript_segments(
+            segments, model=selected_model, client=client,
+            checkpoint_job_id=source_fingerprint,
+            checkpoint_item_prefix=clip_id,
+            checkpoint_db_path=str(index_path.parent / "processing_jobs.sqlite3"),
+            request_gate_db_path=str(Path.cwd() / "processing_jobs.sqlite3"),
+        )
         manifest["transcript_segments"] = result["segments"]
+        translated_sidecar_fingerprint = transcript_sha256([
+            {
+                "english_translation": segment.get("english_translation"),
+                "translation_status": segment.get("translation_status"),
+                "translation_uncertain_terms": segment.get("translation_uncertain_terms"),
+            }
+            for segment in result["segments"]
+        ])
         manifest["transcript_translation"] = {
             "schema_version": result["schema_version"],
-            "source_transcript_sha256": transcript_sha256(segments),
+            "source_transcript_sha256": source_transcript_hash,
+            "translation_output_sha256": translated_sidecar_fingerprint,
             "translation_model": result["translation_model"],
             "target_language": "en",
             "original_transcript_preserved": True,
@@ -73,6 +144,7 @@ def _translate_clip_manifests(index_path: Path, clip_index: dict, model=None) ->
         "translated_segment_count": translated_segments,
         "uncertain_segment_count": uncertain_segments,
         "original_transcript_preserved": True,
+        "translation_model": selected_model,
     }
 
 

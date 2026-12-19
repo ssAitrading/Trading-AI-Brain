@@ -104,6 +104,12 @@ class GeminiEpisodeSynthesizerTests(unittest.TestCase):
         with self.assertRaises(StrategyUnderstandingError):
             validate_episode_synthesis(data, episode())
 
+    def test_rejects_reworded_or_omitted_original_conflict_statement(self):
+        data = valid_synthesis()
+        data["conflicts"][0]["competing_statements"][0] = "A different paraphrase."
+        with self.assertRaises(StrategyUnderstandingError):
+            validate_episode_synthesis(data, episode())
+
     def test_rejects_omitted_pre_detected_conflict(self):
         data = valid_synthesis()
         data["conflicts"] = []

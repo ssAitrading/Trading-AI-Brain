@@ -19,6 +19,18 @@ DEFAULT_REQUESTS_PER_MINUTE = 15
 DEFAULT_MAX_ATTEMPTS = 5
 
 
+class GeminiCooldownError(RuntimeError):
+    """Raised instead of sleeping through a persisted server cooldown."""
+
+    def __init__(self, retry_after_seconds: float):
+        self.retry_delay = float(retry_after_seconds)
+        self.status_code = 429
+        super().__init__(
+            f"Gemini request is paused by a persisted server cooldown; "
+            f"retry in {self.retry_delay:.3f} seconds."
+        )
+
+
 def _connect(db_path: str | Path):
     path = Path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -164,6 +176,11 @@ def call_gemini(
         raise ValueError("max_attempts must be positive.")
     for attempt in range(1, max_attempts + 1):
         wait = _reserve_slot(project_key, model, db_path, requests_per_minute)
+        if wait > max_retry_seconds:
+            # A server-directed daily quota cooldown can last many hours. Do not
+            # block a worker/process for that duration; let the durable item
+            # checkpoint persist this exact retry deadline and exit cleanly.
+            raise GeminiCooldownError(wait)
         if wait:
             sleep(wait)
         try:

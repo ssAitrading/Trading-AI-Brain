@@ -148,7 +148,7 @@ def build_strategy_episodes(
                 for existing in group
             )
             same_scope = not any(reason in {"different_source_lessons", "different_source_videos", "market_scope_mismatch", "not_live_binary_options"} for _, reason in decisions)
-            if (explicit_match and same_scope) or any(_explicit_link(record, existing) for existing in group) or all(ok for ok, _ in decisions):
+            if (explicit_match and same_scope) or all(ok for ok, _ in decisions):
                 group.append(record)
                 placed = True
                 break

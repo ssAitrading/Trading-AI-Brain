@@ -75,6 +75,51 @@ class TranslationManifestFreshnessTests(unittest.TestCase):
             }]),
         )
 
+    def test_tampered_translation_sidecar_is_not_reused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = root / "clip_manifest.json"
+            original = [{"start": 0.0, "end": 1.0, "text": "support"}]
+            manifest_path.write_text(json.dumps({
+                "clip_id": "clip-tampered",
+                "source_video_sha256": "8" * 64,
+                "transcript_segments": [{
+                    **original[0],
+                    "english_translation": "tampered",
+                    "translation_status": "translated",
+                    "translation_uncertain_terms": [],
+                }],
+                "transcript_translation": {
+                    "source_transcript_sha256": transcript_sha256(original),
+                    "translation_output_sha256": transcript_sha256([{
+                        "english_translation": "support",
+                        "translation_status": "translated",
+                        "translation_uncertain_terms": [],
+                    }]),
+                    "translation_model": "gemini-3.8-flash",
+                    "original_transcript_preserved": True,
+                },
+            }), encoding="utf-8")
+            index_path = root / "clip_index.json"
+            index = {"clips": [{"clip_id": "clip-tampered", "manifest": str(manifest_path)}]}
+            translated = {
+                "schema_version": 1,
+                "translation_model": "gemini-3.8-flash",
+                "segments": [{
+                    **original[0],
+                    "english_translation": "support",
+                    "translation_status": "translated",
+                    "translation_uncertain_terms": [],
+                }],
+            }
+            with (
+                patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"}),
+                patch("google.genai.Client"),
+                patch("bilingual_transcription.translate_transcript_segments", return_value=translated) as translate,
+            ):
+                _translate_clip_manifests(index_path, index)
+        self.assertEqual(translate.call_count, 1)
+
     def test_changed_original_transcript_invalidates_old_translation_sidecar(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

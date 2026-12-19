@@ -103,8 +103,9 @@ def ensure_checkpoint(job_id, workflow, item_key, input_sha256, db_path=DEFAULT_
     initialize_checkpoint_store(db_path)
     now = _iso(_now())
     with _connect(db_path) as connection:
+        connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
-            """SELECT input_sha256 FROM learning_checkpoints
+            """SELECT input_sha256, status, lease_until FROM learning_checkpoints
                WHERE job_id=? AND workflow=? AND item_key=?""",
             (job_id, workflow, item_key),
         ).fetchone()
@@ -116,6 +117,15 @@ def ensure_checkpoint(job_id, workflow, item_key, input_sha256, db_path=DEFAULT_
                 (*values, now),
             )
         elif row["input_sha256"] != input_sha256:
+            if row["status"] == "running" and row["lease_until"]:
+                try:
+                    active_lease = datetime.fromisoformat(row["lease_until"]) > _now()
+                except (TypeError, ValueError, OverflowError):
+                    active_lease = False
+                if active_lease:
+                    raise LearningCheckpointError(
+                        "Cannot replace checkpoint input while another worker holds an active lease."
+                    )
             connection.execute(
                 """UPDATE learning_checkpoints SET input_sha256=?, status='pending',
                    attempts=0, output_json=NULL, error=NULL, retry_at=NULL,

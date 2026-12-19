@@ -12,7 +12,9 @@ import time
 from pathlib import Path
 from typing import Any
 
-from gemini_request_gate import call_gemini, is_retryable_gemini_error
+from gemini_request_gate import (
+    call_gemini, gemini_retry_delay_seconds, is_retryable_gemini_error,
+)
 from learning_checkpoints import (
     claim_checkpoint, complete_checkpoint, ensure_checkpoint, fail_checkpoint,
 )
@@ -355,6 +357,7 @@ def analyze_clip_index(
                 fail_checkpoint(
                     source_key, "strategy_clip_analysis", clip_id, error,
                     db_path=checkpoint_db, retryable=retryable,
+                    retry_after_seconds=gemini_retry_delay_seconds(error),
                 )
                 raise
         except Exception as error:

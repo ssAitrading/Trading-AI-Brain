@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "strategy_id": "teacher-quotex-level-break-retest-continuation-001",
+  "name": "Key-level break, retest and trend continuation",
+  "source": {
+    "lesson_id": "quotex-candlestick-psychology-live",
+    "source_video": "Increase win rate in Quotex _Candlestick Psychology _ binary options trading _ Quotex_720p.mp4",
+    "source_video_sha256": "ab41c05c9fac7a09196364d6bf6a65b85704861ed2898ee407af46f316ada7ed",
+    "market_type": "binary_options_live",
+    "otc_allowed": false,
+    "human_audio_transcript_chart_review": "user_reported_verified",
+    "assistant_independent_audio_listening": false
+  },
+  "strategy": {
+    "core_idea": "Mark the important support/resistance zone, wait for price to break it, then use the retest and candle behaviour to decide whether the existing trend can continue. Do not enter merely because price touched or crossed a level.",
+    "mechanism": "The teacher explains that a level break can indicate that the side defending the level has weakened; a retest/rejection or continuation candle provides additional confirmation. This is the teacher's stated rationale, not an independently proven market law.",
+    "market_context": "Use the main/distant levels and the prevailing trend. The teacher warns that small intermediate levels can distract and cause missed trades. The chart examples show a 1-minute chart; the transcript does not establish that this is the only permitted timeframe.",
+    "setup_recognition": [
+      "Identify the main support/resistance zone from relevant candle opens, highs/lows and wicks; the teacher compares wick sizes and sometimes marks a zone rather than a single exact price.",
+      "Observe whether price breaks the marked level.",
+      "Wait for price to return/retest the level or for the teacher-described confirming candle sequence.",
+      "Check whether the candle closes within/through the level and whether the move is strong enough to support continuation."
+    ],
+    "direction": "For a confirmed break/retest in an established uptrend, consider UP continuation; for a confirmed break/retest in an established downtrend, consider DOWN continuation. Direction must follow the actual trend and side of the break, not a fixed candle colour.",
+    "entry_trigger": "Wait for the level break and the retest/confirmation. The teacher's examples include waiting for a confirming candle after a level break; exact trigger differs by scenario and must be chart-tested before automation.",
+    "expiry": null,
+    "invalidation": [
+      "Do not treat a weak, small-bodied candle with a prominent wick as strong confirmation.",
+      "Do not enter while price is still reacting repeatedly inside a zone without a clear break/confirmation.",
+      "If the expected continuation fails and the opposite trend/structure is confirmed, do not keep forcing the original direction."
+    ],
+    "no_trade_conditions": [
+      "A gap or level touch alone is not sufficient: the teacher explicitly says he skipped a trade because the candle was weak.",
+      "Wait rather than enter before the required retest/confirming candle.",
+      "Avoid overtrading in zones where price has repeatedly reversed."
+    ],
+    "exceptions": [
+      "If a reversal scenario does not work, the teacher says to switch to continuation with the prevailing trend rather than persist with the reversal idea.",
+      "Some examples use a broader zone because the exact level within the zone is uncertain."
+    ],
+    "timeframe_and_expiry_notes": "Visible chart examples use 1-minute candles. The lesson transcript does not specify a reliable binary-options expiry duration for this strategy. Do not infer expiry from candle timeframe."
+  },
+  "evidence": [
+    {"source_time": "00:31:15-00:31:50", "transcript_summary": "Teacher describes continuation after the marked level is broken and says a retest candle can provide the entry.", "candidate_indices": [15]},
+    {"source_time": "00:33:07-00:33:41", "transcript_summary": "Teacher explains that a weak candle with a large wick is not a strong candle and says he did not take the trade; he waits for the level break before considering DOWN continuation.", "candidate_indices": [16]},
+    {"source_time": "00:38:45-00:39:22", "transcript_summary": "Teacher waits after a level break for a confirming candle; describes taking a short after the candle makes a lower low, and later switching back to buyers when the structure changes.", "candidate_indices": [20]},
+    {"source_time": "00:39:26-00:40:16", "transcript_summary": "Teacher explains not to take the opposite-side trade against the continuing uptrend; when the reversal idea fails, use trend continuation instead.", "candidate_indices": [21, 22, 23]}
+  ],
+  "chart_evidence": [
+    {"frame": "frame_60150.jpg", "source_time": "00:33:25", "supports": "1-minute chart with marked horizontal zones and weak candle/wick example; contextual evidence only."},
+    {"frame": "frame_70350.jpg", "source_time": "00:39:05", "supports": "1-minute chart with marked levels and post-move candle sequence; contextual evidence only."}
+  ],
+  "verification": {
+    "status": "incomplete_not_verified",
+    "completed": [
+      "Source video fingerprint and live binary-options / OTC-excluded metadata cross-checked between the two supplied ZIPs.",
+      "24 candidate records and 15 clip manifests inspected.",
+      "Relevant transcript passages and corresponding chart frames inspected.",
+      "User reports manually matching all 24 candidates against original audio, transcript and chart."
+    ],
+    "blocking_gaps": [
+      "Binary-options expiry duration is not specified in the evidence reviewed.",
+      "Exact candle-by-candle entry trigger must be resolved for each setup variation before signal-engine use.",
+      "No held-out chart test or strategy-specific pass/fail evaluation has yet been recorded."
+    ],
+    "signal_engine_approval": false
+  }
+}

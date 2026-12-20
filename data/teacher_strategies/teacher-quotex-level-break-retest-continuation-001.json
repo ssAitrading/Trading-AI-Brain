@@ -22,8 +22,8 @@
       "Check whether the candle closes within/through the level and whether the move is strong enough to support continuation."
     ],
     "direction": "For a confirmed break/retest in an established uptrend, consider UP continuation; for a confirmed break/retest in an established downtrend, consider DOWN continuation. Direction must follow the actual trend and side of the break, not a fixed candle colour.",
-    "entry_trigger": "Wait for the level break and the retest/confirmation. The teacher's examples include waiting for a confirming candle after a level break; exact trigger differs by scenario and must be chart-tested before automation.",
-    "expiry": null,
+    "entry_trigger": "User-confirmed teacher example at 00:31:15-00:32:20: price first has a seller candle break below the marked support; a buyer candle then breaks upward through that same support; the following seller candle closes back inside the support zone; the teacher then takes CALL (UP). This is a documented example, not yet a generalized executable rule; its candle-by-candle trigger must pass held-out chart testing.",
+    "expiry": "1 minute",
     "invalidation": [
       "Do not treat a weak, small-bodied candle with a prominent wick as strong confirmation.",
       "Do not enter while price is still reacting repeatedly inside a zone without a clear break/confirmation.",
@@ -38,17 +38,59 @@
       "If a reversal scenario does not work, the teacher says to switch to continuation with the prevailing trend rather than persist with the reversal idea.",
       "Some examples use a broader zone because the exact level within the zone is uncertain."
     ],
-    "timeframe_and_expiry_notes": "Visible chart examples use 1-minute candles. The lesson transcript does not specify a reliable binary-options expiry duration for this strategy. Do not infer expiry from candle timeframe."
+    "timeframe_and_expiry_notes": "In the user-confirmed 00:31:15-00:32:20 example, the chart timeframe is 1 minute and the binary-options expiry is 1 minute. The specific sequence is seller breaks below support, buyer breaks upward through the same support, next seller candle closes back inside support, then teacher takes CALL (UP). Do not assume this exact sequence applies to every setup variation without held-out testing."
   },
   "evidence": [
-    {"source_time": "00:31:15-00:31:50", "transcript_summary": "Teacher describes continuation after the marked level is broken and says a retest candle can provide the entry.", "candidate_indices": [15]},
-    {"source_time": "00:33:07-00:33:41", "transcript_summary": "Teacher explains that a weak candle with a large wick is not a strong candle and says he did not take the trade; he waits for the level break before considering DOWN continuation.", "candidate_indices": [16]},
-    {"source_time": "00:38:45-00:39:22", "transcript_summary": "Teacher waits after a level break for a confirming candle; describes taking a short after the candle makes a lower low, and later switching back to buyers when the structure changes.", "candidate_indices": [20]},
-    {"source_time": "00:39:26-00:40:16", "transcript_summary": "Teacher explains not to take the opposite-side trade against the continuing uptrend; when the reversal idea fails, use trend continuation instead.", "candidate_indices": [21, 22, 23]}
+    {
+      "source_time": "00:31:15-00:32:20",
+      "transcript_summary": "User-confirmed chart/audio observation: sellers first break below support; a buyer candle then breaks upward through that same support; the next seller candle closes back inside the support zone; teacher takes CALL (UP). User confirms 1-minute chart timeframe and 1-minute binary-options expiry.",
+      "candidate_indices": [
+        15
+      ],
+      "evidence_origin": "user_reported_original_audio_transcript_chart_review"
+    },
+    {
+      "source_time": "00:31:15-00:31:50",
+      "transcript_summary": "Teacher describes continuation after the marked level is broken and says a retest candle can provide the entry.",
+      "candidate_indices": [
+        15
+      ]
+    },
+    {
+      "source_time": "00:33:07-00:33:41",
+      "transcript_summary": "Teacher explains that a weak candle with a large wick is not a strong candle and says he did not take the trade; he waits for the level break before considering DOWN continuation.",
+      "candidate_indices": [
+        16
+      ]
+    },
+    {
+      "source_time": "00:38:45-00:39:22",
+      "transcript_summary": "Teacher waits after a level break for a confirming candle; describes taking a short after the candle makes a lower low, and later switching back to buyers when the structure changes.",
+      "candidate_indices": [
+        20
+      ]
+    },
+    {
+      "source_time": "00:39:26-00:40:16",
+      "transcript_summary": "Teacher explains not to take the opposite-side trade against the continuing uptrend; when the reversal idea fails, use trend continuation instead.",
+      "candidate_indices": [
+        21,
+        22,
+        23
+      ]
+    }
   ],
   "chart_evidence": [
-    {"frame": "frame_60150.jpg", "source_time": "00:33:25", "supports": "1-minute chart with marked horizontal zones and weak candle/wick example; contextual evidence only."},
-    {"frame": "frame_70350.jpg", "source_time": "00:39:05", "supports": "1-minute chart with marked levels and post-move candle sequence; contextual evidence only."}
+    {
+      "frame": "frame_60150.jpg",
+      "source_time": "00:33:25",
+      "supports": "1-minute chart with marked horizontal zones and weak candle/wick example; contextual evidence only."
+    },
+    {
+      "frame": "frame_70350.jpg",
+      "source_time": "00:39:05",
+      "supports": "1-minute chart with marked levels and post-move candle sequence; contextual evidence only."
+    }
   ],
   "verification": {
     "status": "incomplete_not_verified",
@@ -56,12 +98,13 @@
       "Source video fingerprint and live binary-options / OTC-excluded metadata cross-checked between the two supplied ZIPs.",
       "24 candidate records and 15 clip manifests inspected.",
       "Relevant transcript passages and corresponding chart frames inspected.",
-      "User reports manually matching all 24 candidates against original audio, transcript and chart."
+      "User reports manually matching all 24 candidates against original audio, transcript and chart.",
+      "User clarified the 00:31:15-00:32:20 example: seller break below support, buyer break upward through the same support, next seller candle closes back inside support, then teacher takes CALL (UP); 1-minute chart timeframe and 1-minute expiry."
     ],
     "blocking_gaps": [
-      "Binary-options expiry duration is not specified in the evidence reviewed.",
       "Exact candle-by-candle entry trigger must be resolved for each setup variation before signal-engine use.",
-      "No held-out chart test or strategy-specific pass/fail evaluation has yet been recorded."
+      "No held-out chart test or strategy-specific pass/fail evaluation has yet been recorded.",
+      "The specific entry sequence is now documented from user-reported review, but it has not yet passed a held-out chart test; the 31:15 example itself cannot serve as its own test."
     ],
     "signal_engine_approval": false
   }

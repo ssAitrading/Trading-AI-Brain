@@ -59,7 +59,7 @@ def main():
             ax.vlines(x, bar["low"], bar["high"], linewidth=1)
             bottom = min(bar["open"], bar["close"])
             height = max(abs(bar["close"] - bar["open"]), 1e-8)
-            ax.add_patch(Rectangle((x - 0.32, bottom), 0.64, height, fill=False, linewidth=1.2))
+            ax.add_patch(Rectangle((x - 0.32, bottom), 0.64, height, facecolor=("black" if bar["close"] < bar["open"] else "white"), edgecolor="black", linewidth=1.2))
         support = float(candidate["support"])
         tol = float(candidate["zone_tolerance"])
         ax.axhspan(support - tol, support + tol, alpha=0.15)

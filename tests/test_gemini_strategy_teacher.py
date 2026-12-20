@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from gemini_strategy_teacher import (
+    _clip_context,
     _validate_model_dossier,
     analyze_clip_index,
     analyze_strategy_clip,
@@ -85,6 +86,8 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
             "source_end_seconds": 180.0,
             "duration_seconds": 60.0,
             "market_type": "binary_options_live",
+            "otc_allowed": False,
+            "source_video_sha256": "a" * 64,
             "transcript_segments": [{"start": 10, "end": 14, "text": "rejection candle"}],
             "chart_frames": [],
             "strategy_episode_id": "teacher-marked-episode-1",
@@ -92,6 +95,45 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_clip_context_requires_explicit_live_binary_options_and_otc_disabled(self):
+        base = {
+            "clip_id": "clip_01",
+            "source_start_seconds": 120.0,
+            "source_end_seconds": 180.0,
+            "market_type": "binary_options_live",
+            "otc_allowed": False,
+            "source_video_sha256": "a" * 64,
+        }
+        self.assertEqual(_clip_context(base)["market_type"], "binary_options_live")
+        self.assertFalse(_clip_context(base)["otc_allowed"])
+        for field in ("market_type", "otc_allowed", "source_video_sha256"):
+            invalid = dict(base)
+            invalid.pop(field)
+            with self.subTest(field=field), self.assertRaises(StrategyUnderstandingError):
+                _clip_context(invalid)
+        invalid = dict(base, market_type="forex")
+        with self.assertRaises(StrategyUnderstandingError):
+            _clip_context(invalid)
+        invalid = dict(base, otc_allowed=True)
+        with self.assertRaises(StrategyUnderstandingError):
+            _clip_context(invalid)
+
+    def test_clip_context_rejects_boolean_timestamps_and_invalid_fingerprint(self):
+        base = {
+            "clip_id": "clip_01",
+            "source_start_seconds": 120.0,
+            "source_end_seconds": 180.0,
+            "market_type": "binary_options_live",
+            "otc_allowed": False,
+            "source_video_sha256": "a" * 64,
+        }
+        invalid = dict(base, source_start_seconds=True)
+        with self.assertRaises(StrategyUnderstandingError):
+            _clip_context(invalid)
+        invalid = dict(base, source_video_sha256="not-a-sha256")
+        with self.assertRaises(StrategyUnderstandingError):
+            _clip_context(invalid)
 
     def test_model_claims_are_saved_as_unapproved_hypothesis(self):
         client = FakeClient(valid_response())

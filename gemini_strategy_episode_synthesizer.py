@@ -136,7 +136,7 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
             if any(claim_map[str(ref)].get("kind") != expected_kind for ref in refs):
                 raise StrategyUnderstandingError("Synthesis provenance does not match cited claim kind.")
         if status != "unknown":
-            validate_dimension_refs(refs, dimension, "Synthesis statement")
+            validate_dimension_refs(refs, dimensions, "Synthesis statement")
 
     if not isinstance(raw.get("strategy_name"), str) or not raw["strategy_name"].strip():
         raise StrategyUnderstandingError("Episode synthesis needs a provisional strategy name.")
@@ -173,12 +173,18 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
         if example_type not in {"positive", "negative", "unclear"}:
             raise StrategyUnderstandingError("Every example must identify positive, negative, or unclear type.")
         if example_type == "unclear":
-            validate_item(item, "description", "positive_examples")
-            if item.get("evidence_status") != "unknown" and any(
-                claim_map[str(ref)].get("dimension") != claim_map[str(item["claim_ids"][0])].get("dimension")
-                for ref in item.get("claim_ids", [])
-            ):
-                raise StrategyUnderstandingError("Unclear example must cite claims from one evidence dimension.")
+            # An unclear example may concern any strategy dimension; it must
+            # not be mislabeled as positive evidence merely to pass validation.
+            validate_item(item, "description", required_dimensions)
+            if item.get("evidence_status") != "unknown":
+                cited_dimensions = {
+                    claim_map[str(ref)].get("dimension")
+                    for ref in item.get("claim_ids", [])
+                }
+                if len(cited_dimensions) != 1:
+                    raise StrategyUnderstandingError(
+                        "Unclear example must cite claims from exactly one evidence dimension."
+                    )
         else:
             dimension = "positive_examples" if example_type == "positive" else "negative_examples"
             validate_item(item, "description", dimension)
@@ -231,6 +237,7 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
     coverage = raw.get("coverage")
     if not isinstance(coverage, dict) or set(coverage) != required_dimensions:
         raise StrategyUnderstandingError("Synthesis coverage must report every required strategy dimension.")
+    unknown_dimensions = {item["dimension"] for item in unknowns}
     for dimension, record in coverage.items():
         if not isinstance(record, dict) or record.get("status") not in {"supported", "partial", "missing", "conflicted"}:
             raise StrategyUnderstandingError(f"Invalid coverage status for {dimension}.")
@@ -245,6 +252,10 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
             raise StrategyUnderstandingError(f"Conflicted dimension {dimension} must cite competing claims.")
         if refs:
             validate_dimension_refs(refs, dimension, f"Coverage for {dimension}")
+        if record["status"] in {"missing", "partial"} and dimension not in unknown_dimensions:
+            raise StrategyUnderstandingError(
+                f"Coverage for {dimension} is {record['status']} but has no matching unresolved question."
+            )
 
     result = dict(raw)
     result["human_verified"] = False

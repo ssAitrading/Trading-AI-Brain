@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import re
 import os
 import time
 from pathlib import Path
@@ -117,23 +119,43 @@ def _atomic_json(path: Path, value: dict[str, Any]) -> None:
 
 
 def _clip_context(manifest: dict[str, Any]) -> dict[str, Any]:
-    required = ("clip_id", "source_start_seconds", "source_end_seconds")
-    if any(key not in manifest for key in required):
-        raise ValueError("Clip manifest is missing identity or source timestamps.")
-    start = float(manifest["source_start_seconds"])
-    end = float(manifest["source_end_seconds"])
-    if start < 0 or end <= start:
-        raise ValueError("Clip manifest has invalid source timestamps.")
+    required = (
+        "clip_id", "source_start_seconds", "source_end_seconds",
+        "market_type", "otc_allowed", "source_video_sha256",
+    )
+    if not isinstance(manifest, dict) or any(key not in manifest for key in required):
+        raise StrategyUnderstandingError(
+            "Clip manifest must explicitly include identity, timestamps, live market scope, OTC flag, and source fingerprint."
+        )
+    if manifest.get("market_type") != "binary_options_live":
+        raise StrategyUnderstandingError("Teacher clip must explicitly be Live Binary Options.")
+    if manifest.get("otc_allowed") is not False:
+        raise StrategyUnderstandingError("Teacher clip manifest must explicitly disable OTC.")
+    source_hash = manifest.get("source_video_sha256")
+    if not isinstance(source_hash, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", source_hash):
+        raise StrategyUnderstandingError("Teacher clip manifest needs a valid source-video SHA-256.")
+    if not isinstance(manifest.get("clip_id"), str) or not manifest["clip_id"].strip():
+        raise StrategyUnderstandingError("Teacher clip manifest needs a non-empty clip ID.")
+    raw_start, raw_end = manifest["source_start_seconds"], manifest["source_end_seconds"]
+    if isinstance(raw_start, bool) or isinstance(raw_end, bool):
+        raise StrategyUnderstandingError("Clip manifest has invalid source timestamps.")
+    try:
+        start, end = float(raw_start), float(raw_end)
+    except (TypeError, ValueError, OverflowError):
+        raise StrategyUnderstandingError("Clip manifest has invalid source timestamps.")
+    if not (start >= 0 and end > start and math.isfinite(start) and math.isfinite(end)):
+        raise StrategyUnderstandingError("Clip manifest has invalid source timestamps.")
     return {
-        "clip_id": str(manifest["clip_id"]),
+        "clip_id": manifest["clip_id"],
         "lesson_id": manifest.get("lesson_id"),
         "source_start_seconds": start,
         "source_end_seconds": end,
         "transcript_segments": manifest.get("transcript_segments", []),
         "chart_frames": manifest.get("chart_frames", []),
-        "market_type": manifest.get("market_type", "binary_options_live"),
+        "market_type": manifest["market_type"],
+        "otc_allowed": False,
         "strategy_episode_id": manifest.get("strategy_episode_id"),
-        "source_video_sha256": manifest.get("source_video_sha256"),
+        "source_video_sha256": source_hash,
     }
 
 

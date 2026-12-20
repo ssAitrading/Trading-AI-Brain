@@ -33,6 +33,21 @@ ASSESSMENT_AXES = {
     "evidence_grounded_reasoning",
 }
 
+LEARNING_COVERAGE_DIMENSIONS = {
+    "identity_and_purpose",
+    "market_context_and_prerequisites",
+    "market_behaviour_and_rationale",
+    "chart_setup",
+    "direction_and_confirmations",
+    "entry_trigger_and_timing",
+    "expiry_and_timeframe",
+    "invalidation_and_failure_conditions",
+    "no_trade_conditions",
+    "exceptions_and_variations",
+    "positive_examples",
+    "negative_examples",
+}
+
 
 class StrategyUnderstandingError(ValueError):
     """Raised when strategy evidence or learning acceptance is unsafe."""
@@ -140,6 +155,16 @@ def evaluate_learning_assessment(
         failures.append("not_held_out")
     if results.get("examples_used_for_dossier") is True:
         failures.append("assessment_examples_leaked_into_dossier")
+
+    coverage = results.get("strategy_coverage")
+    if not isinstance(coverage, dict) or set(coverage) != LEARNING_COVERAGE_DIMENSIONS:
+        failures.append("incomplete_strategy_coverage_report")
+    else:
+        for dimension in sorted(LEARNING_COVERAGE_DIMENSIONS):
+            record = coverage.get(dimension)
+            status = record.get("status") if isinstance(record, dict) else None
+            if status != "supported":
+                failures.append(f"incomplete_strategy_coverage:{dimension}:{status or 'missing'}")
 
     passed = not failures and len(summary) == len(ASSESSMENT_AXES)
     return {

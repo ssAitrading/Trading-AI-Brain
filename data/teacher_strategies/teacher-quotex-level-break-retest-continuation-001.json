@@ -23,7 +23,7 @@
     ],
     "direction": "For a confirmed break/retest in an established uptrend, consider UP continuation; for a confirmed break/retest in an established downtrend, consider DOWN continuation. Direction must follow the actual trend and side of the break, not a fixed candle colour.",
     "entry_trigger": "For this broader break/retest continuation strategy, wait for a level break and a teacher-described retest/confirmation in the prevailing trend direction. Exact triggers vary by example and remain unverified until independently chart-tested. The distinct 00:31:15-00:32:20 failed-support-breakdown/reclaim CALL example is recorded separately as teacher-quotex-failed-breakdown-support-reclaim-call-001.",
-    "expiry": "1 minute",
+    "expiry": null,
     "invalidation": [
       "Do not treat a weak, small-bodied candle with a prominent wick as strong confirmation.",
       "Do not enter while price is still reacting repeatedly inside a zone without a clear break/confirmation.",

@@ -118,6 +118,25 @@ def _run(command: list[str]):
     subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
 
+def _probe_duration(path: Path, stream_selector: str, ffprobe: str) -> float:
+    """Read one selected media stream's actual duration; fail closed if unavailable."""
+    result = subprocess.run(
+        [
+            ffprobe, "-v", "error", "-select_streams", stream_selector,
+            "-show_entries", "stream=duration",
+            "-of", "default=noprint_wrappers=1:nokey=1", str(path),
+        ],
+        check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    values = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    if not values:
+        raise ValueError(f"Could not determine {stream_selector} duration for {path}.")
+    duration = _number(values[0], f"{stream_selector} duration")
+    if duration <= 0:
+        raise ValueError(f"{stream_selector} duration must be positive for {path}.")
+    return duration
+
+
 def build_strategy_clips(
     video_path: str | Path,
     windows: list[dict],
@@ -127,6 +146,7 @@ def build_strategy_clips(
     market_type: str = "binary_options_live",
     lesson_id: str | None = None,
     ffmpeg: str = "ffmpeg",
+    ffprobe: str = "ffprobe",
     source_audio_path: str | Path | None = None,
 ) -> dict:
     """Create MP4 + WAV + timestamped transcript/frame links per source interval.
@@ -146,12 +166,8 @@ def build_strategy_clips(
     if not windows:
         raise ValueError("At least one explicit or proposed review window is required.")
 
-    output = Path(output_dir).expanduser().resolve()
-    output.mkdir(parents=True, exist_ok=True)
-    source_hash = _sha256(source)
-    selected_audio_hash = _sha256(selected_audio) if selected_audio is not None else None
-    packages = []
-
+    prepared_windows = []
+    seen_clip_ids = set()
     for index, window in enumerate(windows, 1):
         if not isinstance(window, dict):
             raise ValueError("Each window must be an object.")
@@ -162,6 +178,31 @@ def build_strategy_clips(
         clip_id = str(window.get("clip_id") or f"strategy_clip_{index:04d}")
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", clip_id):
             raise ValueError(f"Unsafe clip_id: {clip_id!r}")
+        if clip_id in seen_clip_ids:
+            raise ValueError(f"Duplicate clip_id would overwrite an earlier evidence package: {clip_id}")
+        seen_clip_ids.add(clip_id)
+        prepared_windows.append((window, start, end, clip_id))
+
+    source_video_duration = _probe_duration(source, "v:0", ffprobe)
+    audio_source = selected_audio if selected_audio is not None else source
+    selected_audio_duration = _probe_duration(audio_source, "a:0", ffprobe)
+    for window, start, end, clip_id in prepared_windows:
+        if end > source_video_duration + 0.001:
+            raise ValueError(
+                f"Window {clip_id} ends at {end:.3f}s, beyond source video duration {source_video_duration:.3f}s."
+            )
+        if end > selected_audio_duration + 0.001:
+            raise ValueError(
+                f"Window {clip_id} ends at {end:.3f}s, beyond selected audio duration {selected_audio_duration:.3f}s."
+            )
+
+    output = Path(output_dir).expanduser().resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    source_hash = _sha256(source)
+    selected_audio_hash = _sha256(selected_audio) if selected_audio is not None else None
+    packages = []
+
+    for index, (window, start, end, clip_id) in enumerate(prepared_windows, 1):
         clip_dir = output / clip_id
         clip_dir.mkdir(parents=True, exist_ok=True)
         video_out = clip_dir / "source_clip.mp4"
@@ -290,6 +331,7 @@ def main():
     parser.add_argument("--duration", type=float, help="Required when proposing windows without --windows")
     parser.add_argument("--market-type", choices=("binary_options_live", "forex"), default="binary_options_live")
     parser.add_argument("--lesson-id")
+    parser.add_argument("--ffprobe", default="ffprobe")
     args = parser.parse_args()
 
     transcript_data = _load_json(args.transcript)
@@ -312,6 +354,7 @@ def main():
     result = build_strategy_clips(
         args.video, windows, transcript, args.output, frames,
         market_type=args.market_type, lesson_id=args.lesson_id,
+        ffprobe=args.ffprobe,
     )
     print(json.dumps({
         "status": "success",

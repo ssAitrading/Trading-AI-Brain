@@ -89,6 +89,20 @@ class StrategyEpisodeBuilderTests(unittest.TestCase):
         result = build_strategy_episodes([first, second])
         self.assertEqual(result["episode_count"], 2)
 
+    def test_episode_preserves_full_source_clip_boundaries(self):
+        item = dossier("clip_a", "strategy-a", "Support rejection", "Wait for rejection.")
+        item["source_video_sha256"] = "a" * 64
+        item["source_start_seconds"] = 120.0
+        item["source_end_seconds"] = 180.0
+        result = build_strategy_episodes([item])
+        episode = result["episodes"][0]
+        self.assertEqual(episode["source_clip_spans"], [{
+            "clip_id": "clip_a",
+            "source_video_sha256": "a" * 64,
+            "source_start_seconds": 120.0,
+            "source_end_seconds": 180.0,
+        }])
+
     def test_load_dossiers_can_ignore_stale_clip_artifacts(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

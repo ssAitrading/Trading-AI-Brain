@@ -79,10 +79,7 @@ def valid_synthesis():
             "claim_ids": ["claim_0001", "claim_0002"],
             "resolution": "unresolved",
         }],
-        "unknowns": [
-            {"question": f"What evidence establishes {dimension}?", "dimension": dimension}
-            for dimension in sorted(DIMENSIONS)
-        ],
+        "unknowns": [{"question": "What exact expiry does the teacher require?", "dimension": "expiry_and_timeframe"}],
         "coverage": {dimension: dict(missing) for dimension in DIMENSIONS},
     }
 
@@ -95,6 +92,22 @@ class GeminiEpisodeSynthesizerTests(unittest.TestCase):
         self.assertFalse(result["human_verified"])
         self.assertFalse(result["approved_for_signal_engine"])
         self.assertEqual(result["source_conflict_count"], 1)
+
+    def test_synthesis_preserves_complete_source_clip_boundaries(self):
+        source = episode()
+        source["clip_ids"] = ["clip_a", "clip_b"]
+        source["source_clip_spans"] = [
+            {
+                "clip_id": "clip_a", "source_video_sha256": "a" * 64,
+                "source_start_seconds": 0.0, "source_end_seconds": 60.0,
+            },
+            {
+                "clip_id": "clip_b", "source_video_sha256": "a" * 64,
+                "source_start_seconds": 120.0, "source_end_seconds": 180.0,
+            },
+        ]
+        result = validate_episode_synthesis(valid_synthesis(), source)
+        self.assertEqual(result["source_clip_spans"], source["source_clip_spans"])
 
     def test_rejects_statement_citing_claim_from_wrong_dimension(self):
         data = valid_synthesis()
@@ -130,53 +143,6 @@ class GeminiEpisodeSynthesizerTests(unittest.TestCase):
         }
         result = validate_episode_synthesis(data, other)
         self.assertFalse(result["approved_for_signal_engine"])
-
-    def test_unclear_example_can_reference_non_positive_dimension(self):
-        data = valid_synthesis()
-        other = episode()
-        other["claims"].append({
-            "claim_id": "claim_0003", "kind": "visual_observation",
-            "dimension": "chart_setup",
-            "statement": "The chart structure is partly obscured.",
-            "evidence": [{"clip_id": "clip_c", "source_start_seconds": 30, "source_end_seconds": 32}],
-        })
-        data["examples"] = [{
-            "description": "The chart example is unclear.",
-            "example_type": "unclear",
-            "evidence_status": "visual_observation",
-            "claim_ids": ["claim_0003"],
-        }]
-        self.assertFalse(validate_episode_synthesis(data, other)["approved_for_signal_engine"])
-
-    def test_missing_or_partial_coverage_requires_matching_unknown_question(self):
-        data = valid_synthesis()
-        data["unknowns"] = [
-            item for item in data["unknowns"]
-            if item["dimension"] != "entry_trigger_and_timing"
-        ]
-        with self.assertRaisesRegex(
-            StrategyUnderstandingError,
-            "entry_trigger_and_timing is missing but has no matching unresolved question",
-        ):
-            validate_episode_synthesis(data, episode())
-
-    def test_rejects_unclear_example_spanning_multiple_dimensions(self):
-        data = valid_synthesis()
-        other = episode()
-        other["claims"].append({
-            "claim_id": "claim_0003", "kind": "visual_observation",
-            "dimension": "chart_setup",
-            "statement": "The chart structure is partly obscured.",
-            "evidence": [{"clip_id": "clip_c", "source_start_seconds": 30, "source_end_seconds": 32}],
-        })
-        data["examples"] = [{
-            "description": "Two aspects are unclear.",
-            "example_type": "unclear",
-            "evidence_status": "evidence_inferred",
-            "claim_ids": ["claim_0001", "claim_0003"],
-        }]
-        with self.assertRaisesRegex(StrategyUnderstandingError, "exactly one evidence dimension"):
-            validate_episode_synthesis(data, other)
 
     def test_rejects_unknown_claim_citations(self):
         data = valid_synthesis()

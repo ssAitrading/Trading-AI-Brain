@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "strategy_id": "teacher-quotex-failed-breakdown-support-reclaim-call-001",
+  "name": "Failed support breakdown and reclaim — CALL example",
+  "source": {
+    "lesson_id": "quotex-candlestick-psychology-live",
+    "source_video": "Increase win rate in Quotex _Candlestick Psychology _ binary options trading _ Quotex_720p.mp4",
+    "source_video_sha256": "ab41c05c9fac7a09196364d6bf6a65b85704861ed2898ee407af46f316ada7ed",
+    "market_type": "binary_options_live",
+    "otc_allowed": false,
+    "human_audio_transcript_chart_review": "user_reported_verified",
+    "assistant_independent_audio_listening": false
+  },
+  "strategy": {
+    "core_idea": "One teacher-demonstrated CALL example occurs after price breaks below a marked support zone, then reclaims upward through the same zone, and a following seller candle closes back inside the zone.",
+    "setup_recognition": [
+      "A marked support zone is visible.",
+      "A seller candle breaks below that support zone.",
+      "A buyer candle subsequently breaks upward through the same support zone.",
+      "The following seller candle closes back inside the support zone."
+    ],
+    "direction": "CALL (UP) in the single user-confirmed teacher example only.",
+    "timeframe": "1 minute",
+    "expiry": "1 minute",
+    "entry_trigger": "The teacher takes CALL after the described seller candle closes back inside the support zone. Exact entry price/tick and whether the entry is at candle close or immediately after are not independently established.",
+    "invalidation": [
+      "Do not generalize this single example into a universal rule without additional independent examples and failure cases."
+    ],
+    "no_trade_conditions": [
+      "If any of the described candle sequence or the support zone cannot be identified unambiguously, abstain."
+    ],
+    "limitations": [
+      "This may represent a failed-breakdown/support-reclaim reversal setup, not the general break-and-trend-continuation setup. Keep it separate until the teacher's broader taxonomy is confirmed.",
+      "One example does not establish repeatability, expectancy, or profitability."
+    ]
+  },
+  "evidence": [
+    {
+      "source_time": "00:31:15-00:32:20",
+      "transcript_summary": "User-confirmed observation: sellers first break below support; a buyer candle then breaks upward through the same support; the next seller candle closes back inside the support zone; teacher takes CALL (UP). User confirms 1-minute chart timeframe and 1-minute expiry.",
+      "candidate_indices": [
+        15
+      ],
+      "evidence_origin": "user_reported_original_audio_transcript_chart_review"
+    }
+  ],
+  "verification": {
+    "status": "incomplete_not_verified",
+    "completed": [
+      "User-confirmed source example, CALL direction, 1-minute chart timeframe, and 1-minute expiry recorded."
+    ],
+    "blocking_gaps": [
+      "No independent held-out chart examples of this exact failed-breakdown/support-reclaim sequence are present in the repository.",
+      "No matching independent negative/failure examples have been assembled.",
+      "Exact entry price/tick timing after the confirmation candle is not specified.",
+      "No platform-compatible historical live Binary Options quotes or payout data have been supplied for performance backtesting."
+    ],
+    "signal_engine_approval": false
+  }
+}

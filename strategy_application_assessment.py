@@ -27,8 +27,6 @@ _REQUIRED_EXPECTED = {
 
 
 def _normal(value: Any) -> str:
-    if isinstance(value, bool):
-        return "true" if value else "false"
     return re.sub(r"\s+", " ", str(value).strip().casefold())
 
 
@@ -46,13 +44,25 @@ def _source_spans(episode: dict[str, Any]) -> list[tuple[str, float, float]]:
     return spans
 
 
-def _validate_cases(episode: dict[str, Any], cases: list[dict[str, Any]]) -> None:
+def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]) -> None:
+    if episode.get("market_type") != "binary_options_live":
+        raise StrategyUnderstandingError("Assessment episode must remain in Live Binary Options scope.")
     if episode.get("approved_for_signal_engine") is not False:
         raise StrategyUnderstandingError("Episode must remain unapproved during assessment.")
-    if episode.get("understanding_status") != "evidence_grounded_hypothesis":
-        raise StrategyUnderstandingError("Assessment requires an evidence-grounded episode hypothesis.")
-    seen = set()
+    if episode.get("understanding_status") != "episode_synthesis_hypothesis":
+        raise StrategyUnderstandingError("Assessment requires a validated episode-level strategy synthesis.")
     source_spans = _source_spans(episode)
+    episode_hash = episode.get("source_video_sha256")
+    if not isinstance(episode_hash, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", episode_hash) or not source_spans:
+        raise StrategyUnderstandingError("Episode must retain a SHA-256 source fingerprint and timestamped evidence.")
+    episode_claim_ids = {
+        str(claim.get("claim_id"))
+        for claim in episode.get("claims", [])
+        if isinstance(claim.get("claim_id"), str) and claim.get("claim_id")
+    }
+    if not episode_claim_ids:
+        raise StrategyUnderstandingError("Episode claims need stable claim IDs for evidence citations.")
+    seen = set()
     for case in cases:
         if not isinstance(case, dict):
             raise StrategyUnderstandingError("Every held-out case must be an object.")
@@ -62,6 +72,10 @@ def _validate_cases(episode: dict[str, Any], cases: list[dict[str, Any]]) -> Non
         seen.add(case_id)
         if case.get("split") != "held_out":
             raise StrategyUnderstandingError(f"Case {case_id} is not marked held_out.")
+        if case.get("answer_key_reviewed") is not True:
+            raise StrategyUnderstandingError(f"Case {case_id} answer key has not been marked human-reviewed.")
+        if case.get("rationale_reviewed") is not True or not isinstance(case.get("rationale_accepted"), bool):
+            raise StrategyUnderstandingError(f"Case {case_id} model rationale needs a separate human review decision.")
         if case.get("market_type") != "binary_options_live":
             raise StrategyUnderstandingError(f"Case {case_id} is outside Live Binary Options scope.")
         if not isinstance(case.get("chart_evidence"), list) or not case["chart_evidence"]:
@@ -70,17 +84,24 @@ def _validate_cases(episode: dict[str, Any], cases: list[dict[str, Any]]) -> Non
         if not isinstance(expected, dict) or set(expected) != _REQUIRED_EXPECTED:
             raise StrategyUnderstandingError(f"Case {case_id} must have human labels for all six axes.")
         digest = case.get("source_video_sha256")
-        start, end = case.get("source_start_seconds"), case.get("source_end_seconds")
-        if digest:
-            try:
-                start, end = float(start), float(end)
-            except (TypeError, ValueError):
-                raise StrategyUnderstandingError(f"Case {case_id} has invalid source timestamps.")
-            if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
-                raise StrategyUnderstandingError(f"Case {case_id} has invalid source timestamps.")
-            if any(digest == old_digest and start < old_end and end > old_start
-                   for old_digest, old_start, old_end in source_spans):
-                raise StrategyUnderstandingError(f"Case {case_id} overlaps source evidence used to build the dossier.")
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+            raise StrategyUnderstandingError(f"Case {case_id} is missing a valid SHA-256 source video fingerprint.")
+        try:
+            start, end = float(case.get("source_start_seconds")), float(case.get("source_end_seconds"))
+        except (TypeError, ValueError):
+            raise StrategyUnderstandingError(f"Case {case_id} has invalid source timestamps.")
+        if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
+            raise StrategyUnderstandingError(f"Case {case_id} has invalid source timestamps.")
+        if any(digest == old_digest and start < old_end and end > old_start
+               for old_digest, old_start, old_end in source_spans):
+            raise StrategyUnderstandingError(f"Case {case_id} overlaps source evidence used to build the dossier.")
+        allowed = case.get("allowed_evidence_refs")
+        if not isinstance(allowed, list) or not allowed or not set(map(str, allowed)).issubset(episode_claim_ids):
+            raise StrategyUnderstandingError(f"Case {case_id} cites evidence outside the episode dossier.")
+        if not isinstance(expected["evidence_grounded_reasoning"], list) or not expected["evidence_grounded_reasoning"]:
+            raise StrategyUnderstandingError(f"Case {case_id} needs human-labelled evidence references.")
+        if not set(map(str, expected["evidence_grounded_reasoning"])).issubset(set(map(str, allowed))):
+            raise StrategyUnderstandingError(f"Case {case_id} expected evidence refs are not allowed.")
         for axis in _REQUIRED_EXPECTED:
             if expected[axis] is None or expected[axis] == "":
                 raise StrategyUnderstandingError(f"Case {case_id} is missing the human answer for {axis}.")
@@ -92,6 +113,8 @@ def _score_reasoning(case: dict[str, Any], prediction: dict[str, Any]) -> bool:
     required = case["expected"]["evidence_grounded_reasoning"]
     allowed = case.get("allowed_evidence_refs", [])
     if not isinstance(rationale, str) or len(rationale.strip()) < 20:
+        return False
+    if case.get("rationale_reviewed") is not True or case.get("rationale_accepted") is not True:
         return False
     if not isinstance(refs, list) or not refs or not isinstance(required, list) or not required:
         return False
@@ -113,7 +136,7 @@ def score_held_out_cases(
     """Score human-labelled held-out chart cases against model predictions."""
     if not isinstance(cases, list) or not isinstance(predictions, list):
         raise StrategyUnderstandingError("Cases and predictions must be lists.")
-    _validate_cases(episode, cases)
+    validate_held_out_cases(episode, cases)
     prediction_map = {}
     for prediction in predictions:
         if not isinstance(prediction, dict):
@@ -140,7 +163,12 @@ def score_held_out_cases(
             if axis == "evidence_grounded_reasoning":
                 correct = _score_reasoning(case, prediction)
             else:
-                correct = axis in predicted and _normal(predicted[axis]) == _normal(expected[axis])
+                expected_value = expected[axis]
+                predicted_value = predicted.get(axis)
+                if isinstance(expected_value, bool):
+                    correct = isinstance(predicted_value, bool) and predicted_value is expected_value
+                else:
+                    correct = isinstance(predicted_value, str) and _normal(predicted_value) == _normal(expected_value)
             outcomes[axis] = bool(correct)
             if correct:
                 axis_counts[axis]["correct"] += 1

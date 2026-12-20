@@ -1,0 +1,229 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from gemini_strategy_teacher import (
+    _clip_context,
+    _validate_model_dossier,
+    analyze_clip_index,
+    analyze_strategy_clip,
+)
+from strategy_understanding_contract import StrategyUnderstandingError
+
+
+def valid_response():
+    return {
+        "strategy_id": "teacher-candle-rejection",
+        "strategy_name": "Candle rejection at a level",
+        "market_type": "binary_options_live",
+        "signal_scope": "binary_options_live",
+        "claims": [{
+            "dimension": "chart_setup",
+            "kind": "teacher_stated",
+            "statement": "Wait for a rejection candle at the marked level.",
+            "confidence": 0.91,
+            "evidence": [{
+                "clip_id": "clip_01",
+                "clip_start_seconds": 10.0,
+                "clip_end_seconds": 14.0,
+                "source_start_seconds": 130.0,
+                "source_end_seconds": 134.0,
+                "evidence_description": "Teacher explains the marked level and shows the rejection candle.",
+            }],
+        }],
+        "clip_completeness": "complete",
+        "continuation_hints": [],
+        "unresolved_questions": [],
+    }
+
+
+class FakeFiles:
+    def __init__(self):
+        self.deleted = []
+        self.uploaded = SimpleNamespace(name="files/clip-1", state="ACTIVE")
+
+    def upload(self, file):
+        self.upload_path = file
+        return self.uploaded
+
+    def get(self, name):
+        return self.uploaded
+
+    def delete(self, name):
+        self.deleted.append(name)
+
+
+class FakeModels:
+    def __init__(self, response):
+        self.response = response
+        self.calls = []
+
+    def generate_content(self, **kwargs):
+        self.calls.append(kwargs)
+        return SimpleNamespace(text=json.dumps(self.response))
+
+
+class FakeClient:
+    def __init__(self, response):
+        self.files = FakeFiles()
+        self.models = FakeModels(response)
+
+
+class GeminiStrategyTeacherTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.video = self.root / "clip.mp4"
+        self.video.write_bytes(b"synthetic mp4")
+        self.manifest = self.root / "clip_manifest.json"
+        self.manifest.write_text(json.dumps({
+            "clip_id": "clip_01",
+            "lesson_id": "lesson-1",
+            "source_start_seconds": 120.0,
+            "source_end_seconds": 180.0,
+            "duration_seconds": 60.0,
+            "market_type": "binary_options_live",
+            "otc_allowed": False,
+            "source_video_sha256": "a" * 64,
+            "transcript_segments": [{"start": 10, "end": 14, "text": "rejection candle"}],
+            "chart_frames": [],
+            "strategy_episode_id": "teacher-marked-episode-1",
+        }), encoding="utf-8")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_clip_context_requires_explicit_live_binary_options_and_otc_disabled(self):
+        base = {
+            "clip_id": "clip_01",
+            "source_start_seconds": 120.0,
+            "source_end_seconds": 180.0,
+            "market_type": "binary_options_live",
+            "otc_allowed": False,
+            "source_video_sha256": "a" * 64,
+        }
+        self.assertEqual(_clip_context(base)["market_type"], "binary_options_live")
+        self.assertFalse(_clip_context(base)["otc_allowed"])
+        for field in ("market_type", "otc_allowed", "source_video_sha256"):
+            invalid = dict(base)
+            invalid.pop(field)
+            with self.subTest(field=field), self.assertRaises(StrategyUnderstandingError):
+                _clip_context(invalid)
+        invalid = dict(base, market_type="forex")
+        with self.assertRaises(StrategyUnderstandingError):
+            _clip_context(invalid)
+        invalid = dict(base, otc_allowed=True)
+        with self.assertRaises(StrategyUnderstandingError):
+            _clip_context(invalid)
+
+    def test_clip_context_rejects_boolean_timestamps_and_invalid_fingerprint(self):
+        base = {
+            "clip_id": "clip_01",
+            "source_start_seconds": 120.0,
+            "source_end_seconds": 180.0,
+            "market_type": "binary_options_live",
+            "otc_allowed": False,
+            "source_video_sha256": "a" * 64,
+        }
+        invalid = dict(base, source_start_seconds=True)
+        with self.assertRaises(StrategyUnderstandingError):
+            _clip_context(invalid)
+        invalid = dict(base, source_video_sha256="not-a-sha256")
+        with self.assertRaises(StrategyUnderstandingError):
+            _clip_context(invalid)
+
+    def test_model_claims_are_saved_as_unapproved_hypothesis(self):
+        client = FakeClient(valid_response())
+        output = self.root / "dossier.json"
+        with patch("google.genai.types.GenerateContentConfig") as config:
+            dossier = analyze_strategy_clip(
+                self.video, self.manifest, output,
+                client=client, model="gemini-3.8-flash",
+            )
+        self.assertTrue(output.is_file())
+        self.assertEqual(dossier["understanding_status"], "evidence_grounded_hypothesis")
+        self.assertEqual(dossier["clip_id"], "clip_01")
+        self.assertEqual(dossier["lesson_id"], "lesson-1")
+        self.assertEqual(dossier["strategy_episode_id"], "teacher-marked-episode-1")
+        self.assertTrue(dossier["needs_human_review"])
+        self.assertFalse(dossier["human_verified"])
+        self.assertFalse(dossier["approved_for_signal_engine"])
+        self.assertEqual(client.files.deleted, ["files/clip-1"])
+        self.assertEqual(client.models.calls[0]["model"], "gemini-3.8-flash")
+        config.assert_called_once()
+
+    def test_rejects_source_timestamps_that_do_not_align(self):
+        response = valid_response()
+        response["claims"][0]["evidence"][0]["source_start_seconds"] = 2.0
+        context = {
+            "clip_id": "clip_01",
+            "source_start_seconds": 120.0,
+            "source_end_seconds": 180.0,
+            "market_type": "binary_options_live",
+        }
+        with self.assertRaises(StrategyUnderstandingError):
+            _validate_model_dossier(response, context)
+
+    def test_rejects_forex_or_otc_scope_for_binary_options_teacher_learning(self):
+        response = valid_response()
+        response["market_type"] = "forex"
+        context = {
+            "clip_id": "clip_01",
+            "source_start_seconds": 120.0,
+            "source_end_seconds": 180.0,
+            "market_type": "binary_options_live",
+        }
+        with self.assertRaises(StrategyUnderstandingError):
+            _validate_model_dossier(response, context)
+
+    def test_dossier_checkpoint_restores_missing_file_and_invalidates_changed_video(self):
+        video = self.root / "indexed_clip.mp4"
+        video.write_bytes(b"original video bytes")
+        manifest = self.root / "indexed_manifest.json"
+        manifest.write_text(json.dumps({
+            "clip_id": "indexed-clip",
+            "source_video_sha256": "c" * 64,
+            "market_type": "binary_options_live",
+            "otc_allowed": False,
+        }), encoding="utf-8")
+        index = self.root / "clip_index.json"
+        index.write_text(json.dumps({
+            "clips": [{
+                "clip_id": "indexed-clip",
+                "manifest": str(manifest),
+                "video": str(video),
+            }]
+        }), encoding="utf-8")
+        output = self.root / "dossiers"
+        fake_dossier = {
+            "clip_id": "indexed-clip",
+            "approved_for_signal_engine": False,
+            "human_verified": False,
+        }
+        with patch("gemini_strategy_teacher.analyze_strategy_clip", return_value=fake_dossier) as analyze:
+            first = analyze_clip_index(index, output, model="gemini-3.8-flash")
+            target = output / "indexed-clip_dossier.json"
+            target.unlink()
+            second = analyze_clip_index(index, output, model="gemini-3.8-flash")
+            video.write_bytes(b"changed video bytes")
+            third = analyze_clip_index(index, output, model="gemini-3.8-flash")
+
+        self.assertEqual(first["hypotheses_saved"], 1)
+        self.assertEqual(second["already_analyzed"], 1)
+        self.assertTrue(target.is_file())
+        self.assertEqual(third["hypotheses_saved"], 1)
+        self.assertEqual(analyze.call_count, 2)
+
+    def test_missing_key_fails_before_upload(self):
+        client = FakeClient(valid_response())
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "GEMINI_API_KEY"):
+                analyze_strategy_clip(self.video, self.manifest, self.root / "out.json", client=None)
+        self.assertFalse(hasattr(client.files, "upload_path"))
+
+
+if __name__ == "__main__":
+    unittest.main()

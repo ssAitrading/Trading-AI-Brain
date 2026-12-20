@@ -7,10 +7,12 @@ from strategy_understanding_contract import StrategyUnderstandingError
 def episode():
     return {
         "strategy_episode_id": "episode-1",
-        "source_video_sha256": "lesson-hash",
-        "understanding_status": "evidence_grounded_hypothesis",
+        "market_type": "binary_options_live",
+        "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "understanding_status": "episode_synthesis_hypothesis",
         "approved_for_signal_engine": False,
         "claims": [{
+            "claim_id": "claim_0001",
             "evidence": [{
                 "clip_id": "teaching-clip",
                 "source_start_seconds": 0.0,
@@ -26,19 +28,22 @@ def cases(count=5):
         result.append({
             "case_id": f"heldout-{i}",
             "split": "held_out",
+            "answer_key_reviewed": True,
+            "rationale_reviewed": True,
+            "rationale_accepted": True,
             "market_type": "binary_options_live",
             "chart_evidence": [f"chart-{i}.jpg"],
-            "source_video_sha256": "lesson-hash",
+            "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "source_start_seconds": 100.0 + i * 10,
             "source_end_seconds": 105.0 + i * 10,
-            "allowed_evidence_refs": ["claim-1", "claim-2"],
+            "allowed_evidence_refs": ["claim_0001"],
             "expected": {
                 "setup_recognition": True,
                 "entry_timing": "after_confirmation",
                 "direction": "CALL",
                 "invalidation": "level_broken",
                 "no_trade": False,
-                "evidence_grounded_reasoning": ["claim-1"],
+                "evidence_grounded_reasoning": ["claim_0001"],
             },
         })
     return result
@@ -55,7 +60,7 @@ def predictions(items):
             "no_trade": False,
         },
         "rationale": "The chart meets the stated confirmation and level conditions.",
-        "evidence_refs": ["claim-1"],
+        "evidence_refs": ["claim_0001"],
     } for item in items]
 
 
@@ -110,6 +115,24 @@ class StrategyApplicationAssessmentTests(unittest.TestCase):
         predicted[0]["evidence_refs"] = ["invented-claim"]
         result = score_held_out_cases(episode(), items, predicted)
         self.assertFalse(result["case_results"][0]["axis_results"]["evidence_grounded_reasoning"])
+
+    def test_rejects_answer_key_not_marked_human_reviewed(self):
+        items = cases()
+        items[0]["answer_key_reviewed"] = False
+        with self.assertRaises(StrategyUnderstandingError):
+            score_held_out_cases(episode(), items, predictions(items))
+
+    def test_reasoning_axis_requires_human_approval_of_model_explanation(self):
+        items = cases()
+        items[0]["rationale_accepted"] = False
+        result = score_held_out_cases(episode(), items, predictions(items))
+        self.assertFalse(result["case_results"][0]["axis_results"]["evidence_grounded_reasoning"])
+
+    def test_rejects_case_without_source_fingerprint(self):
+        items = cases()
+        del items[0]["source_video_sha256"]
+        with self.assertRaises(StrategyUnderstandingError):
+            score_held_out_cases(episode(), items, predictions(items))
 
 
 if __name__ == "__main__":

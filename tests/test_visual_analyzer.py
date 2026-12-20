@@ -10,12 +10,14 @@ cv2_stub = types.ModuleType("cv2")
 cv2_stub.CAP_PROP_FPS = 1
 cv2_stub.VideoCapture = object
 cv2_stub.imwrite = lambda path, frame: True
+cv2_stub.putText = lambda frame, *args: frame
 cv2_stub.imwrite = lambda path, frame: True
 sys.modules.setdefault("cv2", cv2_stub)
 cv2_module = sys.modules["cv2"]
 cv2_module.CAP_PROP_FPS = 1
 cv2_module.VideoCapture = object
 cv2_module.imwrite = lambda path, frame: True
+cv2_module.putText = lambda frame, *args: frame
 
 import visual_analyzer
 
@@ -191,6 +193,38 @@ class VisualAnalyzerTests(unittest.TestCase):
                     visual_analyzer.extract_frames("lesson.mp4", folder)
 
         self.assertTrue(capture.released)
+
+
+    def test_every_saved_frame_gets_a_visible_timestamp_overlay(self):
+        capture = FakeCapture(fps=2, frames=["f0", "f1", "f2"])
+        labels = []
+
+        def record_text(frame, label, *args):
+            labels.append(label)
+            return frame
+
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(visual_analyzer.cv2, "VideoCapture", return_value=capture), \
+                 patch.object(visual_analyzer.cv2, "imwrite", return_value=True), \
+                 patch.object(visual_analyzer.cv2, "putText", side_effect=record_text):
+                result = visual_analyzer.extract_frames(
+                    "lesson.mp4", folder, interval=1, include_metadata=True,
+                    adaptive_scene_sampling=False
+                )
+
+        self.assertEqual(labels, [
+            "00:00:00.000", "00:00:00.000",
+            "00:00:01.000", "00:00:01.000",
+        ])
+        self.assertTrue(all(item["timestamp_burned_in"] for item in result))
+        self.assertEqual(
+            [item["timestamp_label"] for item in result],
+            ["00:00:00.000", "00:00:01.000"]
+        )
+        self.assertTrue(capture.released)
+
+    def test_timestamp_format_handles_hour_boundary_and_milliseconds(self):
+        self.assertEqual(visual_analyzer._format_timestamp(3661.234), "01:01:01.234")
 
 
 if __name__ == "__main__":

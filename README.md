@@ -1,6 +1,6 @@
 # Trading-AI-Brain
 
-An AI-powered trading signal system.
+A **Binary Options signal system** for supported Binary Options platforms. The bot analyzes normal live Forex currency pairs as underlying instruments; it is not a Forex-trading bot. OTC instruments are prohibited, and the system never places broker orders.
 
 ## Resumable lesson upload service (owner acceptance workflow)
 
@@ -42,7 +42,7 @@ queue. If the service stops, restart it and resume the saved job with the same
 source video and Job ID. Completed checkpoints are reused only after their
 saved artifacts pass integrity checks.
 
-This workflow accepts **live Binary Options lesson context only**. OTC is prohibited at ingestion and learning. Uploaded videos with multiple audio streams require an explicit Urdu/English track selection before processing.
+This workflow accepts **Live Forex teacher-source lessons** and **Live Binary Options source lessons**. OTC is prohibited. Forex-source observations retain their original market label and remain pending for human review; they are not automatically converted into Binary Options rules, learner-ready records, or signals. Uploaded videos with multiple audio streams require an explicit Urdu/English track selection before processing.
 If a lesson video is already present in the Codespaces `uploaded_videos/`
 folder, choose it from the page's **Use Existing Video** list. This loads its
 audio streams directly from Codespaces; the file does not need to be uploaded
@@ -57,17 +57,16 @@ audio and chart evidence before approving any rule.
 
 ## Live market and signal safety
 
-Only live Binary Options instruments on Quotex, Pocket Option, Binomo, Olymp
-Trade, and IQ Option are in scope. OTC is rejected even if a provider labels an
-OTC instrument as open. The market-data module deliberately has no provider
+The intended signal scope is live Binary Options on normal Forex currency pairs only. OTC and all non-Forex instruments are rejected. Quotex is explicitly disabled and is not a supported integration. Other platform labels do not prove that a compliant working quote adapter exists. The market-data module deliberately has no provider
 configured by default: without a trusted platform-compatible feed, fresh
 timestamped quotes, and explicit open status, it reports unavailable and the
 signal engine returns NO_SIGNAL.
 
 A signal additionally requires a human-approved Binary Options strategy with
 checked source evidence, a tested evaluator, a valid entry price, and an
-explicit expiry. Legacy Forex-labelled observations are not automatically
-converted into Binary Options rules. The market-open watcher exposes a
+explicit expiry. Forex teacher-source observations remain distinct from
+Binary Options approval and cannot enter signal generation unless a separate,
+explicit review and approval path is implemented and completed. The market-open watcher exposes a
 transition callback, but a real notification channel and trusted quote/status
 provider must be configured before automatic open-market notifications can be
 claimed. No broker login, private session token, or order execution is used.
@@ -141,10 +140,10 @@ dependencies if they are not already present:
 python -m pip install -r requirements-lesson-test.txt
 ```
 
-After choosing one representative **live Binary Options** teacher video and inspecting its audio tracks, run:
+After choosing one representative **Live Binary Options** teacher video (select `binary_options_live` as its source market) and inspecting its audio tracks, run:
 
 ```bash
-python scripts/smoke_test_resumable_lesson.py "/path/to/lesson.mp4" --audio-track-index 0 --verify-resume --keep-artifacts
+python scripts/smoke_test_resumable_lesson.py "/path/to/lesson.mp4" --market-type binary_options_live --audio-track-index 0 --verify-resume --keep-artifacts
 ```
 
 This performs real audio extraction, chunked Faster-Whisper transcription,

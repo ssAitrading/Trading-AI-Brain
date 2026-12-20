@@ -27,6 +27,12 @@ class ProcessingJobTests(unittest.TestCase):
         self.job = create_job("/tmp/sample-lesson.mp4", "Test lesson", self.db)
         self.job_id = self.job["job_id"]
 
+    def test_forex_source_market_is_persisted_on_job(self):
+        source = Path(self.temp.name) / "forex-lesson.mp4"
+        source.write_bytes(b"forex lesson")
+        job = create_job(str(source), "Forex lesson", self.db, market_type="forex")
+        self.assertEqual(job["market_type"], "forex")
+
     def test_new_job_has_all_pending_stages(self):
         self.assertEqual(self.job["status"], "queued")
         self.assertEqual(self.job["next_stage"], STAGES[0])
@@ -64,6 +70,7 @@ class ProcessingJobTests(unittest.TestCase):
                 ).fetchall()
             }
         self.assertIn("source_sha256", columns)
+        self.assertIn("market_type", columns)
 
     def test_resume_source_rejects_changed_original_file(self):
         source = Path(self.temp.name) / "source.mp4"

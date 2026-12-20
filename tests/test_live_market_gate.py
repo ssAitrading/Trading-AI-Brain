@@ -63,6 +63,17 @@ class LiveMarketGateTests(unittest.TestCase):
         unavailable = get_market_status(lambda: self.snapshot(market_open=None))
         self.assertEqual(unavailable["status"], "unavailable")
 
+    def test_closed_market_status_rejects_non_forex_and_otc_instruments(self):
+        for instrument in ("BTC/USD", "XAU/USD", "EUR/USD-OTC", "EUR/EUR", "EUR"):
+            with self.subTest(instrument=instrument):
+                status = get_market_status(
+                    lambda instrument=instrument: self.snapshot(
+                        market_open=False, instrument=instrument
+                    )
+                )
+                self.assertEqual(status["status"], "unavailable")
+                self.assertFalse(status["market_open"])
+
     def test_stale_or_timezone_naive_data_is_rejected(self):
         with self.assertRaises(LiveMarketUnavailable):
             validate_live_snapshot(self.snapshot(timestamp=datetime.now(timezone.utc)-timedelta(seconds=30)))
@@ -463,7 +474,13 @@ class LiveMarketGateTests(unittest.TestCase):
                     "structured_logic_reviewed": True,
                     "approved_for_signal_generation": True,
                 },
-                "signal_logic": {"version": 1, "direction": "CALL"},
+                "signal_logic": {
+                    "version": 1, "direction": "CALL",
+                    "conditions": [{
+                        "left": "latest.close", "operator": "gt",
+                        "right": {"field": "previous.close"},
+                    }],
+                },
                 "parse_status": "explicit_conditional",
                 "condition": "price closes above the reviewed level",
                 "action": "enter after the reviewed confirmation",
@@ -539,6 +556,35 @@ class LiveMarketGateTests(unittest.TestCase):
         )
         self.assertEqual(wrong_direction["status"], "NO_SIGNAL")
         self.assertIn("does not match", wrong_direction["reason"])
+        missing_conditions = {**strategy, "strategy": dict(strategy["strategy"])}
+        missing_conditions["strategy"]["signal_logic"] = {
+            "version": 1, "direction": "CALL", "conditions": []
+        }
+        blocked_logic = generate_signal(
+            self.snapshot(), approved_strategy=missing_conditions,
+            evaluator=lambda *_: {
+                "direction": "CALL", "entry_price": 1.1, "expiry_seconds": 60
+            },
+        )
+        self.assertEqual(blocked_logic["status"], "NO_SIGNAL")
+        self.assertIn("does not match", blocked_logic["reason"])
+        malformed_logic = {**strategy, "strategy": dict(strategy["strategy"])}
+        malformed_logic["strategy"]["signal_logic"] = {
+            "version": 1, "direction": "CALL",
+            "conditions": [{
+                "left": ["latest.close"], "operator": "gt",
+                "right": {"field": "previous.close"},
+            }],
+        }
+        blocked_malformed = generate_signal(
+            self.snapshot(), approved_strategy=malformed_logic,
+            evaluator=lambda *_: {
+                "direction": "CALL", "entry_price": 1.1, "expiry_seconds": 60
+            },
+        )
+        self.assertEqual(blocked_malformed["status"], "NO_SIGNAL")
+
+
 
         unreviewed = {**strategy, "strategy": dict(strategy["strategy"])}
         unreviewed["strategy"]["signal_approval"] = dict(

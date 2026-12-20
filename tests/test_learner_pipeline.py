@@ -49,6 +49,7 @@ class LearnerPipelineTests(unittest.TestCase):
     def test_rejects_unsafe_context_envelopes(self):
         for change in (
             {"schema_version": 2},
+            {"schema_version": True},
             {"market_type": "otc"},
             {"learning_enabled": True},
             {"knowledge": None},

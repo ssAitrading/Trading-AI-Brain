@@ -73,7 +73,9 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("same original video", upload_server.PAGE)
         self.assertIn("clearProcessingJob", upload_server.PAGE)
         self.assertIn("/api/jobs/", upload_server.PAGE)
-        self.assertIn("Live Binary Options only", upload_server.PAGE)
+        self.assertIn("Live Forex", upload_server.PAGE)
+        self.assertIn("Live Binary Options", upload_server.PAGE)
+        self.assertIn("not automatically converted", upload_server.PAGE)
         self.assertIn("audio-track", upload_server.PAGE)
         self.assertIn("/api/audio-tracks/", upload_server.PAGE)
         self.assertIn("/api/videos", upload_server.PAGE)
@@ -116,7 +118,7 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
                     "lesson.mp4", "OTC lesson", "otc", tasks
                 )
         self.assertEqual(raised.exception.status_code, 400)
-        self.assertIn("Only live Binary Options", raised.exception.detail)
+        self.assertIn("OTC is prohibited", raised.exception.detail)
         create.assert_not_called()
 
     async def test_existing_active_job_is_not_scheduled_twice(self):
@@ -134,16 +136,22 @@ class UploadServerProcessingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "queued")
         self.assertEqual(tasks.tasks, [])
 
-    async def test_process_rejects_legacy_forex_scope(self):
+    async def test_process_accepts_forex_teacher_source_and_saves_market_scope(self):
         tasks = BackgroundTasks()
+        forex_job = {**self.job, "market_type": "forex"}
         with (
             patch.object(upload_server, "VIDEO_DIR", self.video_dir),
-            patch.object(upload_server, "create_job") as create,
+            patch.object(upload_server, "create_job", return_value=forex_job) as create,
+            patch("video_processor.list_audio_tracks", return_value=[{"track_index": 0}]),
         ):
-            with self.assertRaises(HTTPException) as raised:
-                await upload_server.process_video("lesson.mp4", "Old scope", "forex", tasks)
-        self.assertEqual(raised.exception.status_code, 400)
-        create.assert_not_called()
+            result = await upload_server.process_video(
+                "lesson.mp4", "Forex teacher lesson", "forex", tasks
+            )
+        self.assertEqual(result["status"], "queued")
+        create.assert_called_once_with(
+            str(self.video_dir / "lesson.mp4"), "Forex teacher lesson",
+            market_type="forex"
+        )
 
     async def test_process_rejects_nonexistent_audio_track(self):
         tasks = BackgroundTasks()

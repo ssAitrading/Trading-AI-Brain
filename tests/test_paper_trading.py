@@ -23,6 +23,12 @@ class PaperTradingTests(unittest.TestCase):
  def test_signal_platform_and_instrument_must_match(self):
   with self.assertRaises(PaperTradingError): self.record(signal=dict(self.signal,platform="Binomo"))
   with self.assertRaises(PaperTradingError): self.record(instrument="GBP/USD")
+ def test_paper_platform_allowlist_matches_live_market_gate(self):
+  from market_data import SUPPORTED_PLATFORMS
+  from paper_trading import PLATFORMS
+  self.assertEqual(PLATFORMS, frozenset(SUPPORTED_PLATFORMS))
+  self.assertNotIn("quotex", PLATFORMS)
+
  def test_quotex_intake_is_disabled(self):
   with self.assertRaises(PaperTradingError): self.record(platform="Quotex",signal=dict(self.signal,platform="Quotex"))
  def test_put_loss_and_equal_price_push(self):
@@ -32,6 +38,12 @@ class PaperTradingTests(unittest.TestCase):
   trade=self.record()
   with self.assertRaises(PaperTradingError): self.ledger.settle_trade(trade["id"],1.3,settled_at=self.now+timedelta(seconds=60))
   with self.assertRaises(PaperTradingError): self.ledger.settle_trade(trade["id"],1.3,settled_at=self.now+timedelta(seconds=60),settlement_source="feed",settlement_reference="ref",settlement_verified=False)
+ def test_rejects_future_settlement_timestamp(self):
+  trade=self.record("future-settlement")
+  future=datetime.now(timezone.utc)+timedelta(hours=1)
+  with self.assertRaises(PaperTradingError):
+   self.ledger.settle_trade(trade["id"],1.3,settled_at=future,settlement_source="fixture",settlement_reference="future://settlement",settlement_verified=True)
+
  def test_expiry_duplicate_and_daily_limit(self):
   trade=self.record()
   with self.assertRaises(PaperTradingError): self.ledger.settle_trade(trade["id"],1.3,settled_at=self.now+timedelta(seconds=59),settlement_source="feed",settlement_reference="ref",settlement_verified=True)

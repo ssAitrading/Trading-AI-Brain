@@ -32,8 +32,12 @@ Supported schema:
 Allowed candle references are `latest.open/high/low/close` and
 `previous.open/high/low/close`. Allowed operators are `gt`, `gte`, `lt`,
 `lte`, and `eq`. A right-hand operand is either one allowed candle reference
-or a finite numeric constant. All conditions must pass. The direction must be
-explicitly CALL or PUT and the strategy expiry must be approved.
+or a positive finite numeric constant. Signal approval requires 1–5 explicit
+conditions; missing, malformed, or unsupported conditions are rejected by the
+approval API and the final signal gate. The current approval screen exposes one
+field-to-field OHLC comparison at a time. All saved conditions must pass. The
+direction must be explicitly CALL or PUT and the strategy expiry must be
+approved.
 
 This is an initial narrow evaluator, not a claim that all teacher concepts are
 implemented. It does not yet evaluate support/resistance zones, retests,
@@ -41,3 +45,8 @@ multi-candle confirmation patterns, wick-size rules, or other unsupported
 logic. Such records must remain ineligible for signal generation until their
 logic is separately modeled, tested, and reviewed. Unsupported conditions
 always return NO TRADE. Free-text condition/action fields are never interpreted.
+
+
+## Timed analysis window limitation
+
+The 5/10/15-minute session collector validates and retains multiple fresh snapshots, and it aborts if the provider, platform, instrument, candle interval, or quote timestamp continuity becomes invalid. However, the built-in `evaluate_approved_window` currently evaluates the OHLC conditions against the candle list in the final snapshot only. It does not yet compare candle changes across snapshots, measure trend or momentum over the full window, or require a condition to persist across samples. Therefore, completing a timed observation window must not be described as full multi-snapshot strategy analysis. Until temporal rule semantics are explicitly designed, human-reviewed, and covered by regression tests, strategies that depend on changes across the analysis window must remain unsupported and the Generate Signal UI stays disabled.

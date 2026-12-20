@@ -180,9 +180,14 @@ processing_job_id = st.text_input(
 ).strip() or None
 
 market_type_label = st.selectbox(
-    "Lesson Market Type",
-    ["Live Binary Options (OTC excluded)"],
-    index=0
+    "Teacher Video Source Market",
+    ["Live Binary Options (OTC excluded)", "Live Forex (review-only; OTC excluded)"],
+    index=0,
+    help="This is a Binary Options signal system. Select Live Binary Options for lessons intended to teach its strategies. Forex-source lessons are quarantined for human review only and cannot become Binary Options rules or signals."
+)
+lesson_market_type = (
+    "forex" if market_type_label.startswith("Live Forex")
+    else "binary_options_live"
 )
 
 uploaded_file = st.file_uploader(
@@ -225,7 +230,7 @@ if uploaded_file is not None:
 
                 with st.spinner("AI is learning from the lesson..."):
                     success, message, active_job_id = process_lesson_resumable(
-                        video_path, lesson_name, "binary_options_live", processing_job_id,
+                        video_path, lesson_name, lesson_market_type, processing_job_id,
                         audio_track_index=selected_audio_track_index
                     )
 
@@ -1081,10 +1086,22 @@ else:
     for item in pending_strategy_records:
         strategy = item["strategy"]
         st.subheader(f"Strategy interpretation #{item['id']}")
-        if strategy.get("market_type") != "binary_options_live":
+        source_market_type = strategy.get("market_type", "unknown")
+        if source_market_type == "forex":
+            st.info(
+                "Forex source observation — pending review only. It cannot be "
+                "approved as a Live Binary Options rule or used for signals. "
+                "A separate target-market review is required."
+            )
+        elif source_market_type == "otc":
             st.warning(
-                "Legacy/unsupported market record retained for audit only. "
-                "It is excluded from live Binary Options learning and cannot be approved or used for signals."
+                "OTC source observation is excluded from Live Binary Options "
+                "learning and cannot be approved or used for signals."
+            )
+        elif source_market_type != "binary_options_live":
+            st.warning(
+                "Source market is unknown or unconfirmed. This observation "
+                "remains pending and cannot be approved or used for signals."
             )
         st.write(strategy["source_rule_text"])
 
@@ -1103,9 +1120,13 @@ else:
         ) or "No explicit timeframe"
         stored_market_label = strategy.get("market_type", "unknown")
         if stored_market_label == "forex":
-            stored_market_label = "Legacy Forex — excluded"
+            stored_market_label = "Live Forex source — pending cross-market review"
         elif stored_market_label == "otc":
             stored_market_label = "OTC — excluded"
+        elif stored_market_label == "binary_options_live":
+            stored_market_label = "Live Binary Options"
+        else:
+            stored_market_label = "Unknown — pending scope review"
         st.caption(
             f"Market: {stored_market_label} · "
             f"Concepts: {concept_label} · Timeframes: {timeframe_label}"
@@ -1361,6 +1382,38 @@ else:
                     key=f"signal_direction_{approved_item['id']}",
                     help="Select only the direction explicitly supported by the reviewed lesson setup; the bot will not infer it."
                 )
+                st.caption("Structured OHLC condition required by the signal evaluator")
+                signal_left = st.selectbox(
+                    "Candle value to check",
+                    options=[
+                        "latest.close", "latest.open", "latest.high", "latest.low",
+                        "previous.close", "previous.open", "previous.high", "previous.low",
+                    ],
+                    key=f"signal_left_{approved_item['id']}",
+                )
+                signal_operator = st.selectbox(
+                    "Comparison",
+                    options=["gt", "gte", "lt", "lte", "eq"],
+                    format_func=lambda value: {
+                        "gt": "greater than", "gte": "greater than or equal to",
+                        "lt": "less than", "lte": "less than or equal to",
+                        "eq": "equal to",
+                    }[value],
+                    key=f"signal_operator_{approved_item['id']}",
+                )
+                signal_right = st.selectbox(
+                    "Compare against",
+                    options=[
+                        "previous.close", "previous.open", "previous.high", "previous.low",
+                        "latest.open", "latest.high", "latest.low",
+                    ],
+                    key=f"signal_right_{approved_item['id']}",
+                )
+                signal_conditions = [{
+                    "left": signal_left,
+                    "operator": signal_operator,
+                    "right": {"field": signal_right},
+                }]
                 signal_expiry_text = st.text_input(
                     "Teacher-approved expiry duration (seconds)",
                     value="",
@@ -1402,6 +1455,7 @@ else:
                         or not entry_conditions_reviewed
                         or not expiry_reviewed
                         or not chart_frames_reviewed
+                        or signal_direction not in ("CALL", "PUT")
                         or not signal_frames_available
                     )
                 ):
@@ -1416,6 +1470,7 @@ else:
                         expiry_reviewed=expiry_reviewed,
                         chart_frames_reviewed=chart_frames_reviewed,
                         signal_direction=signal_direction,
+                        signal_conditions=signal_conditions,
                     ):
                         st.success("Strategy separately approved for signal generation.")
                     else:

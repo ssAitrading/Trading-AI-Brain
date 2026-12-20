@@ -270,6 +270,7 @@ def score_held_out_cases(
     gate = evaluate_learning_assessment({
         "uses_held_out_examples": True,
         "examples_used_for_dossier": False,
+        "strategy_coverage": episode.get("coverage"),
         "axes": axes,
     }, minimum_examples_per_axis, minimum_accuracy, minimum_abstention_accuracy)
     payload = {

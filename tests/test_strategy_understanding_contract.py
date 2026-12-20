@@ -8,6 +8,20 @@ from strategy_understanding_contract import (
 )
 
 
+def complete_coverage():
+    return {
+        dimension: {"status": "supported", "claim_ids": ["claim_0001"]}
+        for dimension in (
+            "identity_and_purpose", "market_context_and_prerequisites",
+            "market_behaviour_and_rationale", "chart_setup",
+            "direction_and_confirmations", "entry_trigger_and_timing",
+            "expiry_and_timeframe", "invalidation_and_failure_conditions",
+            "no_trade_conditions", "exceptions_and_variations",
+            "positive_examples", "negative_examples",
+        )
+    }
+
+
 class StrategyUnderstandingContractTests(unittest.TestCase):
     def _dossier(self):
         return {
@@ -53,11 +67,32 @@ class StrategyUnderstandingContractTests(unittest.TestCase):
         result = evaluate_learning_assessment({
             "uses_held_out_examples": True,
             "examples_used_for_dossier": False,
+            "strategy_coverage": complete_coverage(),
             "axes": axes,
         })
         self.assertFalse(result["passed"])
         self.assertIn("below_threshold:no_trade", result["failures"])
         self.assertFalse(result["approved_for_signal_engine"])
+
+    def test_incomplete_or_conflicted_strategy_coverage_blocks_learning_gate(self):
+        axes = {
+            axis: {"held_out_examples": 5, "accuracy": 0.95}
+            for axis in ASSESSMENT_AXES
+        }
+        for status in ("partial", "missing", "conflicted"):
+            coverage = complete_coverage()
+            coverage["expiry_and_timeframe"]["status"] = status
+            result = evaluate_learning_assessment({
+                "uses_held_out_examples": True,
+                "examples_used_for_dossier": False,
+                "strategy_coverage": coverage,
+                "axes": axes,
+            })
+            self.assertFalse(result["passed"])
+            self.assertIn(
+                f"incomplete_strategy_coverage:expiry_and_timeframe:{status}",
+                result["failures"],
+            )
 
     def test_complete_assessment_passes_learning_gate_but_not_signal_approval(self):
         axes = {

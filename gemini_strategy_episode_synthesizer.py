@@ -266,6 +266,7 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
     result["market_type"] = episode.get("market_type", "binary_options_live")
     result["source_video_sha256"] = episode.get("source_video_sha256")
     result["clip_ids"] = list(episode.get("clip_ids", []))
+    result["source_clip_spans"] = list(episode.get("source_clip_spans", []))
     result["claims"] = list(episode.get("claims", []))
     result["source_claim_ids"] = sorted(claim_map)
     result["source_claim_count"] = len(claim_map)

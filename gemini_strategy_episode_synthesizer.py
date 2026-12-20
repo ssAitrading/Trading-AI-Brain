@@ -136,7 +136,7 @@ def validate_episode_synthesis(raw: dict[str, Any], episode: dict[str, Any]) -> 
             if any(claim_map[str(ref)].get("kind") != expected_kind for ref in refs):
                 raise StrategyUnderstandingError("Synthesis provenance does not match cited claim kind.")
         if status != "unknown":
-            validate_dimension_refs(refs, dimension, "Synthesis statement")
+            validate_dimension_refs(refs, dimensions, "Synthesis statement")
 
     if not isinstance(raw.get("strategy_name"), str) or not raw["strategy_name"].strip():
         raise StrategyUnderstandingError("Episode synthesis needs a provisional strategy name.")

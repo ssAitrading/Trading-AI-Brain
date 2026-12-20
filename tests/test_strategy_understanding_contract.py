@@ -102,6 +102,7 @@ class StrategyUnderstandingContractTests(unittest.TestCase):
         result = evaluate_learning_assessment({
             "uses_held_out_examples": True,
             "examples_used_for_dossier": False,
+            "strategy_coverage": complete_coverage(),
             "axes": axes,
         })
         self.assertTrue(result["passed"])

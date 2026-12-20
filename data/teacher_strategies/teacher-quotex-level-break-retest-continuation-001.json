@@ -22,7 +22,7 @@
       "Check whether the candle closes within/through the level and whether the move is strong enough to support continuation."
     ],
     "direction": "For a confirmed break/retest in an established uptrend, consider UP continuation; for a confirmed break/retest in an established downtrend, consider DOWN continuation. Direction must follow the actual trend and side of the break, not a fixed candle colour.",
-    "entry_trigger": "User-confirmed teacher example at 00:31:15-00:32:20: price first has a seller candle break below the marked support; a buyer candle then breaks upward through that same support; the following seller candle closes back inside the support zone; the teacher then takes CALL (UP). This is a documented example, not yet a generalized executable rule; its candle-by-candle trigger must pass held-out chart testing.",
+    "entry_trigger": "For this broader break/retest continuation strategy, wait for a level break and a teacher-described retest/confirmation in the prevailing trend direction. Exact triggers vary by example and remain unverified until independently chart-tested. The distinct 00:31:15-00:32:20 failed-support-breakdown/reclaim CALL example is recorded separately as teacher-quotex-failed-breakdown-support-reclaim-call-001.",
     "expiry": "1 minute",
     "invalidation": [
       "Do not treat a weak, small-bodied candle with a prominent wick as strong confirmation.",
@@ -38,7 +38,7 @@
       "If a reversal scenario does not work, the teacher says to switch to continuation with the prevailing trend rather than persist with the reversal idea.",
       "Some examples use a broader zone because the exact level within the zone is uncertain."
     ],
-    "timeframe_and_expiry_notes": "In the user-confirmed 00:31:15-00:32:20 example, the chart timeframe is 1 minute and the binary-options expiry is 1 minute. The specific sequence is seller breaks below support, buyer breaks upward through the same support, next seller candle closes back inside support, then teacher takes CALL (UP). Do not assume this exact sequence applies to every setup variation without held-out testing."
+    "timeframe_and_expiry_notes": "Other chart examples use 1-minute candles, but this broader continuation strategy does not yet have a universally established expiry. The specific 00:31:15-00:32:20 example has its own separate record with a 1-minute chart timeframe and 1-minute expiry; do not transfer those values to every continuation setup."
   },
   "evidence": [
     {
@@ -102,9 +102,9 @@
       "User clarified the 00:31:15-00:32:20 example: seller break below support, buyer break upward through the same support, next seller candle closes back inside support, then teacher takes CALL (UP); 1-minute chart timeframe and 1-minute expiry."
     ],
     "blocking_gaps": [
-      "Exact candle-by-candle entry trigger must be resolved for each setup variation before signal-engine use.",
       "No held-out chart test or strategy-specific pass/fail evaluation has yet been recorded.",
-      "The specific entry sequence is now documented from user-reported review, but it has not yet passed a held-out chart test; the 31:15 example itself cannot serve as its own test."
+      "The specific entry sequence is now documented from user-reported review, but it has not yet passed a held-out chart test; the 31:15 example itself cannot serve as its own test.",
+      "The 00:31:15-00:32:20 failed-support-breakdown/reclaim CALL example has been split into its own strategy record; this broader continuation strategy still needs its own independent examples and exact entry/expiry evidence."
     ],
     "signal_engine_approval": false
   }

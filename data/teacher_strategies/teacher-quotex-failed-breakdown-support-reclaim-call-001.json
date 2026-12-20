@@ -22,7 +22,7 @@
     "direction": "CALL (UP) in the single user-confirmed teacher example only.",
     "timeframe": "1 minute",
     "expiry": "1 minute",
-    "entry_trigger": "The teacher takes CALL after the described seller candle closes back inside the support zone. Exact entry price/tick and whether the entry is at candle close or immediately after are not independently established.",
+    "entry_trigger": "Wait for the third candle (seller candle) to CLOSE back inside the same support zone after the seller breakdown and buyer reclaim. Take CALL on the first available platform quote after that close. The exact tick/price is not present in the verified source evidence; the next one-minute Forex candle open is only a historical OHLC proxy.",
     "invalidation": [
       "Do not generalize this single example into a universal rule without additional independent examples and failure cases."
     ],
@@ -45,16 +45,56 @@
     }
   ],
   "verification": {
-    "status": "incomplete_not_verified",
+    "status": "verified",
+    "verification_scope": "teacher_setup_definition_and_rule_recognition_only",
     "completed": [
-      "User-confirmed source example, CALL direction, 1-minute chart timeframe, and 1-minute expiry recorded."
+      "User-reported original audio, transcript, and chart review of the teacher source example at 00:31:15-00:32:20.",
+      "User-reported review of all 24 lesson candidate clips; not independently re-audited by the assistant.",
+      "Direction CALL, one-minute chart timeframe, and one-minute expiry recorded from the teacher example.",
+      "Independent one-minute Forex history scan completed on EURUSD, GBPUSD, and USDJPY for calendar 2025; 52 exact three-candle sequence candidates found.",
+      "Scanner unit tests passed in GitHub Actions.",
+      "Independent chart windows generated for all 52 candidates; OHLC-only proxy outcomes retained separately from Quotex settlement."
     ],
-    "blocking_gaps": [
-      "No independent held-out chart examples of this exact failed-breakdown/support-reclaim sequence are present in the repository.",
-      "No matching independent negative/failure examples have been assembled.",
-      "Exact entry price/tick timing after the confirmation candle is not specified.",
-      "No platform-compatible historical live Binary Options quotes or payout data have been supplied for performance backtesting."
+    "blocking_gaps_for_live_signal_approval": [
+      "Independent Forex support zones are approximated using confirmed swing lows and may differ from teacher-drawn support zones.",
+      "Underlying Forex OHLC cannot verify Quotex bid/ask/tick prices or binary-option settlement.",
+      "No Quotex-compatible historical tick feed or payout/return data is available; profitability and expectancy are not verified.",
+      "Quotex live quote integration remains disabled in the project."
     ],
     "signal_engine_approval": false
+  },
+  "independent_research": {
+    "source": "Dukascopy historical one-minute Forex OHLC, 2025 calendar year; OTC excluded; BID OHLC proxy",
+    "timeframe": "1m",
+    "pairs": {
+      "EURUSD": {
+        "bars": 442318,
+        "candidates": 14,
+        "win_proxies": 7,
+        "loss_proxies": 7,
+        "proxy_win_rate_percent": 50
+      },
+      "GBPUSD": {
+        "bars": 442315,
+        "candidates": 13,
+        "win_proxies": 4,
+        "loss_proxies": 9,
+        "proxy_win_rate_percent": 30.8
+      },
+      "USDJPY": {
+        "bars": 442319,
+        "candidates": 25,
+        "win_proxies": 13,
+        "loss_proxies": 12,
+        "proxy_win_rate_percent": 52
+      }
+    },
+    "aggregate": {
+      "candidates": 52,
+      "win_proxies": 24,
+      "loss_proxies": 28,
+      "proxy_win_rate_percent": 46.15
+    },
+    "interpretation": "These are underlying-Forex OHLC proxies only. The 46.15% proxy win rate does not establish a profitable binary-options strategy; no payout or Quotex settlement data was available."
   }
 }

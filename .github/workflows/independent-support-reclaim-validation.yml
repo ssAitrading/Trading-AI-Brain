@@ -5,12 +5,14 @@ on:
     branches: [main]
     paths:
       - "scripts/scan_support_reclaim_candidates.py"
+      - "scripts/render_support_reclaim_charts.py"
       - "tests/test_support_reclaim_scanner.py"
       - ".github/workflows/independent-support-reclaim-validation.yml"
   push:
     branches: [main]
     paths:
       - "scripts/scan_support_reclaim_candidates.py"
+      - "scripts/render_support_reclaim_charts.py"
       - "tests/test_support_reclaim_scanner.py"
       - ".github/workflows/independent-support-reclaim-validation.yml"
 
@@ -29,17 +31,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install chart rendering dependency
+        run: python -m pip install matplotlib
       - name: Download independent live-market Forex candles
         run: |
-          mkdir -p download reports
+          mkdir -p download reports charts
           npx --yes dukascopy-node@latest -i eurusd -from 2025-01-01 -to 2026-01-01 -t m1 -f csv --directory ./download --file-name eurusd-m1-2025 --batch-pause 1500
           npx --yes dukascopy-node@latest -i gbpusd -from 2025-01-01 -to 2026-01-01 -t m1 -f csv --directory ./download --file-name gbpusd-m1-2025 --batch-pause 1500
           npx --yes dukascopy-node@latest -i usdjpy -from 2025-01-01 -to 2026-01-01 -t m1 -f csv --directory ./download --file-name usdjpy-m1-2025 --batch-pause 1500
-      - name: Scan frozen strategy rules on independent data
+      - name: Scan frozen strategy rules and render candidate charts
         run: |
           python scripts/scan_support_reclaim_candidates.py download/eurusd-m1-2025.csv --symbol EURUSD --output reports/eurusd.json
           python scripts/scan_support_reclaim_candidates.py download/gbpusd-m1-2025.csv --symbol GBPUSD --output reports/gbpusd.json
           python scripts/scan_support_reclaim_candidates.py download/usdjpy-m1-2025.csv --symbol USDJPY --output reports/usdjpy.json
+          python scripts/render_support_reclaim_charts.py download/eurusd-m1-2025.csv reports/eurusd.json --output-dir charts/eurusd
+          python scripts/render_support_reclaim_charts.py download/gbpusd-m1-2025.csv reports/gbpusd.json --output-dir charts/gbpusd
+          python scripts/render_support_reclaim_charts.py download/usdjpy-m1-2025.csv reports/usdjpy.json --output-dir charts/usdjpy
           python - <<'PY'
           import json
           from pathlib import Path
@@ -47,13 +54,15 @@ jobs:
           for path in sorted(Path("reports").glob("*.json")):
               data = json.loads(path.read_text())
               rows.append(f"{data['symbol']}: bars={data['bars_loaded']}, candidates={data['candidate_count']}")
-          Path("reports/SUMMARY.txt").write_text("\n".join(rows) + "\n")
-          print("\n".join(rows))
+          Path("reports/SUMMARY.txt").write_text("\\n".join(rows) + "\\n")
+          print("\\n".join(rows))
           PY
-      - name: Upload reproducible research report
+      - name: Upload reproducible research report and chart evidence
         uses: actions/upload-artifact@v4
         with:
           name: independent-support-reclaim-forex-2025
-          path: reports/
+          path: |
+            reports/
+            charts/
           if-no-files-found: error
           retention-days: 30

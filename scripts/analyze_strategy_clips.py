@@ -68,16 +68,15 @@ def _translate_clip_manifests(index_path: Path, clip_index: dict, model=None) ->
             for segment in segments if isinstance(segment, dict)
         ])
         translation_meta = manifest.get("transcript_translation", {})
-        source_and_model_current = (
+        source_translation_current = (
             len(original_segments) == len(segments)
             and all(isinstance(segment.get("english_translation"), str)
                     and segment["english_translation"].strip() for segment in segments)
             and isinstance(translation_meta, dict)
             and translation_meta.get("source_transcript_sha256") == source_transcript_hash
-            and translation_meta.get("translation_model") == selected_model
             and translation_meta.get("original_transcript_preserved") is True
         )
-        if source_and_model_current and not translation_meta.get("translation_output_sha256"):
+        if source_translation_current and not translation_meta.get("translation_output_sha256"):
             # Backfill the integrity digest for manifests produced by the
             # earlier checkpoint version; do not retransmit already translated
             # segments or spend the user's limited free-tier quota.
@@ -86,7 +85,7 @@ def _translate_clip_manifests(index_path: Path, clip_index: dict, model=None) ->
             _atomic_json(manifest_path, manifest)
             continue
         already_current = (
-            source_and_model_current
+            source_translation_current
             and translation_meta.get("translation_output_sha256") == sidecar_fingerprint
         )
         if already_current:

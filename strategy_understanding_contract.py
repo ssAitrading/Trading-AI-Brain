@@ -165,6 +165,14 @@ def evaluate_learning_assessment(
             status = record.get("status") if isinstance(record, dict) else None
             if status != "supported":
                 failures.append(f"incomplete_strategy_coverage:{dimension}:{status or 'missing'}")
+                continue
+            claim_ids = record.get("claim_ids") if isinstance(record, dict) else None
+            if (
+                not isinstance(claim_ids, list) or not claim_ids
+                or any(not isinstance(claim_id, str) or not claim_id.strip() for claim_id in claim_ids)
+                or len(set(claim_ids)) != len(claim_ids)
+            ):
+                failures.append(f"incomplete_strategy_coverage:{dimension}:unsupported_evidence")
 
     passed = not failures and len(summary) == len(ASSESSMENT_AXES)
     return {

@@ -1,7 +1,7 @@
 import unittest
 
 from strategy_application_assessment import score_held_out_cases
-from strategy_understanding_contract import StrategyUnderstandingError
+from strategy_understanding_contract import StrategyUnderstandingError, LEARNING_COVERAGE_DIMENSIONS
 
 
 def episode():
@@ -17,6 +17,10 @@ def episode():
             "source_end_seconds": 60.0,
         }],
         "understanding_status": "episode_synthesis_hypothesis",
+        "coverage": {
+            dimension: {"status": "supported", "claim_ids": ["claim_0001"]}
+            for dimension in LEARNING_COVERAGE_DIMENSIONS
+        },
         "approved_for_signal_engine": False,
         "claims": [{
             "claim_id": "claim_0001",
@@ -81,6 +85,17 @@ class StrategyApplicationAssessmentTests(unittest.TestCase):
         self.assertFalse(result["profitability_claim"])
         self.assertEqual(result["axes"]["no_trade"]["accuracy"], 1.0)
         self.assertTrue(result["assessment_sha256"])
+
+    def test_incomplete_strategy_coverage_blocks_learning_gate_even_with_high_axis_scores(self):
+        items = cases()
+        incomplete = episode()
+        incomplete["coverage"]["expiry_and_timeframe"]["status"] = "missing"
+        result = score_held_out_cases(incomplete, items, predictions(items))
+        self.assertFalse(result["learning_gate"]["passed"])
+        self.assertIn(
+            "incomplete_strategy_coverage:expiry_and_timeframe:missing",
+            result["learning_gate"]["failures"],
+        )
 
     def test_no_trade_errors_fail_the_stricter_threshold(self):
         items = cases(10)

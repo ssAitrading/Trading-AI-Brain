@@ -79,8 +79,16 @@ def valid_synthesis():
             "claim_ids": ["claim_0001", "claim_0002"],
             "resolution": "unresolved",
         }],
-        "unknowns": [{"question": "What exact expiry does the teacher require?", "dimension": "expiry_and_timeframe"}],
-        "coverage": {dimension: dict(missing) for dimension in DIMENSIONS},
+        "unknowns": [
+            {"question": f"What evidence establishes {dimension}?", "dimension": dimension}
+            for dimension in DIMENSIONS if dimension != "identity_and_purpose"
+        ],
+        "coverage": {
+            **{dimension: dict(missing) for dimension in DIMENSIONS},
+            "identity_and_purpose": {
+                "status": "conflicted", "claim_ids": ["claim_0001", "claim_0002"]
+            },
+        },
     }
 
 
@@ -134,6 +142,11 @@ class GeminiEpisodeSynthesizerTests(unittest.TestCase):
             "evidence_status": "unknown",
             "claim_ids": [],
         }
+        data["coverage"]["identity_and_purpose"] = {"status": "missing", "claim_ids": []}
+        data["unknowns"].append({
+            "question": "What is the strategy purpose?",
+            "dimension": "identity_and_purpose",
+        })
         data["entry_rules"] = [{
             "rule": "Wait for confirmation.", "evidence_status": "teacher_stated",
             "claim_ids": ["claim_0001"],

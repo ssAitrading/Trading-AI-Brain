@@ -94,6 +94,25 @@ class StrategyUnderstandingContractTests(unittest.TestCase):
                 result["failures"],
             )
 
+    def test_supported_coverage_without_claim_evidence_does_not_pass(self):
+        axes = {
+            axis: {"held_out_examples": 5, "accuracy": 0.95}
+            for axis in ASSESSMENT_AXES
+        }
+        coverage = complete_coverage()
+        coverage["chart_setup"]["claim_ids"] = []
+        result = evaluate_learning_assessment({
+            "uses_held_out_examples": True,
+            "examples_used_for_dossier": False,
+            "strategy_coverage": coverage,
+            "axes": axes,
+        })
+        self.assertFalse(result["passed"])
+        self.assertIn(
+            "incomplete_strategy_coverage:chart_setup:unsupported_evidence",
+            result["failures"],
+        )
+
     def test_complete_assessment_passes_learning_gate_but_not_signal_approval(self):
         axes = {
             axis: {"held_out_examples": 5, "accuracy": 0.9}

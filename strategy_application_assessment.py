@@ -31,16 +31,29 @@ def _normal(value: Any) -> str:
 
 
 def _source_spans(episode: dict[str, Any]) -> list[tuple[str, float, float]]:
-    digest = episode.get("source_video_sha256")
+    digest = str(episode.get("source_video_sha256", "")).casefold()
     spans = []
     for claim in episode.get("claims", []):
         for item in claim.get("evidence", []):
             try:
                 start, end = float(item["source_start_seconds"]), float(item["source_end_seconds"])
-            except (KeyError, TypeError, ValueError):
+            except (KeyError, TypeError, ValueError, OverflowError):
                 continue
             if digest and math.isfinite(start) and math.isfinite(end) and 0 <= start < end:
-                spans.append((str(digest), start, end))
+                spans.append((digest, start, end))
+    for item in episode.get("source_clip_spans", []):
+        try:
+            start = float(item["source_start_seconds"])
+            end = float(item["source_end_seconds"])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        clip_digest = item.get("source_video_sha256")
+        if (
+            isinstance(clip_digest, str)
+            and math.isfinite(start) and math.isfinite(end)
+            and 0 <= start < end
+        ):
+            spans.append((clip_digest.casefold(), start, end))
     return spans
 
 
@@ -51,10 +64,57 @@ def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]
         raise StrategyUnderstandingError("Episode must remain unapproved during assessment.")
     if episode.get("understanding_status") != "episode_synthesis_hypothesis":
         raise StrategyUnderstandingError("Assessment requires a validated episode-level strategy synthesis.")
-    source_spans = _source_spans(episode)
     episode_hash = episode.get("source_video_sha256")
-    if not isinstance(episode_hash, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", episode_hash) or not source_spans:
+    if not isinstance(episode_hash, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", episode_hash):
         raise StrategyUnderstandingError("Episode must retain a SHA-256 source fingerprint and timestamped evidence.")
+
+    clip_ids = episode.get("clip_ids")
+    clip_spans = episode.get("source_clip_spans")
+    if (
+        not isinstance(clip_ids, list) or not clip_ids
+        or not isinstance(clip_spans, list) or not clip_spans
+    ):
+        raise StrategyUnderstandingError(
+            "Episode must retain complete source clip boundaries before held-out assessment."
+        )
+    if (
+        any(not isinstance(value, str) or not value.strip() for value in clip_ids)
+        or len(set(clip_ids)) != len(clip_ids)
+    ):
+        raise StrategyUnderstandingError("Episode clip IDs must be non-empty and unique.")
+    expected_clip_ids = set(clip_ids)
+    observed_clip_ids = set()
+    for item in clip_spans:
+        if not isinstance(item, dict):
+            raise StrategyUnderstandingError("Episode source clip boundaries must be objects.")
+        clip_id = item.get("clip_id")
+        digest = item.get("source_video_sha256")
+        raw_start = item.get("source_start_seconds")
+        raw_end = item.get("source_end_seconds")
+        if isinstance(raw_start, bool) or isinstance(raw_end, bool):
+            raise StrategyUnderstandingError("Episode source clip boundaries have invalid timestamps.")
+        try:
+            start = float(raw_start)
+            end = float(raw_end)
+        except (TypeError, ValueError, OverflowError):
+            raise StrategyUnderstandingError("Episode source clip boundaries have invalid timestamps.")
+        if (
+            not isinstance(clip_id, str) or not clip_id
+            or clip_id in observed_clip_ids
+            or not isinstance(digest, str) or digest.casefold() != episode_hash.casefold()
+            or not math.isfinite(start) or not math.isfinite(end)
+            or start < 0 or end <= start
+        ):
+            raise StrategyUnderstandingError("Episode source clip boundaries are incomplete or invalid.")
+        observed_clip_ids.add(clip_id)
+    if observed_clip_ids != expected_clip_ids:
+        raise StrategyUnderstandingError(
+            "Episode source clip boundaries must cover every episode clip exactly once."
+        )
+
+    source_spans = _source_spans(episode)
+    if not source_spans:
+        raise StrategyUnderstandingError("Episode must retain timestamped source evidence.")
     episode_claim_ids = {
         str(claim.get("claim_id"))
         for claim in episode.get("claims", [])
@@ -63,6 +123,8 @@ def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]
     if not episode_claim_ids:
         raise StrategyUnderstandingError("Episode claims need stable claim IDs for evidence citations.")
     seen = set()
+    held_out_spans: list[tuple[str, float, float, str]] = []
+    seen_chart_refs = set()
     for case in cases:
         if not isinstance(case, dict):
             raise StrategyUnderstandingError("Every held-out case must be an object.")
@@ -78,21 +140,44 @@ def validate_held_out_cases(episode: dict[str, Any], cases: list[dict[str, Any]]
             raise StrategyUnderstandingError(f"Case {case_id} is outside Live Binary Options scope.")
         if not isinstance(case.get("chart_evidence"), list) or not case["chart_evidence"]:
             raise StrategyUnderstandingError(f"Case {case_id} has no chart evidence references.")
+        for chart_ref in case["chart_evidence"]:
+            if not isinstance(chart_ref, str) or not chart_ref.strip():
+                raise StrategyUnderstandingError(f"Case {case_id} has an invalid chart evidence reference.")
+            normalized_ref = chart_ref.strip().replace("\\", "/")
+            if normalized_ref in seen_chart_refs:
+                raise StrategyUnderstandingError(
+                    f"Case {case_id} reuses chart evidence already assigned to another held-out case."
+                )
+            seen_chart_refs.add(normalized_ref)
         expected = case.get("expected")
         if not isinstance(expected, dict) or set(expected) != _REQUIRED_EXPECTED:
             raise StrategyUnderstandingError(f"Case {case_id} must have human labels for all six axes.")
         digest = case.get("source_video_sha256")
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
             raise StrategyUnderstandingError(f"Case {case_id} is missing a valid SHA-256 source video fingerprint.")
+        raw_start, raw_end = case.get("source_start_seconds"), case.get("source_end_seconds")
+        if isinstance(raw_start, bool) or isinstance(raw_end, bool):
+            raise StrategyUnderstandingError(f"Case {case_id} has invalid source timestamps.")
         try:
-            start, end = float(case.get("source_start_seconds")), float(case.get("source_end_seconds"))
-        except (TypeError, ValueError):
+            start, end = float(raw_start), float(raw_end)
+        except (TypeError, ValueError, OverflowError):
             raise StrategyUnderstandingError(f"Case {case_id} has invalid source timestamps.")
         if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
             raise StrategyUnderstandingError(f"Case {case_id} has invalid source timestamps.")
-        if any(digest == old_digest and start < old_end and end > old_start
+        digest = digest.casefold()
+        if any(digest == old_digest.casefold() and start < old_end and end > old_start
                for old_digest, old_start, old_end in source_spans):
-            raise StrategyUnderstandingError(f"Case {case_id} overlaps source evidence used to build the dossier.")
+            raise StrategyUnderstandingError(
+                f"Case {case_id} overlaps a complete teaching clip or claim interval used to build the dossier."
+            )
+        if any(
+            digest == old_digest.casefold() and start < old_end and end > old_start
+            for old_digest, old_start, old_end, _ in held_out_spans
+        ):
+            raise StrategyUnderstandingError(
+                f"Case {case_id} overlaps another held-out case from the same source video."
+            )
+        held_out_spans.append((digest, start, end, case_id))
         allowed = case.get("allowed_evidence_refs")
         if not isinstance(allowed, list) or not allowed or not set(map(str, allowed)).issubset(episode_claim_ids):
             raise StrategyUnderstandingError(f"Case {case_id} cites evidence outside the episode dossier.")
@@ -185,6 +270,7 @@ def score_held_out_cases(
     gate = evaluate_learning_assessment({
         "uses_held_out_examples": True,
         "examples_used_for_dossier": False,
+        "strategy_coverage": episode.get("coverage"),
         "axes": axes,
     }, minimum_examples_per_axis, minimum_accuracy, minimum_abstention_accuracy)
     payload = {

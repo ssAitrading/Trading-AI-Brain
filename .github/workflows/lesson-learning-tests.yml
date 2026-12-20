@@ -20,6 +20,9 @@ on:
       - binary-options-live-market
       - safe-improvements/db-integrity-2026-11-29
       - feature/bilingual-teacher-transcription
+      - "fix/**"
+      - "safe-improvements/**"
+      - "feature/**"
 
 jobs:
   test:

@@ -29,8 +29,6 @@ def cases(count=5):
             "case_id": f"heldout-{i}",
             "split": "held_out",
             "answer_key_reviewed": True,
-            "rationale_reviewed": True,
-            "rationale_accepted": True,
             "market_type": "binary_options_live",
             "chart_evidence": [f"chart-{i}.jpg"],
             "source_video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -61,6 +59,8 @@ def predictions(items):
         },
         "rationale": "The chart meets the stated confirmation and level conditions.",
         "evidence_refs": ["claim_0001"],
+        "rationale_reviewed": True,
+        "rationale_accepted": True,
     } for item in items]
 
 
@@ -124,9 +124,24 @@ class StrategyApplicationAssessmentTests(unittest.TestCase):
 
     def test_reasoning_axis_requires_human_approval_of_model_explanation(self):
         items = cases()
-        items[0]["rationale_accepted"] = False
-        result = score_held_out_cases(episode(), items, predictions(items))
+        predicted = predictions(items)
+        predicted[0]["rationale_accepted"] = False
+        result = score_held_out_cases(episode(), items, predicted)
         self.assertFalse(result["case_results"][0]["axis_results"]["evidence_grounded_reasoning"])
+
+    def test_model_rationale_review_is_recorded_after_prediction(self):
+        items = cases()
+        predicted = predictions(items)
+        predicted[0].pop("rationale_reviewed")
+        result = score_held_out_cases(episode(), items, predicted)
+        self.assertFalse(result["case_results"][0]["axis_results"]["evidence_grounded_reasoning"])
+
+    def test_case_does_not_need_model_rationale_review_before_prediction(self):
+        items = cases()
+        self.assertNotIn("rationale_reviewed", items[0])
+        self.assertNotIn("rationale_accepted", items[0])
+        result = score_held_out_cases(episode(), items, predictions(items))
+        self.assertTrue(result["case_results"][0]["axis_results"]["evidence_grounded_reasoning"])
 
     def test_rejects_case_without_source_fingerprint(self):
         items = cases()

@@ -10,6 +10,7 @@ from market_data import get_market_status
 from platform_providers import SUPPORTED_PLATFORMS, load_selected_platform_provider
 from signal_evaluator import load_signal_evaluator
 from lesson_database import get_signal_ready_strategies
+from signal_workflow import generate_ready_signals
 from twelve_data_reference import ReferenceFeedUnavailable, fetch_reference_candles
 
 from lesson_job_runner import process_lesson_resumable
@@ -154,11 +155,40 @@ analysis_minutes = st.selectbox(
     options=[5, 10, 15],
     format_func=lambda minutes: f"{minutes} minutes",
 )
-st.button(
-    "Generate Signal",
-    disabled=True,
-    help="Remains locked until a trusted platform feed, approved strategy, evaluator, and end-to-end tests are validated.",
+signal_generation_locked = (
+    not callable(live_provider)
+    or not callable(signal_evaluator)
+    or market_status.get("market_open") is not True
+    or not signal_ready_strategies
 )
+if st.button(
+    "Generate Signal",
+    disabled=signal_generation_locked,
+    help="Enabled only when a verified live provider, open non-OTC Forex market, tested evaluator, and separately approved strategy are all available.",
+):
+    with st.spinner("Checking the selected live market and approved strategies..."):
+        signal_results = generate_ready_signals(
+            live_provider,
+            signal_evaluator,
+            signal_ready_strategies,
+            expected_candle_interval_seconds=analysis_minutes * 60,
+        )
+    valid_signals = [
+        item for item in signal_results if item.get("status") == "SIGNAL"
+    ]
+    if valid_signals:
+        for item in valid_signals:
+            st.success(
+                f"{item['direction']} — {item['platform']} — {item['instrument']} — "
+                f"entry {item['entry_price']} — expiry {item['expiry_seconds']} sec"
+            )
+            st.caption(item.get("reason", "Evidence-approved strategy conditions matched."))
+    else:
+        reason = next(
+            (item.get("reason") for item in signal_results if item.get("reason")),
+            "No approved strategy matched the current market.",
+        )
+        st.info("NO_SIGNAL — " + reason)
 st.caption(
     f"Selected analysis duration: {analysis_minutes} minutes. "
     "No simulated signals are generated. The bot never places orders."

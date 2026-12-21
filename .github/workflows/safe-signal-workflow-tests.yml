@@ -1,0 +1,26 @@
+name: Safe Signal Workflow Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "main.py"
+      - "signal_workflow.py"
+      - "signal_engine.py"
+      - "market_data.py"
+      - "tests/test_signal_workflow.py"
+      - ".github/workflows/safe-signal-workflow-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  signal-workflow-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run fail-closed signal workflow tests
+        run: python -m unittest discover -s tests -p "test_signal_workflow.py" -v

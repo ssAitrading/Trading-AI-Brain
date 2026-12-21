@@ -171,7 +171,6 @@ if st.button(
             live_provider,
             signal_evaluator,
             signal_ready_strategies,
-            expected_candle_interval_seconds=analysis_minutes * 60,
         )
     valid_signals = [
         item for item in signal_results if item.get("status") == "SIGNAL"

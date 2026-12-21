@@ -10,15 +10,6 @@ on:
       - "market_data.py"
       - "tests/test_signal_workflow.py"
       - ".github/workflows/safe-signal-workflow-tests.yml"
-  push:
-    branches: ["**"]
-    paths:
-      - "main.py"
-      - "signal_workflow.py"
-      - "signal_engine.py"
-      - "market_data.py"
-      - "tests/test_signal_workflow.py"
-      - ".github/workflows/safe-signal-workflow-tests.yml"
 
 permissions:
   contents: read

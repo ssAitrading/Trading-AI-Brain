@@ -98,19 +98,10 @@ class SignalWorkflowTests(unittest.TestCase):
                 }
             result = generate_ready_signals(
                 lambda: self._snapshot(), evaluator, [record],
-                expected_candle_interval_seconds=60,
             )
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]["status"], "SIGNAL")
         self.assertEqual(result[0]["direction"], "CALL")
-
-    def test_candle_interval_mismatch_returns_no_signal(self):
-        result = generate_ready_signals(
-            lambda: self._snapshot(interval=300), lambda *_: {}, [{}],
-            expected_candle_interval_seconds=60,
-        )
-        self.assertEqual(result[0]["status"], "NO_SIGNAL")
-        self.assertIn("does not match", result[0]["reason"])
 
     def test_conflicting_approved_strategies_abstain(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -128,7 +119,6 @@ class SignalWorkflowTests(unittest.TestCase):
                 }
             result = generate_ready_signals(
                 lambda: self._snapshot(), evaluator, records,
-                expected_candle_interval_seconds=60,
             )
         self.assertEqual(result[0]["status"], "NO_SIGNAL")
         self.assertIn("disagree", result[0]["reason"])

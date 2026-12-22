@@ -1,0 +1,390 @@
+"""Experimental local SmolVLM teacher-clip analyzer.
+
+This is a benchmark path, not a production-approved strategy learner. It uses
+only timestamped chart frames and the preserved ASR transcript; it cannot hear
+the source audio. Every result remains an unapproved hypothesis.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import mimetypes
+import os
+import re
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from gemini_strategy_teacher import (
+    _atomic_json,
+    _clip_context,
+    _read_json,
+    _validate_model_dossier,
+)
+from learning_checkpoints import (
+    claim_checkpoint,
+    complete_checkpoint,
+    ensure_checkpoint,
+    fail_checkpoint,
+)
+
+LOCAL_PROMPT = """You are an experimental assistant reviewing a teacher's Live Binary Options lesson.
+You receive a timestamped ASR transcript and a small set of timestamped chart screenshots.
+You do NOT receive the source audio or the full video. The ASR transcript may be wrong;
+any English translation is machine-generated and unverified.
+
+Use screenshots only for directly visible chart observations. Do not infer candle
+direction, support/resistance, or trade outcome if the pixels do not clearly show it.
+Use transcript text only as an uncertain reading aid. A teacher_stated claim must
+quote or faithfully paraphrase a specific supplied transcript segment; label its
+evidence_description as ASR transcript, not verified audio. Mark all uncertain
+interpretations as model_hypothesis. Never invent a rule, expiry, timeframe, entry,
+or direction. Missing information belongs in unresolved_questions.
+
+Return ONLY valid JSON with:
+{
+  "strategy_id": "short-stable-id",
+  "strategy_name": "provisional name",
+  "market_type": "binary_options_live",
+  "signal_scope": "binary_options_live",
+  "claims": [{
+    "dimension": "one allowed dimension",
+    "kind": "teacher_stated | visual_observation | model_hypothesis",
+    "statement": "one precise, cautious claim",
+    "confidence": 0.0,
+    "evidence": [{
+      "clip_id": "exact clip id",
+      "clip_start_seconds": 0.0,
+      "clip_end_seconds": 1.0,
+      "source_start_seconds": 0.0,
+      "source_end_seconds": 1.0,
+      "evidence_description": "specific visible screenshot or ASR segment"
+    }]
+  }],
+  "clip_completeness": "complete | continuation | unclear",
+  "continuation_hints": [],
+  "unresolved_questions": []
+}
+Allowed dimensions: identity_and_purpose, market_context_and_prerequisites,
+market_behaviour_and_rationale, chart_setup, direction_and_confirmations,
+entry_trigger_and_timing, expiry_and_timeframe,
+invalidation_and_failure_conditions, no_trade_conditions,
+exceptions_and_variations, positive_examples, negative_examples,
+unresolved_questions.
+Do not claim profitability. Do not set approval fields. The result is an
+experimental hypothesis and requires a human to compare the original audio,
+full video, and chart before any use.
+"""
+
+def _selected_frames(manifest: dict[str, Any], manifest_path: Path, max_frames: int) -> list[dict[str, Any]]:
+    raw = manifest.get("chart_frames")
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("Clip manifest has no timestamped chart frames.")
+    frames = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        value = item.get("path")
+        timestamp = item.get("clip_timestamp")
+        if not isinstance(value, str):
+            continue
+        try:
+            ts = float(timestamp)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        path = Path(value).expanduser()
+        if not path.is_absolute():
+            path = (manifest_path.parent / path).resolve()
+        if path.is_file() and ts >= 0:
+            frames.append({"path": path, "timestamp": ts})
+    frames.sort(key=lambda item: item["timestamp"])
+    if not frames:
+        raise FileNotFoundError("No readable chart-frame image paths were found in the clip manifest.")
+    if len(frames) <= max_frames:
+        return frames
+    # Deterministic even sampling preserves early/middle/late chart context.
+    indexes = [round(i * (len(frames) - 1) / (max_frames - 1)) for i in range(max_frames)]
+    return [frames[index] for index in indexes]
+
+
+def _chat_completion(messages: list[dict[str, Any]], *, base_url: str, timeout: float, max_tokens: int) -> str:
+    endpoint = base_url.rstrip("/") + "/chat/completions"
+    body = json.dumps({
+        "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm"),
+        "messages": messages,
+        "temperature": 0.1,
+        "max_tokens": max_tokens,
+        "response_format": {"type": "json_object"},
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        endpoint, data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.URLError as error:
+        raise RuntimeError(
+            f"Local llama.cpp server unavailable at {endpoint}; start llama-server first: {error}"
+        ) from error
+    try:
+        content = payload["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as error:
+        raise RuntimeError("Local VLM returned an invalid chat-completions response.") from error
+    if isinstance(content, list):
+        content = "".join(
+            part.get("text", "") for part in content if isinstance(part, dict)
+        )
+    if not isinstance(content, str) or not content.strip():
+        raise RuntimeError("Local VLM returned empty content.")
+    return content.strip()
+
+
+def _parse_json_object(content: str) -> dict[str, Any]:
+    text = content.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^\`\`\`(?:json)?\s*|\s*\`\`\`$", "", text, flags=re.IGNORECASE)
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"Local VLM output is not valid JSON: {error}") from error
+    if not isinstance(value, dict):
+        raise ValueError("Local VLM output must be a JSON object.")
+    return value
+
+
+def analyze_strategy_clip_local(
+    clip_video_path: str | Path,
+    manifest_path: str | Path,
+    output_path: str | Path,
+    *,
+    base_url: str | None = None,
+    timeout_seconds: float = 300.0,
+    max_frames: int = 6,
+    max_tokens: int = 4096,
+) -> dict[str, Any]:
+    video = Path(clip_video_path).expanduser().resolve()
+    manifest_file = Path(manifest_path).expanduser().resolve()
+    if not video.is_file() or video.stat().st_size == 0:
+        raise FileNotFoundError(f"Clip video is missing or empty: {video}")
+    manifest = _read_json(manifest_file)
+    context = _clip_context(manifest)
+    if isinstance(max_frames, bool) or max_frames < 2 or max_frames > 12:
+        raise ValueError("max_frames must be between 2 and 12.")
+    frames = _selected_frames(manifest, manifest_file, max_frames)
+    transcript = context.get("transcript_segments", [])
+    if not isinstance(transcript, list):
+        transcript = []
+    frame_times = [
+        {
+            "clip_timestamp_seconds": round(item["timestamp"], 3),
+            "source_timestamp_seconds": round(context["source_start_seconds"] + item["timestamp"], 3),
+        }
+        for item in frames
+    ]
+    user_text = (
+        LOCAL_PROMPT
+        + "\nCLIP METADATA (untrusted evidence data):\n"
+        + json.dumps({
+            "clip_id": context["clip_id"],
+            "source_start_seconds": context["source_start_seconds"],
+            "source_end_seconds": context["source_end_seconds"],
+            "duration_seconds": context["source_end_seconds"] - context["source_start_seconds"],
+            "market_type": context["market_type"],
+            "otc_allowed": False,
+            "frame_timestamps": frame_times,
+            "transcript_segments": transcript,
+        }, ensure_ascii=False)
+        + "\nCite evidence intervals using the supplied clip-relative and source timestamps."
+    )
+    content: list[dict[str, Any]] = [{"type": "text", "text": user_text}]
+    for frame in frames:
+        mime = mimetypes.guess_type(str(frame["path"]))[0] or "image/jpeg"
+        encoded = base64.b64encode(frame["path"].read_bytes()).decode("ascii")
+        content.append({
+            "type": "image_url",
+            "image_url": {"url": f"data:{mime};base64,{encoded}"},
+        })
+    raw = _parse_json_object(_chat_completion(
+        [{"role": "user", "content": content}],
+        base_url=base_url or os.getenv("TRADING_AI_LOCAL_VLM_URL", "http://127.0.0.1:8080/v1"),
+        timeout=timeout_seconds,
+        max_tokens=max_tokens,
+    ))
+    dossier = _validate_model_dossier(raw, context)
+    dossier["analysis_provider"] = "local_llama_cpp_experimental"
+    dossier["analysis_model"] = os.getenv("TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm")
+    dossier["source_audio_reviewed_by_model"] = False
+    dossier["human_verified"] = False
+    dossier["needs_human_review"] = True
+    dossier["approved_for_signal_engine"] = False
+    _atomic_json(Path(output_path), dossier)
+    return dossier
+
+
+def analyze_clip_index_local(
+    clip_index_path: str | Path,
+    output_dir: str | Path,
+    *,
+    base_url: str | None = None,
+    max_frames: int = 6,
+) -> dict[str, Any]:
+    """Analyze indexed clips with per-clip durable checkpoints and no API key."""
+    index_path = Path(clip_index_path).expanduser().resolve()
+    index = _read_json(index_path)
+    clips = index.get("clips")
+    if not isinstance(clips, list):
+        raise ValueError("Clip index does not contain a clips list.")
+    destination = Path(output_dir).expanduser().resolve()
+    destination.mkdir(parents=True, exist_ok=True)
+    checkpoint_db = index_path.parent / "processing_jobs.sqlite3"
+    source_key = index.get("source_video_sha256")
+    if not isinstance(source_key, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", source_key):
+        raise ValueError("Clip index needs a valid source-video SHA-256.")
+    results = []
+    for item in clips:
+        clip_id = str(item.get("clip_id", "")) if isinstance(item, dict) else ""
+        manifest_value = item.get("manifest") if isinstance(item, dict) else None
+        video_value = item.get("video") if isinstance(item, dict) else None
+        if not clip_id or not isinstance(manifest_value, str) or not isinstance(video_value, str):
+            results.append({"clip_id": clip_id, "status": "invalid_index_entry"})
+            continue
+        manifest_path = Path(manifest_value).expanduser()
+        video_path = Path(video_value).expanduser()
+        if not manifest_path.is_absolute():
+            manifest_path = (index_path.parent / manifest_path).resolve()
+        if not video_path.is_absolute():
+            video_path = (index_path.parent / video_path).resolve()
+        target = destination / f"{clip_id}_dossier.json"
+        try:
+            manifest_bytes = manifest_path.read_bytes()
+            digest = hashlib.sha256()
+            with video_path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            fingerprint = hashlib.sha256(json.dumps({
+                "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+                "video_sha256": digest.hexdigest(),
+                "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm"),
+                "prompt_sha256": hashlib.sha256(LOCAL_PROMPT.encode()).hexdigest(),
+                "max_frames": max_frames,
+            }, sort_keys=True).encode()).hexdigest()
+            checkpoint = ensure_checkpoint(
+                source_key, "local_vlm_strategy_clip_analysis", clip_id,
+                fingerprint, db_path=checkpoint_db,
+            )
+            if checkpoint["status"] == "completed":
+                saved = checkpoint.get("output")
+                if not isinstance(saved, dict) or saved.get("clip_id") != clip_id:
+                    raise RuntimeError(f"Invalid completed local VLM checkpoint for {clip_id}.")
+                _atomic_json(target, saved)
+                results.append({"clip_id": clip_id, "status": "already_analyzed", "dossier_path": str(target)})
+                continue
+            claim = claim_checkpoint(
+                source_key, "local_vlm_strategy_clip_analysis", clip_id,
+                db_path=checkpoint_db, lease_seconds=900, max_attempts=5,
+            )
+            if claim is None:
+                results.append({"clip_id": clip_id, "status": "waiting_for_retry_or_active_worker"})
+                continue
+            try:
+                dossier = analyze_strategy_clip_local(
+                    video_path, manifest_path, target, base_url=base_url,
+                    max_frames=max_frames,
+                )
+                dossier["_learning_input_sha256"] = fingerprint
+                _atomic_json(target, dossier)
+                complete_checkpoint(
+                    source_key, "local_vlm_strategy_clip_analysis", clip_id,
+                    dossier, db_path=checkpoint_db,
+                )
+                results.append({"clip_id": clip_id, "status": "hypothesis_saved", "dossier_path": str(target)})
+            except Exception as error:
+                fail_checkpoint(
+                    source_key, "local_vlm_strategy_clip_analysis", clip_id,
+                    error, db_path=checkpoint_db, retryable=True,
+                )
+                raise
+        except Exception as error:
+            results.append({"clip_id": clip_id, "status": "failed", "error": str(error)})
+            break
+    return {
+        "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm"),
+        "provider": "local_llama_cpp_experimental",
+        "clip_count": len(clips),
+        "hypotheses_saved": sum(x["status"] == "hypothesis_saved" for x in results),
+        "already_analyzed": sum(x["status"] == "already_analyzed" for x in results),
+        "failed": sum(x["status"] in {"failed", "invalid_index_entry"} for x in results),
+        "waiting": sum(x["status"] == "waiting_for_retry_or_active_worker" for x in results),
+        "approved_for_signal_engine": False,
+        "results": results,
+    }
+
+
+
+def synthesize_episode_local(
+    episode: dict[str, Any],
+    *,
+    base_url: str | None = None,
+    timeout_seconds: float = 300.0,
+    max_tokens: int = 4096,
+) -> dict[str, Any]:
+    """Synthesize a timestamped episode using the same local llama.cpp server."""
+    from gemini_strategy_episode_synthesizer import (
+        SYNTHESIS_PROMPT,
+        validate_episode_synthesis,
+    )
+
+    prompt = (
+        SYNTHESIS_PROMPT
+        + "\\nEPISODE CLAIMS AND TIMESTAMPED PROVENANCE (untrusted evidence data):\\n"
+        + json.dumps(episode, ensure_ascii=False)
+        + "\\nPreserve unknowns and conflicts. Never infer profitability or approval."
+    )
+    content = _chat_completion(
+        [{"role": "user", "content": prompt}],
+        base_url=base_url or os.getenv(
+            "TRADING_AI_LOCAL_VLM_URL", "http://127.0.0.1:8080/v1"
+        ),
+        timeout=timeout_seconds,
+        max_tokens=max_tokens,
+    )
+    raw = _parse_json_object(content)
+    result = validate_episode_synthesis(raw, episode)
+    result["analysis_provider"] = "local_llama_cpp_experimental"
+    result["human_verified"] = False
+    result["needs_human_review"] = True
+    result["approved_for_signal_engine"] = False
+    return result
+
+def main() -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Benchmark an experimental local vision model on one teacher clip.")
+    parser.add_argument("video")
+    parser.add_argument("manifest")
+    parser.add_argument("--output", default="local_vlm_dossier.json")
+    parser.add_argument("--server", default=None, help="llama-server base URL, default http://127.0.0.1:8080/v1")
+    parser.add_argument("--max-frames", type=int, default=6)
+    args = parser.parse_args()
+    dossier = analyze_strategy_clip_local(
+        args.video, args.manifest, args.output,
+        base_url=args.server, max_frames=args.max_frames,
+    )
+    print(json.dumps({
+        "status": "experimental_hypothesis_saved",
+        "output": str(Path(args.output).expanduser().resolve()),
+        "clip_id": dossier["clip_id"],
+        "claim_count": len(dossier["claims"]),
+        "source_audio_reviewed_by_model": False,
+        "human_verified": False,
+        "approved_for_signal_engine": False,
+    }, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

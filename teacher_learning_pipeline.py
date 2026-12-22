@@ -103,15 +103,41 @@ def run_teacher_learning(
     _validate_binary_options_clip_package(clip_index, index_path)
 
     source_key = _source_key(clip_index, index_path)
+    # Translation is now local faster-whisper. Never pass the legacy
+    # GEMINI_TRANSLATION_MODEL value as a Whisper model name.
     translation_summary = _translate_clip_manifests(
-        index_path, clip_index, model=translation_model,
+        index_path, clip_index,
+        model=os.getenv("TRADING_AI_WHISPER_MODEL"),
     )
 
     dossier_dir = destination / "strategy_dossiers"
-    from gemini_strategy_teacher import analyze_clip_index
-    analysis_summary = analyze_clip_index(
-        index_path, dossier_dir, model=analysis_model,
-    )
+    provider = os.getenv("TRADING_AI_TEACHER_PROVIDER", "gemini").strip().lower()
+    if provider == "local_llama_cpp":
+        from local_vlm_strategy_teacher import (
+            analyze_clip_index_local,
+            synthesize_episode_local,
+        )
+        analysis_summary = analyze_clip_index_local(
+            index_path, dossier_dir,
+            base_url=os.getenv("TRADING_AI_LOCAL_VLM_URL"),
+        )
+        synthesis_callable = synthesize_episode_local
+        selected_synthesis_model = os.getenv(
+            "TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm"
+        )
+    elif provider == "gemini":
+        from gemini_strategy_teacher import analyze_clip_index
+        analysis_summary = analyze_clip_index(
+            index_path, dossier_dir, model=analysis_model,
+        )
+        synthesis_callable = None
+        selected_synthesis_model = analysis_model or os.environ.get(
+            "GEMINI_MODEL", "gemini-3.8-flash"
+        )
+    else:
+        raise ValueError(
+            "TRADING_AI_TEACHER_PROVIDER must be 'gemini' or 'local_llama_cpp'."
+        )
     if analysis_summary.get("failed", 0):
         raise RuntimeError(
             f"Strategy analysis is incomplete: {analysis_summary['failed']} clip(s) failed. "
@@ -142,9 +168,6 @@ def run_teacher_learning(
     synthesis_dir.mkdir(parents=True, exist_ok=True)
     synthesis_results = []
     checkpoint_db = index_path.parent / "processing_jobs.sqlite3"
-    selected_synthesis_model = analysis_model or os.environ.get(
-        "GEMINI_MODEL", "gemini-3.8-flash"
-    )
     for episode in episodes.get("episodes", []):
         episode_id = str(episode.get("strategy_episode_id", "unknown"))
         target = synthesis_dir / f"{episode_id}_synthesis.json"
@@ -207,10 +230,16 @@ def run_teacher_learning(
                 continue
 
         try:
-            result = synthesize_episode(
-                episode, model=selected_synthesis_model,
-                request_gate_db_path=request_gate_db_path,
-            )
+            if provider == "local_llama_cpp":
+                result = synthesis_callable(
+                    episode,
+                    base_url=os.getenv("TRADING_AI_LOCAL_VLM_URL"),
+                )
+            else:
+                result = synthesize_episode(
+                    episode, model=selected_synthesis_model,
+                    request_gate_db_path=request_gate_db_path,
+                )
             result["_learning_input_sha256"] = fingerprint
             _atomic_json(target, result)
             complete_checkpoint(
@@ -219,7 +248,7 @@ def run_teacher_learning(
             )
             synthesis_results.append({"episode_id": episode_id, "status": "hypothesis_saved"})
         except Exception as error:
-            retryable = is_retryable_gemini_error(error)
+            retryable = provider == "local_llama_cpp" or is_retryable_gemini_error(error)
             fail_checkpoint(
                 source_key, "strategy_episode_synthesis", episode_id, error,
                 db_path=checkpoint_db, retryable=retryable,
@@ -249,6 +278,7 @@ def run_teacher_learning(
     summary = {
         "status": "evidence_grounded_hypotheses_saved_needs_human_review",
         "source_market_type": market_type,
+        "analysis_provider": provider,
         "translation": translation_summary,
         "analysis": analysis_summary,
         "episode_count": episodes.get("episode_count", 0),

@@ -1224,8 +1224,8 @@ else:
                         start_time = segment.get("start", "?")
                         end_time = segment.get("end", "?")
                         st.markdown(
-                            f"**{start_time}s–{end_time}s**  \\n"
-                            f"Original: {segment.get('original_text') or 'Unavailable'}  \\n"
+                            f"**{start_time}s–{end_time}s**  \n"
+                            f"Original: {segment.get('original_text') or 'Unavailable'}  \n"
                             f"English: {segment.get('english_translation') or 'Translation unavailable'}"
                         )
             if strategy_video_clips:

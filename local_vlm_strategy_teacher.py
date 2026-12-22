@@ -324,6 +324,42 @@ def analyze_clip_index_local(
     }
 
 
+
+def synthesize_episode_local(
+    episode: dict[str, Any],
+    *,
+    base_url: str | None = None,
+    timeout_seconds: float = 300.0,
+    max_tokens: int = 4096,
+) -> dict[str, Any]:
+    """Synthesize a timestamped episode using the same local llama.cpp server."""
+    from gemini_strategy_episode_synthesizer import (
+        SYNTHESIS_PROMPT,
+        validate_episode_synthesis,
+    )
+
+    prompt = (
+        SYNTHESIS_PROMPT
+        + "\\nEPISODE CLAIMS AND TIMESTAMPED PROVENANCE (untrusted evidence data):\\n"
+        + json.dumps(episode, ensure_ascii=False)
+        + "\\nPreserve unknowns and conflicts. Never infer profitability or approval."
+    )
+    content = _chat_completion(
+        [{"role": "user", "content": prompt}],
+        base_url=base_url or os.getenv(
+            "TRADING_AI_LOCAL_VLM_URL", "http://127.0.0.1:8080/v1"
+        ),
+        timeout=timeout_seconds,
+        max_tokens=max_tokens,
+    )
+    raw = _parse_json_object(content)
+    result = validate_episode_synthesis(raw, episode)
+    result["analysis_provider"] = "local_llama_cpp_experimental"
+    result["human_verified"] = False
+    result["needs_human_review"] = True
+    result["approved_for_signal_engine"] = False
+    return result
+
 def main() -> int:
     import argparse
 

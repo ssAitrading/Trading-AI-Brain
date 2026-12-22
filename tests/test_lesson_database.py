@@ -1659,6 +1659,80 @@ class LessonDatabaseTests(unittest.TestCase):
             pending[0]["id"], visual_evidence_reviewed=True
         ))
 
+    def test_strategy_with_focused_video_requires_video_review_and_existing_clip(self):
+        clip_path = os.path.join(self.temp_dir.name, "strategy-moment.mp4")
+        with open(clip_path, "wb") as clip:
+            clip.write(b"focused strategy video")
+        lesson_id = save_confirmed_binary_options_live_lesson(
+            "Focused strategy video approval",
+            video_info={"transcription_review_status": "reviewed_against_audio"},
+        )
+        record_id = lesson_database.save_strategy_record({
+            "source_lesson_id": lesson_id,
+            "source_rule_id": None,
+            "source_rule_text": "Support reclaim after failed breakdown [episode test-clip]",
+            "market_type": "binary_options_live",
+            "eligible_for_strategy_learning": True,
+            "source_evidence": {
+                "evidence_type": "machine_generated_teacher_episode",
+                "start": 1.0,
+                "end": 4.0,
+                "source_excerpt": "Teacher explains the failed breakdown and reclaim.",
+                "occurrences": [{
+                    "start": 1.0,
+                    "end": 4.0,
+                    "transcript_context": "Teacher explains the failed breakdown and reclaim.",
+                    "related_frames": [],
+                }],
+                "strategy_video_clips": [{"path": clip_path}],
+            },
+            "human_verified": False,
+            "needs_human_review": True,
+            "approved_for_signal_engine": False,
+        })
+
+        self.assertFalse(lesson_database.approve_strategy_record(
+            record_id, video_evidence_reviewed=False
+        ))
+        self.assertTrue(lesson_database.approve_strategy_record(
+            record_id, video_evidence_reviewed=True
+        ))
+
+    def test_strategy_video_cannot_be_approved_when_focused_clip_is_missing(self):
+        lesson_id = save_confirmed_binary_options_live_lesson(
+            "Missing focused strategy video",
+            video_info={"transcription_review_status": "reviewed_against_audio"},
+        )
+        record_id = lesson_database.save_strategy_record({
+            "source_lesson_id": lesson_id,
+            "source_rule_id": None,
+            "source_rule_text": "Failed support break and reclaim [episode missing-clip]",
+            "market_type": "binary_options_live",
+            "eligible_for_strategy_learning": True,
+            "source_evidence": {
+                "evidence_type": "machine_generated_teacher_episode",
+                "start": 1.0,
+                "end": 4.0,
+                "source_excerpt": "Teacher explains the failed breakdown and reclaim.",
+                "occurrences": [{
+                    "start": 1.0,
+                    "end": 4.0,
+                    "transcript_context": "Teacher explains the failed breakdown and reclaim.",
+                    "related_frames": [],
+                }],
+                "strategy_video_clips": [{
+                    "path": os.path.join(self.temp_dir.name, "missing.mp4")
+                }],
+            },
+            "human_verified": False,
+            "needs_human_review": True,
+            "approved_for_signal_engine": False,
+        })
+
+        self.assertFalse(lesson_database.approve_strategy_record(
+            record_id, video_evidence_reviewed=True
+        ))
+
     def test_signal_approval_is_separate_from_observation_review_and_can_be_revoked(self):
         frame_path = os.path.join(self.temp_dir.name, "signal-frame.jpg")
         with open(frame_path, "wb") as frame:

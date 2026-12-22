@@ -1173,8 +1173,67 @@ else:
         if strategy.get("parse_status") == "unparsed":
             st.caption("Condition/action need manual interpretation from the source lesson.")
 
+        strategy_video_reviewed = False
+        strategy_video_available = True
+        strategy_video_clips = []
         evidence = strategy.get("source_evidence", {})
         if isinstance(evidence, dict):
+            raw_strategy_video_clips = evidence.get("strategy_video_clips", [])
+            if isinstance(raw_strategy_video_clips, list):
+                strategy_video_clips = [
+                    clip for clip in raw_strategy_video_clips
+                    if isinstance(clip, dict) and isinstance(clip.get("path"), str)
+                ]
+            if strategy_video_clips:
+                st.caption("Focused teacher video evidence for this strategy:")
+                for clip_index, clip in enumerate(strategy_video_clips, 1):
+                    clip_path = clip["path"]
+                    if os.path.isfile(clip_path):
+                        st.video(clip_path)
+                        st.caption(
+                            f"Strategy clip {clip_index}: source "
+                            f"{clip.get('source_start_seconds', '?')}s – "
+                            f"{clip.get('source_end_seconds', '?')}s"
+                        )
+                    else:
+                        strategy_video_available = False
+                        st.error(f"Strategy video clip unavailable: {clip_path}")
+
+            audio_sources = evidence.get("audio_sources", [])
+            seen_audio_paths = set()
+            if isinstance(audio_sources, list):
+                for audio_source in audio_sources:
+                    if not isinstance(audio_source, dict):
+                        continue
+                    audio_path = audio_source.get("source_audio_clip")
+                    if (
+                        isinstance(audio_path, str)
+                        and audio_path not in seen_audio_paths
+                        and os.path.isfile(audio_path)
+                    ):
+                        seen_audio_paths.add(audio_path)
+                        st.audio(audio_path)
+                        st.caption("Original teacher audio for this evidence segment.")
+
+            bilingual_segments = evidence.get("bilingual_transcript_segments", [])
+            if isinstance(bilingual_segments, list) and bilingual_segments:
+                with st.expander("Timestamped original transcript + English translation", expanded=False):
+                    for segment in bilingual_segments:
+                        if not isinstance(segment, dict):
+                            continue
+                        start_time = segment.get("start", "?")
+                        end_time = segment.get("end", "?")
+                        st.markdown(
+                            f"**{start_time}s–{end_time}s**  \n"
+                            f"Original: {segment.get('original_text') or 'Unavailable'}  \n"
+                            f"English: {segment.get('english_translation') or 'Translation unavailable'}"
+                        )
+            if strategy_video_clips:
+                strategy_video_reviewed = st.checkbox(
+                    "I checked every focused strategy video clip, its audio and transcript.",
+                    key=f"strategy_video_review_{item['id']}",
+                    disabled=not strategy_video_available,
+                )
             evidence_type = evidence.get("evidence_type")
             if evidence_type == "manually_reviewed_lesson_observation":
                 st.caption(
@@ -1278,6 +1337,9 @@ else:
                     strategy.get("market_type") != "binary_options_live"
                     or strategy.get("eligible_for_strategy_learning") is not True
                     or not approval_evidence_ready
+                    or (strategy_video_clips and (
+                        not strategy_video_available or not strategy_video_reviewed
+                    ))
                     or (has_strategy_frames and (
                         not strategy_frames_available or not visual_strategy_reviewed
                     ))
@@ -1285,7 +1347,8 @@ else:
             ):
                 if approve_strategy_record(
                     item["id"],
-                    visual_evidence_reviewed=visual_strategy_reviewed
+                    visual_evidence_reviewed=visual_strategy_reviewed,
+                    video_evidence_reviewed=strategy_video_reviewed,
                 ):
                     st.success("Strategy interpretation approved.")
                 else:

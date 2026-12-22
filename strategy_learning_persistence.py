@@ -225,6 +225,7 @@ def persist_provisional_strategy_episodes(
             ],
             "source_video_sha256": episode.get("source_video_sha256"),
             "strategy_episode_id": episode_id,
+            "strategy_video_clips": episode.get("strategy_video_clips", []),
             "evidence_checked": False,
         }
         name = str(synthesis.get("strategy_name") or "Unlabelled teacher strategy").strip()

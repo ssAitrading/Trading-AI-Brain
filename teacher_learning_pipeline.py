@@ -17,6 +17,8 @@ from learning_checkpoints import (
 from gemini_strategy_episode_synthesizer import SYNTHESIS_PROMPT, synthesize_episode
 from strategy_episode_builder import build_strategy_episodes, load_dossiers
 from strategy_learning_persistence import persist_provisional_strategy_episodes
+from strategy_episode_video_clipper import extract_strategy_video_clips
+from video_processor import FFMPEG_EXE
 
 
 def _atomic_json(path: Path, value: dict[str, Any]) -> str:
@@ -157,6 +159,15 @@ def run_teacher_learning(
     episodes = build_strategy_episodes(
         load_dossiers(dossier_dir, allowed_clip_ids), clip_index=clip_index,
     )
+    strategy_video_clip_summary = extract_strategy_video_clips(
+        episodes, clip_index, destination / "strategy_video_clips",
+        ffmpeg=FFMPEG_EXE,
+    )
+    if strategy_video_clip_summary.get("skipped"):
+        raise RuntimeError(
+            "Some learned strategy episodes could not be cut into focused MP4 evidence clips: "
+            + json.dumps(strategy_video_clip_summary["skipped"], ensure_ascii=False)
+        )
     episode_path = Path(_atomic_json(destination / "strategy_episodes.json", episodes))
     if episodes.get("analysis_coverage_complete") is not True:
         raise RuntimeError(
@@ -292,9 +303,16 @@ def run_teacher_learning(
         "episode_count": episodes.get("episode_count", 0),
         "synthesis_count": len(synthesis_paths),
         "strategy_persistence": persistence_summary,
+        "strategy_video_clips": strategy_video_clip_summary,
         "episode_path": str(episode_path),
         "artifact_paths": [
             str(episode_path), *dossier_paths, *synthesis_paths,
+            *[
+                clip["path"]
+                for item in strategy_video_clip_summary.get("episodes", [])
+                for clip in item.get("clips", [])
+                if isinstance(clip, dict) and isinstance(clip.get("path"), str)
+            ],
         ],
         "human_verified": False,
         "needs_human_review": True,

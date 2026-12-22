@@ -52,6 +52,7 @@ class LocalVLMTeacherPipelineTests(unittest.TestCase):
                 patch("gemini_strategy_teacher.analyze_clip_index") as gemini_analyze,
                 patch("teacher_learning_pipeline.load_dossiers", return_value=[{}]),
                 patch("teacher_learning_pipeline.build_strategy_episodes", return_value=episode_result),
+                patch("teacher_learning_pipeline.extract_strategy_video_clips", return_value={"status": "completed", "episodes": [], "clip_count": 0}),
                 patch("teacher_learning_pipeline.synthesize_episode") as gemini_synthesize,
             ):
                 result = run_teacher_learning(

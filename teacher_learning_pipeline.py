@@ -18,6 +18,7 @@ from gemini_strategy_episode_synthesizer import SYNTHESIS_PROMPT, synthesize_epi
 from strategy_episode_builder import build_strategy_episodes, load_dossiers
 from strategy_learning_persistence import persist_provisional_strategy_episodes
 from strategy_episode_video_clipper import extract_strategy_video_clips
+from video_processor import FFMPEG_EXE
 
 
 def _atomic_json(path: Path, value: dict[str, Any]) -> str:
@@ -160,6 +161,7 @@ def run_teacher_learning(
     )
     strategy_video_clip_summary = extract_strategy_video_clips(
         episodes, clip_index, destination / "strategy_video_clips",
+        ffmpeg=FFMPEG_EXE,
     )
     episode_path = Path(_atomic_json(destination / "strategy_episodes.json", episodes))
     if episodes.get("analysis_coverage_complete") is not True:

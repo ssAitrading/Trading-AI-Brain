@@ -71,3 +71,23 @@ captioning aid only and do not promote it to strategy understanding.
 Even if it passes this first benchmark, it remains a hypothesis generator.
 Human review and all existing live-market, provider, strategy-approval, and
 NO_SIGNAL gates remain mandatory. This benchmark makes no profitability claim.
+
+
+## Optional pipeline integration (after acceptance only)
+
+The repository now has an opt-in provider switch:
+
+```bash
+export TRADING_AI_TEACHER_PROVIDER=local_llama_cpp
+export TRADING_AI_LOCAL_VLM_URL=http://127.0.0.1:8080/v1
+export TRADING_AI_LOCAL_VLM_MODEL=local-smolvlm
+```
+
+With these variables set before starting the lesson upload service, its
+strategy-learning stage uses local clip analysis and local episode synthesis.
+The default remains Gemini. Do not switch production lessons to the local
+provider until the real-media benchmark above passes. The small model's
+structured reasoning may fail validation or miss chart semantics; the pipeline
+must stop rather than silently use incomplete dossiers. The existing human
+review, independent held-out assessment, and signal-engine approval gates
+remain unchanged.

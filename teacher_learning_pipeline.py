@@ -103,8 +103,11 @@ def run_teacher_learning(
     _validate_binary_options_clip_package(clip_index, index_path)
 
     source_key = _source_key(clip_index, index_path)
+    # Translation is now local faster-whisper. Never pass the legacy
+    # GEMINI_TRANSLATION_MODEL value as a Whisper model name.
     translation_summary = _translate_clip_manifests(
-        index_path, clip_index, model=translation_model,
+        index_path, clip_index,
+        model=os.getenv("TRADING_AI_WHISPER_MODEL"),
     )
 
     dossier_dir = destination / "strategy_dossiers"

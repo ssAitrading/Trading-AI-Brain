@@ -1284,9 +1284,6 @@ def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
                 return False
             evidence["review_attestation"] = {
                 "audio_checked_against_source": True,
-                "focused_strategy_video_checked": (
-                    bool(strategy_video_clips) and video_evidence_reviewed is True
-                ),
                 "linked_chart_frames_checked": (
                     has_linked_frames and visual_evidence_reviewed is True
                 ),
@@ -2453,6 +2450,9 @@ def approve_strategy_record(
                 return False
             source_evidence["review_attestation"] = {
                 "audio_checked_against_source": transcript_checked,
+                "focused_strategy_video_checked": (
+                    bool(strategy_video_clips) and video_evidence_reviewed is True
+                ),
                 "source_evidence_checked": manual_evidence_checked,
                 "linked_chart_frames_checked": (
                     has_linked_frames and visual_evidence_reviewed is True

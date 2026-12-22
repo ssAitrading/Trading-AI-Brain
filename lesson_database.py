@@ -1284,6 +1284,9 @@ def approve_review_candidate(candidate_id, visual_evidence_reviewed=False):
                 return False
             evidence["review_attestation"] = {
                 "audio_checked_against_source": True,
+                "focused_strategy_video_checked": (
+                    bool(strategy_video_clips) and video_evidence_reviewed is True
+                ),
                 "linked_chart_frames_checked": (
                     has_linked_frames and visual_evidence_reviewed is True
                 ),
@@ -2326,7 +2329,9 @@ def get_signal_ready_strategies():
     return ready
 
 
-def approve_strategy_record(record_id, visual_evidence_reviewed=False):
+def approve_strategy_record(
+    record_id, visual_evidence_reviewed=False, video_evidence_reviewed=False
+):
     """Approve an eligible strategy only after required audio and chart checks."""
     if isinstance(record_id, bool) or not isinstance(record_id, int) or record_id <= 0:
         return False
@@ -2410,6 +2415,22 @@ def approve_strategy_record(record_id, visual_evidence_reviewed=False):
                         and source_evidence["end"] > source_duration
                     ):
                         return False
+            strategy_video_clips = source_evidence.get("strategy_video_clips", [])
+            if strategy_video_clips:
+                if (
+                    not isinstance(strategy_video_clips, list)
+                    or video_evidence_reviewed is not True
+                    or not all(
+                        isinstance(clip, dict)
+                        and isinstance(clip.get("path"), str)
+                        and os.path.isfile(clip["path"])
+                        for clip in strategy_video_clips
+                    )
+                ):
+                    return False
+            elif video_evidence_reviewed is not True and video_evidence_reviewed is not False:
+                return False
+
             manual_evidence_checked = (
                 isinstance(source_evidence, dict)
                 and source_evidence.get("evidence_type")

@@ -56,6 +56,7 @@ def persist_provisional_strategy_episodes(
     if not isinstance(clips, list):
         raise ValueError("clip_index must contain a clips list.")
     manifests = {}
+    manifest_paths = {}
     for item in clips:
         if not isinstance(item, dict):
             continue
@@ -63,6 +64,11 @@ def persist_provisional_strategy_episodes(
         manifest = _load_manifest(item, index_path)
         if isinstance(clip_id, str) and manifest:
             manifests[clip_id] = manifest
+            manifest_value = item.get("manifest")
+            manifest_path = Path(manifest_value).expanduser()
+            if not manifest_path.is_absolute():
+                manifest_path = (index_path.parent / manifest_path).resolve()
+            manifest_paths[clip_id] = manifest_path
 
     synthesis_by_id = {
         str(item.get("strategy_episode_id")): item
@@ -82,11 +88,19 @@ def persist_provisional_strategy_episodes(
             skipped.append({"episode_id": episode_id, "reason": "missing_synthesis"})
             continue
 
+        # The clip package is created after save_lesson_with_rules and carries
+        # the authoritative database lesson ID. Prefer the episode value, but
+        # fall back to the package ID when a dossier group is mixed/unspecified.
         raw_lesson_id = episode.get("lesson_id")
         try:
             lesson_id = int(raw_lesson_id)
         except (TypeError, ValueError, OverflowError):
             lesson_id = 0
+        if lesson_id <= 0:
+            try:
+                lesson_id = int(clip_index.get("lesson_id"))
+            except (TypeError, ValueError, OverflowError):
+                lesson_id = 0
         if lesson_id <= 0:
             skipped.append({"episode_id": episode_id, "reason": "invalid_source_lesson_id"})
             continue
@@ -113,6 +127,7 @@ def persist_provisional_strategy_episodes(
                 seen.add(key)
 
                 transcript_parts = []
+                transcript_evidence = []
                 for segment in manifest.get("transcript_segments", []):
                     if not isinstance(segment, dict):
                         continue
@@ -124,6 +139,17 @@ def persist_provisional_strategy_episodes(
                         original = segment.get("text")
                         if isinstance(original, str) and original.strip():
                             transcript_parts.append(original.strip())
+                            transcript_evidence.append({
+                                "start": float(seg_start),
+                                "end": float(seg_end),
+                                "original_text": original.strip(),
+                                "english_translation": (
+                                    segment.get("english_translation")
+                                    if isinstance(segment.get("english_translation"), str)
+                                    else None
+                                ),
+                                "translation_status": segment.get("translation_status"),
+                            })
                 excerpt = " ".join(transcript_parts).strip()
                 if not excerpt:
                     continue
@@ -150,11 +176,21 @@ def persist_provisional_strategy_episodes(
                             "timestamp": frame.get("source_timestamp", start + frame_time),
                             "clip_timestamp": frame_time,
                         })
+                source_audio = manifest.get("source_audio")
+                audio_clip = manifest.get("source_audio_clip")
+                audio_clip_path = (
+                    str((manifest_paths[str(clip_id)].parent / audio_clip).resolve())
+                    if isinstance(audio_clip, str) and str(clip_id) in manifest_paths
+                    else None
+                )
                 occurrences.append({
                     "start": float(start),
                     "end": float(end),
                     "transcript_context": excerpt,
+                    "transcript_segments": transcript_evidence,
                     "clip_id": str(clip_id),
+                    "source_audio": source_audio,
+                    "source_audio_clip": audio_clip_path,
                     "related_frames": related_frames,
                 })
 
@@ -173,6 +209,19 @@ def persist_provisional_strategy_episodes(
             "occurrences": occurrences,
             "related_frames": [
                 frame for item in occurrences for frame in item["related_frames"]
+            ],
+            "audio_sources": [
+                {
+                    "clip_id": item["clip_id"],
+                    "source_audio": item["source_audio"],
+                    "source_audio_clip": item["source_audio_clip"],
+                }
+                for item in occurrences
+            ],
+            "bilingual_transcript_segments": [
+                segment
+                for item in occurrences
+                for segment in item["transcript_segments"]
             ],
             "source_video_sha256": episode.get("source_video_sha256"),
             "strategy_episode_id": episode_id,

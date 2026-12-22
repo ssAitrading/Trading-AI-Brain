@@ -12,6 +12,8 @@ class TranslationManifestFreshnessTests(unittest.TestCase):
     def test_current_translation_is_reused_without_api_key(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            audio_path = root / "clip.wav"
+            audio_path.write_bytes(b"test audio")
             manifest_path = root / "clip_manifest.json"
             original = [{"start": 0.0, "end": 1.0, "text": "support"}]
             manifest_path.write_text(json.dumps({
@@ -43,6 +45,8 @@ class TranslationManifestFreshnessTests(unittest.TestCase):
     def test_legacy_current_translation_backfills_integrity_without_gemini(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            audio_path = root / "clip.wav"
+            audio_path.write_bytes(b"test audio")
             manifest_path = root / "clip_manifest.json"
             original = [{"start": 0.0, "end": 1.0, "text": "support"}]
             manifest_path.write_text(json.dumps({
@@ -78,10 +82,13 @@ class TranslationManifestFreshnessTests(unittest.TestCase):
     def test_tampered_translation_sidecar_is_not_reused(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            audio_path = root / "clip.wav"
+            audio_path.write_bytes(b"test audio")
             manifest_path = root / "clip_manifest.json"
             original = [{"start": 0.0, "end": 1.0, "text": "support"}]
             manifest_path.write_text(json.dumps({
                 "clip_id": "clip-tampered",
+                "source_audio_clip": str(audio_path),
                 "source_video_sha256": "8" * 64,
                 "transcript_segments": [{
                     **original[0],
@@ -115,7 +122,7 @@ class TranslationManifestFreshnessTests(unittest.TestCase):
             with (
                 patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"}),
                 patch("google.genai.Client"),
-                patch("bilingual_transcription.translate_transcript_segments", return_value=translated) as translate,
+                patch("bilingual_transcription.translate_audio_segments", return_value=translated) as translate,
             ):
                 _translate_clip_manifests(index_path, index)
         self.assertEqual(translate.call_count, 1)
@@ -123,11 +130,14 @@ class TranslationManifestFreshnessTests(unittest.TestCase):
     def test_changed_original_transcript_invalidates_old_translation_sidecar(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            audio_path = root / "clip.wav"
+            audio_path.write_bytes(b"test audio")
             manifest_path = root / "clip_manifest.json"
             old_original = [{"start": 0.0, "end": 1.0, "text": "support"}]
             changed_original = [{"start": 0.0, "end": 1.0, "text": "resistance"}]
             manifest_path.write_text(json.dumps({
                 "clip_id": "clip-01",
+                "source_audio_clip": str(audio_path),
                 "source_video_sha256": "e" * 64,
                 "transcript_segments": [{
                     **changed_original[0],
@@ -156,7 +166,7 @@ class TranslationManifestFreshnessTests(unittest.TestCase):
             with (
                 patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"}),
                 patch("google.genai.Client"),
-                patch("bilingual_transcription.translate_transcript_segments", return_value=translated) as translate,
+                patch("bilingual_transcription.translate_audio_segments", return_value=translated) as translate,
             ):
                 result = _translate_clip_manifests(index_path, index)
 
@@ -206,11 +216,14 @@ class TranslationManifestFreshnessTests(unittest.TestCase):
                 }), encoding="utf-8")
                 clips.append({"clip_id": clip_id, "manifest": str(manifest_path)})
 
+            audio_path = root / "clip-03.wav"
+            audio_path.write_bytes(b"test audio")
             missing_path = root / "clip-03" / "clip_manifest.json"
             missing_path.parent.mkdir()
             missing_original = [{"start": 0.0, "end": 1.0, "text": "trend"}]
             missing_path.write_text(json.dumps({
                 "clip_id": "clip-03",
+                "source_audio_clip": str(audio_path),
                 "source_video_sha256": "b" * 64,
                 "transcript_segments": missing_original,
             }), encoding="utf-8")
@@ -232,7 +245,7 @@ class TranslationManifestFreshnessTests(unittest.TestCase):
             with (
                 patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"}),
                 patch("google.genai.Client"),
-                patch("bilingual_transcription.translate_transcript_segments", return_value=translated) as translate,
+                patch("bilingual_transcription.translate_audio_segments", return_value=translated) as translate,
             ):
                 result = _translate_clip_manifests(index_path, index)
 
@@ -240,7 +253,7 @@ class TranslationManifestFreshnessTests(unittest.TestCase):
             saved_second = json.loads(Path(clips[1]["manifest"]).read_text(encoding="utf-8"))
 
         self.assertEqual(translate.call_count, 1)
-        self.assertEqual(translate.call_args.args[0][0]["text"], "trend")
+        self.assertEqual(translate.call_args.args[1][0]["text"], "trend")
         self.assertEqual(result["translated_clip_count"], 1)
         self.assertEqual(saved_first["transcript_translation"]["translation_model"], "gemini-3.8-flash")
         self.assertEqual(saved_second["transcript_translation"]["translation_model"], "gemini-3.1-flash-lite")

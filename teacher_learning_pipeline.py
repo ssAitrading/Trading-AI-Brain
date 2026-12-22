@@ -300,6 +300,12 @@ def run_teacher_learning(
         "episode_path": str(episode_path),
         "artifact_paths": [
             str(episode_path), *dossier_paths, *synthesis_paths,
+            *[
+                clip["path"]
+                for item in strategy_video_clip_summary.get("episodes", [])
+                for clip in item.get("clips", [])
+                if isinstance(clip, dict) and isinstance(clip.get("path"), str)
+            ],
         ],
         "human_verified": False,
         "needs_human_review": True,

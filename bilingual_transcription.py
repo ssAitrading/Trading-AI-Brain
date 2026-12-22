@@ -313,23 +313,20 @@ def translate_audio_segments(
         if not isinstance(original, dict) or not isinstance(original.get("text"), str):
             raise ValueError(f"Transcript segment {index} is invalid.")
         try:
-            start = float(original.get("clip_start", original["start"]))
-            end = float(original.get("clip_end", original["end"]))
+            start_value = original.get("clip_start")
+            end_value = original.get("clip_end")
+            if start_value is None:
+                start_value = original["start"]
+            if end_value is None:
+                end_value = original["end"]
+            start = float(start_value)
+            end = float(end_value)
         except (KeyError, TypeError, ValueError, OverflowError) as error:
             raise ValueError(f"Transcript segment {index} has invalid timestamps.") from error
         if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
             raise ValueError(f"Transcript segment {index} has invalid audio interval.")
 
         item = dict(original)
-        # English-only source segments need no machine translation.
-        source_text = original["text"].strip()
-        if source_text and all(ord(char) < 128 for char in source_text):
-            item["english_translation"] = source_text
-            item["translation_status"] = "source_already_english"
-            item["translation_uncertain_terms"] = []
-            translated.append(item)
-            continue
-
         try:
             results, _info = model.transcribe(
                 audio_path,

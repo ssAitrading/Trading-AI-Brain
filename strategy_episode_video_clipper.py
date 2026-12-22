@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import math
 import re
-import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -85,7 +83,11 @@ def extract_strategy_video_clips(
         check=True, capture_output=True, text=True,
     )
     duration = _number(probe.stdout.strip().splitlines()[0], "source video duration")
-    source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+    digest = hashlib.sha256()
+    with source.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    source_hash = digest.hexdigest()
     if clip_index.get("source_video_sha256") != source_hash:
         raise ValueError("Source video SHA-256 does not match clip_index")
 

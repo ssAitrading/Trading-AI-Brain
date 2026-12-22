@@ -1,0 +1,110 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from local_vlm_strategy_teacher import (
+    _parse_json_object,
+    _selected_frames,
+    analyze_strategy_clip_local,
+)
+
+
+class LocalVLMTeacherTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.video = self.root / "clip.mp4"
+        self.video.write_bytes(b"test video")
+        self.frames = []
+        for index in range(4):
+            path = self.root / f"frame_{index}.jpg"
+            path.write_bytes(b"fake jpeg bytes")
+            self.frames.append({
+                "path": str(path),
+                "clip_timestamp": index * 10,
+                "source_timestamp": 120 + index * 10,
+            })
+        self.manifest = self.root / "clip_manifest.json"
+        self.manifest.write_text(json.dumps({
+            "clip_id": "clip_01",
+            "source_start_seconds": 120,
+            "source_end_seconds": 180,
+            "market_type": "binary_options_live",
+            "otc_allowed": False,
+            "source_video_sha256": "a" * 64,
+            "transcript_segments": [{
+                "start": 10, "end": 12, "clip_start": 10, "clip_end": 12,
+                "text": "price rejects support",
+                "english_translation": "price rejects support",
+                "translation_status": "machine_translated_unverified",
+            }],
+            "chart_frames": self.frames,
+        }), encoding="utf-8")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_frame_sampling_is_deterministic_and_spans_clip(self):
+        manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
+        selected = _selected_frames(manifest, self.manifest, 2)
+        self.assertEqual([item["timestamp"] for item in selected], [0, 30])
+
+    def test_parser_accepts_json_and_rejects_non_object(self):
+        self.assertEqual(_parse_json_object('{"ok": true}'), {"ok": True})
+        with self.assertRaises(ValueError):
+            _parse_json_object("[1, 2]")
+
+    def test_local_dossier_is_validated_and_never_approved(self):
+        response = {
+            "strategy_id": "local-chart-observation",
+            "strategy_name": "Provisional chart observation",
+            "market_type": "binary_options_live",
+            "signal_scope": "binary_options_live",
+            "claims": [{
+                "dimension": "chart_setup",
+                "kind": "visual_observation",
+                "statement": "A candle appears to reject the marked support area.",
+                "confidence": 0.5,
+                "evidence": [{
+                    "clip_id": "clip_01",
+                    "clip_start_seconds": 10,
+                    "clip_end_seconds": 12,
+                    "source_start_seconds": 130,
+                    "source_end_seconds": 132,
+                    "evidence_description": "Visible chart frame at clip second 10.",
+                }],
+            }],
+            "clip_completeness": "unclear",
+            "continuation_hints": [],
+            "unresolved_questions": ["Does the teacher confirm this setup in the original audio?"],
+        }
+        output = self.root / "dossier.json"
+        with patch(
+            "local_vlm_strategy_teacher._chat_completion",
+            return_value=json.dumps(response),
+        ) as request:
+            dossier = analyze_strategy_clip_local(
+                self.video, self.manifest, output, max_frames=2,
+            )
+        self.assertEqual(request.call_count, 1)
+        self.assertTrue(output.is_file())
+        self.assertEqual(dossier["analysis_provider"], "local_llama_cpp_experimental")
+        self.assertFalse(dossier["source_audio_reviewed_by_model"])
+        self.assertFalse(dossier["human_verified"])
+        self.assertTrue(dossier["needs_human_review"])
+        self.assertFalse(dossier["approved_for_signal_engine"])
+
+    def test_missing_frames_fail_closed(self):
+        manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
+        manifest["chart_frames"] = []
+        self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "no timestamped chart frames"):
+            analyze_strategy_clip_local(
+                self.video, self.manifest, self.root / "out.json",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

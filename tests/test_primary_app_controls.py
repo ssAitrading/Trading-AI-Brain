@@ -19,7 +19,8 @@ class PrimaryAppControlTests(unittest.TestCase):
         source = Path("main.py").read_text(encoding="utf-8")
         self.assertIn("options=[5, 10, 15]", source)
         self.assertIn('"Generate Signal"', source)
-        self.assertIn("disabled=True", source)
+        self.assertIn("signal_generation_locked", source)
+        self.assertIn("disabled=signal_generation_locked", source)
         self.assertIn("No simulated signals are generated", source)
 
 

@@ -16,6 +16,7 @@ from learning_checkpoints import (
 )
 from gemini_strategy_episode_synthesizer import SYNTHESIS_PROMPT, synthesize_episode
 from strategy_episode_builder import build_strategy_episodes, load_dossiers
+from strategy_learning_persistence import persist_provisional_strategy_episodes
 
 
 def _atomic_json(path: Path, value: dict[str, Any]) -> str:
@@ -275,6 +276,13 @@ def run_teacher_learning(
 
     synthesis_paths = sorted(str(path) for path in synthesis_dir.glob("*_synthesis.json"))
     dossier_paths = sorted(str(path) for path in dossier_dir.glob("*_dossier.json"))
+    synthesis_documents = [
+        json.loads(Path(path).read_text(encoding="utf-8"))
+        for path in synthesis_paths
+    ]
+    persistence_summary = persist_provisional_strategy_episodes(
+        episodes, synthesis_documents, clip_index, index_path,
+    )
     summary = {
         "status": "evidence_grounded_hypotheses_saved_needs_human_review",
         "source_market_type": market_type,
@@ -283,6 +291,7 @@ def run_teacher_learning(
         "analysis": analysis_summary,
         "episode_count": episodes.get("episode_count", 0),
         "synthesis_count": len(synthesis_paths),
+        "strategy_persistence": persistence_summary,
         "episode_path": str(episode_path),
         "artifact_paths": [
             str(episode_path), *dossier_paths, *synthesis_paths,

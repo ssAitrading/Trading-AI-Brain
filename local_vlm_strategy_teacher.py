@@ -322,3 +322,33 @@ def analyze_clip_index_local(
         "approved_for_signal_engine": False,
         "results": results,
     }
+
+
+def main() -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Benchmark an experimental local vision model on one teacher clip.")
+    parser.add_argument("video")
+    parser.add_argument("manifest")
+    parser.add_argument("--output", default="local_vlm_dossier.json")
+    parser.add_argument("--server", default=None, help="llama-server base URL, default http://127.0.0.1:8080/v1")
+    parser.add_argument("--max-frames", type=int, default=6)
+    args = parser.parse_args()
+    dossier = analyze_strategy_clip_local(
+        args.video, args.manifest, args.output,
+        base_url=args.server, max_frames=args.max_frames,
+    )
+    print(json.dumps({
+        "status": "experimental_hypothesis_saved",
+        "output": str(Path(args.output).expanduser().resolve()),
+        "clip_id": dossier["clip_id"],
+        "claim_count": len(dossier["claims"]),
+        "source_audio_reviewed_by_model": False,
+        "human_verified": False,
+        "approved_for_signal_engine": False,
+    }, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

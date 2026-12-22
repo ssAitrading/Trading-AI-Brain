@@ -14,16 +14,22 @@ class StrategyLearningPersistenceTests(unittest.TestCase):
                 "clip_id": "clip-01",
                 "market_type": "binary_options_live",
                 "otc_allowed": False,
+                "source_audio": str(root / "source.wav"),
+                "source_audio_clip": "clip.wav",
                 "transcript_segments": [
                     {
                         "source_start": 12.0,
                         "source_end": 14.0,
                         "text": "Seller candle breaks support.",
+                        "english_translation": "Seller candle breaks support.",
+                        "translation_status": "translated",
                     },
                     {
                         "source_start": 14.0,
                         "source_end": 16.0,
                         "text": "Buyer candle reclaims the level.",
+                        "english_translation": "Buyer candle reclaims the level.",
+                        "translation_status": "translated",
                     },
                 ],
                 "chart_frames": [{
@@ -79,6 +85,14 @@ class StrategyLearningPersistenceTests(unittest.TestCase):
             self.assertFalse(captured[0]["human_verified"])
             self.assertFalse(captured[0]["approved_for_signal_engine"])
             self.assertEqual(captured[0]["source_evidence"]["related_frames"][0]["path"], str(root / "frame.jpg"))
+            self.assertEqual(
+                captured[0]["source_evidence"]["audio_sources"][0]["source_audio_clip"],
+                str((root / "clip.wav").resolve()),
+            )
+            self.assertEqual(
+                captured[0]["source_evidence"]["bilingual_transcript_segments"][0]["english_translation"],
+                "Seller candle breaks support.",
+            )
 
     def test_skips_episode_without_timestamped_original_transcript(self):
         with tempfile.TemporaryDirectory() as directory:

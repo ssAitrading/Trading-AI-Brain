@@ -51,6 +51,7 @@ class TeacherLearningPipelineTests(unittest.TestCase):
                 patch("gemini_strategy_teacher.analyze_clip_index", return_value={"failed": 0, "hypotheses_saved": 1}),
                 patch("teacher_learning_pipeline.load_dossiers", return_value=[{}]),
                 patch("teacher_learning_pipeline.build_strategy_episodes", return_value=episodes),
+                patch("teacher_learning_pipeline.extract_strategy_video_clips", return_value={"status": "completed", "episodes": [], "clip_count": 0}),
                 patch("teacher_learning_pipeline.synthesize_episode", return_value={
                     "strategy_episode_id": "episode-01",
                     "human_verified": False,
@@ -105,6 +106,7 @@ class TeacherLearningPipelineTests(unittest.TestCase):
                 patch("gemini_strategy_teacher.analyze_clip_index", return_value={"failed": 0}),
                 patch("teacher_learning_pipeline.load_dossiers", return_value=[{}]),
                 patch("teacher_learning_pipeline.build_strategy_episodes", side_effect=lambda *a, **k: next(episodes)),
+                patch("teacher_learning_pipeline.extract_strategy_video_clips", return_value={"status": "completed", "episodes": [], "clip_count": 0}),
                 patch("teacher_learning_pipeline.synthesize_episode", side_effect=lambda episode, **kwargs: {
                     "strategy_episode_id": "episode-01",
                     "human_verified": False, "needs_human_review": True,

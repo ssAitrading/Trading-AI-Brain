@@ -163,6 +163,11 @@ def run_teacher_learning(
         episodes, clip_index, destination / "strategy_video_clips",
         ffmpeg=FFMPEG_EXE,
     )
+    if strategy_video_clip_summary.get("skipped"):
+        raise RuntimeError(
+            "Some learned strategy episodes could not be cut into focused MP4 evidence clips: "
+            + json.dumps(strategy_video_clip_summary["skipped"], ensure_ascii=False)
+        )
     episode_path = Path(_atomic_json(destination / "strategy_episodes.json", episodes))
     if episodes.get("analysis_coverage_complete") is not True:
         raise RuntimeError(

@@ -274,3 +274,99 @@ def translate_transcript_segments(
 def transcript_sha256(segments: list[dict[str, Any]]) -> str:
     payload = json.dumps(segments, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def translate_audio_segments(
+    audio_path: str,
+    segments: list[dict[str, Any]],
+    *,
+    model_size: str | None = None,
+    language: str = "ur",
+    device: str = "cpu",
+    compute_type: str = "int8",
+) -> dict[str, Any]:
+    """Translate source-audio intervals to English locally with faster-whisper.
+
+    The original ASR text and timestamps are preserved. Each translation is
+    explicitly marked unverified so it cannot be mistaken for teacher-approved
+    evidence. No API key or network request is used by this function.
+    """
+    import math
+    import os
+    from pathlib import Path
+    from transcription import _load_model
+
+    if not isinstance(audio_path, str) or not Path(audio_path).is_file():
+        raise FileNotFoundError(audio_path)
+    if not isinstance(segments, list) or not segments:
+        raise ValueError("segments must be a non-empty list.")
+    selected_model = model_size or os.getenv("TRADING_AI_WHISPER_MODEL", "small").strip()
+    if not selected_model:
+        raise ValueError("Whisper model size must not be empty.")
+    if language not in {"ur", "hi", "auto"}:
+        raise ValueError("language must be ur, hi, or auto.")
+    whisper_language = None if language == "auto" else language
+    model = _load_model(selected_model, device, compute_type)
+    translated = []
+
+    for index, original in enumerate(segments):
+        if not isinstance(original, dict) or not isinstance(original.get("text"), str):
+            raise ValueError(f"Transcript segment {index} is invalid.")
+        try:
+            start_value = original.get("clip_start")
+            end_value = original.get("clip_end")
+            if start_value is None:
+                start_value = original["start"]
+            if end_value is None:
+                end_value = original["end"]
+            start = float(start_value)
+            end = float(end_value)
+        except (KeyError, TypeError, ValueError, OverflowError) as error:
+            raise ValueError(f"Transcript segment {index} has invalid timestamps.") from error
+        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
+            raise ValueError(f"Transcript segment {index} has invalid audio interval.")
+
+        item = dict(original)
+        try:
+            results, _info = model.transcribe(
+                audio_path,
+                task="translate",
+                language=whisper_language,
+                clip_timestamps=[start, end],
+                beam_size=5,
+                condition_on_previous_text=False,
+                no_speech_threshold=None,
+                vad_filter=False,
+            )
+            english = " ".join(
+                part.text.strip() for part in results
+                if isinstance(getattr(part, "text", None), str) and part.text.strip()
+            ).strip()
+        except Exception as error:
+            raise RuntimeError(
+                f"Offline Whisper translation failed at segment {index} "
+                f"({start:.3f}-{end:.3f}s): {error}"
+            ) from error
+
+        if english:
+            item["english_translation"] = english
+            item["translation_status"] = "machine_translated_unverified"
+            item["translation_uncertain_terms"] = [
+                "Automatic audio translation; verify against original audio and chart."
+            ]
+        else:
+            item["english_translation"] = "[Unclear in automatic translation]"
+            item["translation_status"] = "uncertain"
+            item["translation_uncertain_terms"] = [
+                "No English speech result; manual audio review required."
+            ]
+        translated.append(item)
+
+    return {
+        "schema_version": 1,
+        "source_language": language,
+        "target_language": "en",
+        "translation_model": f"faster-whisper:{selected_model}:task=translate",
+        "original_transcript_preserved": True,
+        "segments": translated,
+    }

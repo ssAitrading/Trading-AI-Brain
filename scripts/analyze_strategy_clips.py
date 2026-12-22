@@ -21,13 +21,9 @@ def _atomic_json(path: Path, value: dict) -> None:
 
 def _translate_clip_manifests(index_path: Path, clip_index: dict, model=None) -> dict:
     """Add model- and transcript-bound English sidecar fields to clip manifests."""
-    from bilingual_transcription import (
-        DEFAULT_MODEL, translate_transcript_segments, transcript_sha256,
-    )
+    from bilingual_transcription import translate_audio_segments, transcript_sha256
 
-    selected_model = model or os.getenv("GEMINI_TRANSLATION_MODEL", DEFAULT_MODEL)
-    api_key = os.getenv("GEMINI_API_KEY")
-    client = None
+    selected_model = model or os.getenv("TRADING_AI_WHISPER_MODEL", "small")
     translated_clips = 0
     translated_segments = 0
     uncertain_segments = 0
@@ -91,26 +87,18 @@ def _translate_clip_manifests(index_path: Path, clip_index: dict, model=None) ->
         if already_current:
             continue
 
-        if client is None:
-            if not api_key:
-                raise RuntimeError(
-                    "GEMINI_API_KEY is required for untranslated or stale Urdu/Hindi transcript segments."
-                )
-            from google import genai
-            client = genai.Client(api_key=api_key)
+        audio_value = package.get("audio") or manifest.get("source_audio_clip")
+        if not isinstance(audio_value, str) or not audio_value.strip():
+            raise ValueError(f"Clip package has no source audio path: {manifest_path}")
+        audio_path = Path(audio_value).expanduser()
+        if not audio_path.is_absolute():
+            audio_path = (manifest_path.parent / audio_path).resolve()
+        if not audio_path.is_file():
+            raise FileNotFoundError(f"Clip audio is missing: {audio_path}")
 
-        source_fingerprint = manifest.get("source_video_sha256")
-        if not isinstance(source_fingerprint, str) or len(source_fingerprint) != 64:
-            source_fingerprint = hashlib.sha256(
-                str(index_path).encode("utf-8")
-            ).hexdigest()
-        clip_id = str(manifest.get("clip_id") or package.get("clip_id") or manifest_path.stem)
-        result = translate_transcript_segments(
-            segments, model=selected_model, client=client,
-            checkpoint_job_id=source_fingerprint,
-            checkpoint_item_prefix=clip_id,
-            checkpoint_db_path=str(index_path.parent / "processing_jobs.sqlite3"),
-            request_gate_db_path=str(Path.cwd() / "processing_jobs.sqlite3"),
+        result = translate_audio_segments(
+            str(audio_path), segments, model_size=selected_model,
+            language=os.getenv("TRADING_AI_WHISPER_LANGUAGE", "ur"),
         )
         manifest["transcript_segments"] = result["segments"]
         translated_sidecar_fingerprint = transcript_sha256([
@@ -126,6 +114,7 @@ def _translate_clip_manifests(index_path: Path, clip_index: dict, model=None) ->
             "source_transcript_sha256": source_transcript_hash,
             "translation_output_sha256": translated_sidecar_fingerprint,
             "translation_model": result["translation_model"],
+            "translation_provider": "local_faster_whisper",
             "target_language": "en",
             "original_transcript_preserved": True,
             "status": "complete",
@@ -155,9 +144,9 @@ def main() -> int:
     parser.add_argument(
         "--original-language-only",
         action="store_true",
-        help="Skip the default Urdu/Hindi-to-English translation step.",
+        help="Skip local faster-whisper Urdu/Hindi-to-English audio translation.",
     )
-    parser.add_argument("--translation-model", default=None)
+    parser.add_argument("--translation-model", default=None, help="Local faster-whisper model size, e.g. small or medium.")
     args = parser.parse_args()
     index_path = Path(args.clip_index).expanduser().resolve()
     output = Path(args.output_dir).expanduser().resolve() if args.output_dir else index_path.parent / "strategy_dossiers"

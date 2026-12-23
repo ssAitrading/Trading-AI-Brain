@@ -139,6 +139,110 @@ class StageArtifactIntegrityTests(unittest.TestCase):
             with self.assertRaisesRegex(ProcessingJobError, "escapes its job directory"):
                 _seal_stage_artifacts({"frames_path": str(frames_json)})
 
+    @staticmethod
+    def _translated_manifest(path):
+        import hashlib
+        import json
+
+        segments = [{"start": 0.0, "end": 1.0, "text": "source speech"}]
+        original_payload = json.dumps(
+            segments, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        source_hash = hashlib.sha256(original_payload).hexdigest()
+        translated = [{
+            **segments[0],
+            "english_translation": "translated speech",
+            "translation_status": "translated",
+            "translation_uncertain_terms": [],
+        }]
+        sidecar = [{
+            "english_translation": "translated speech",
+            "translation_status": "translated",
+            "translation_uncertain_terms": [],
+        }]
+        sidecar_payload = json.dumps(
+            sidecar, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        output_hash = hashlib.sha256(sidecar_payload).hexdigest()
+        manifest = {
+            "schema_version": 1,
+            "clip_id": "strategy_clip_0001",
+            "market_type": "binary_options_live",
+            "otc_allowed": False,
+            "source_video_sha256": "a" * 64,
+            "transcript_segments": translated,
+            "transcript_translation": {
+                "schema_version": 1,
+                "source_transcript_sha256": source_hash,
+                "translation_output_sha256": output_hash,
+                "translation_model": "faster-whisper-small",
+                "translation_provider": "local_faster_whisper",
+                "target_language": "en",
+                "original_transcript_preserved": True,
+                "status": "complete",
+            },
+        }
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    def test_translation_sidecar_mutation_does_not_break_clip_checkpoint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = self._job_dir(directory) / "clip_manifest.json"
+            self._translated_manifest(manifest)
+            sealed = _seal_stage_artifacts({"artifact_paths": [str(manifest)]})
+            original_core = sealed["artifact_semantic_sha256"]["artifact_0000_path"]
+
+            import json
+            payload = json.loads(manifest.read_text(encoding="utf-8"))
+            payload["transcript_segments"][0]["english_translation"] = "updated translation"
+            sidecar = [{
+                "english_translation": "updated translation",
+                "translation_status": "translated",
+                "translation_uncertain_terms": [],
+            }]
+            import hashlib
+            payload["transcript_translation"]["translation_output_sha256"] = hashlib.sha256(
+                json.dumps(sidecar, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest()
+            manifest.write_text(json.dumps(payload), encoding="utf-8")
+
+            self.assertEqual(
+                _strategy_clip_manifest_core_sha256(manifest), original_core
+            )
+            _verify_stage_artifacts(sealed, "extract_strategy_clips")
+
+    def test_legacy_translated_clip_manifest_can_resume_with_valid_sidecar(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = self._job_dir(directory) / "clip_manifest.json"
+            self._translated_manifest(manifest)
+            sealed = _seal_stage_artifacts({"artifact_paths": [str(manifest)]})
+            sealed.pop("artifact_semantic_sha256")
+            import json
+            payload = json.loads(manifest.read_text(encoding="utf-8"))
+            payload["transcript_segments"][0]["english_translation"] = "legacy translation"
+            sidecar = [{
+                "english_translation": "legacy translation",
+                "translation_status": "translated",
+                "translation_uncertain_terms": [],
+            }]
+            import hashlib
+            payload["transcript_translation"]["translation_output_sha256"] = hashlib.sha256(
+                json.dumps(sidecar, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest()
+            manifest.write_text(json.dumps(payload), encoding="utf-8")
+            _verify_stage_artifacts(sealed, "extract_strategy_clips")
+
+    def test_clip_manifest_source_transcript_mutation_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = self._job_dir(directory) / "clip_manifest.json"
+            self._translated_manifest(manifest)
+            sealed = _seal_stage_artifacts({"artifact_paths": [str(manifest)]})
+            import json
+            payload = json.loads(manifest.read_text(encoding="utf-8"))
+            payload["transcript_segments"][0]["text"] = "changed source speech"
+            manifest.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(ProcessingJobError, "missing or changed"):
+                _verify_stage_artifacts(sealed, "extract_strategy_clips")
+
     def test_non_file_checkpoint_needs_no_file_digest(self):
         _verify_stage_artifacts({"video_info": {"duration": 12}}, "inspect_video")
 

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from lesson_job_runner import (
     _seal_stage_artifacts,
+    _strategy_clip_manifest_core_sha256,
     _verify_stage_artifacts,
 )
 from processing_jobs import ProcessingJobError

@@ -118,6 +118,82 @@ def _collect_nested_artifact_digests(paths):
     return nested
 
 
+def _strategy_clip_manifest_core_sha256(path):
+    """Fingerprint immutable clip-manifest content, excluding translation sidecars."""
+    manifest = _read_json(path)
+    if not isinstance(manifest, dict):
+        raise ProcessingJobError(f"Strategy clip manifest is invalid: {path}.")
+    core = dict(manifest)
+    core.pop("transcript_translation", None)
+    segments = core.get("transcript_segments")
+    if isinstance(segments, list):
+        core["transcript_segments"] = [
+            {
+                key: value for key, value in segment.items()
+                if key not in {
+                    "english_translation", "translation_status",
+                    "translation_uncertain_terms",
+                }
+            } if isinstance(segment, dict) else segment
+            for segment in segments
+        ]
+    payload = json.dumps(
+        core, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _has_valid_clip_translation_sidecar(path):
+    """Validate a legacy translated manifest before accepting its changed file hash."""
+    try:
+        manifest = _read_json(path)
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return False
+    if not isinstance(manifest, dict):
+        return False
+    segments = manifest.get("transcript_segments")
+    metadata = manifest.get("transcript_translation")
+    if not isinstance(segments, list) or not segments or not isinstance(metadata, dict):
+        return False
+    if (
+        metadata.get("status") != "complete"
+        or metadata.get("original_transcript_preserved") is not True
+        or metadata.get("target_language") != "en"
+        or not isinstance(metadata.get("translation_model"), str)
+        or not metadata.get("translation_model").strip()
+    ):
+        return False
+    original = []
+    sidecar = []
+    for segment in segments:
+        if not isinstance(segment, dict):
+            return False
+        english = segment.get("english_translation")
+        if not isinstance(english, str) or not english.strip():
+            return False
+        original.append({
+            key: value for key, value in segment.items()
+            if key not in {
+                "english_translation", "translation_status",
+                "translation_uncertain_terms",
+            }
+        })
+        sidecar.append({
+            "english_translation": segment.get("english_translation"),
+            "translation_status": segment.get("translation_status"),
+            "translation_uncertain_terms": segment.get("translation_uncertain_terms"),
+        })
+    canonical = lambda value: json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    source_digest = hashlib.sha256(canonical(original)).hexdigest()
+    sidecar_digest = hashlib.sha256(canonical(sidecar)).hexdigest()
+    return (
+        metadata.get("source_transcript_sha256") == source_digest
+        and metadata.get("translation_output_sha256") == sidecar_digest
+    )
+
+
 def _seal_stage_artifacts(output):
     """Attach SHA-256 digests to stage files and nested chart-image artifacts."""
     sealed = dict(output)
@@ -129,6 +205,11 @@ def _seal_stage_artifacts(output):
             raise ProcessingJobError(f"Stage artifact is missing: {key}.")
         digests[key] = _sha256_file(path)
     sealed["artifact_sha256"] = digests
+    sealed["artifact_semantic_sha256"] = {
+        key: _strategy_clip_manifest_core_sha256(value)
+        for key, value in paths.items()
+        if Path(value).name == "clip_manifest.json"
+    }
     sealed["nested_artifact_sha256"] = _collect_nested_artifact_digests(paths)
     return sealed
 
@@ -148,8 +229,19 @@ def _verify_stage_artifacts(output, stage):
         if not isinstance(expected, str) or len(expected) != 64:
             raise ProcessingJobError(f"Saved artifact checksum for {stage}.{key} is missing or invalid.")
         path = Path(path_value)
-        if not path.is_file() or _sha256_file(path) != expected:
+        if not path.is_file():
             raise ProcessingJobError(f"Saved artifact for completed stage {stage}.{key} is missing or changed.")
+        actual_digest = _sha256_file(path)
+        if actual_digest != expected:
+            if path.name != "clip_manifest.json":
+                raise ProcessingJobError(f"Saved artifact for completed stage {stage}.{key} is missing or changed.")
+            semantic = output.get("artifact_semantic_sha256")
+            expected_semantic = semantic.get(key) if isinstance(semantic, dict) else None
+            if isinstance(expected_semantic, str) and len(expected_semantic) == 64:
+                if _strategy_clip_manifest_core_sha256(path) != expected_semantic:
+                    raise ProcessingJobError(f"Saved artifact for completed stage {stage}.{key} is missing or changed.")
+            elif not _has_valid_clip_translation_sidecar(path):
+                raise ProcessingJobError(f"Saved artifact for completed stage {stage}.{key} is missing or changed.")
 
     expected_nested = output.get("nested_artifact_sha256")
     if not isinstance(expected_nested, dict):

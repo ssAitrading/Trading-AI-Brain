@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from gemini_strategy_teacher import (
+    ANALYSIS_PIPELINE_VERSION, DEFAULT_MODEL, DOSSIER_PROMPT,
     _clip_context,
     _validate_model_dossier,
     analyze_clip_index,
@@ -14,7 +15,7 @@ from gemini_strategy_teacher import (
 )
 from strategy_understanding_contract import StrategyUnderstandingError
 from learning_checkpoints import (
-    claim_checkpoint, complete_checkpoint, ensure_checkpoint, get_checkpoint,
+    claim_checkpoint, complete_checkpoint, ensure_checkpoint, fail_checkpoint, get_checkpoint,
 )
 
 
@@ -390,6 +391,69 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
             checkpoint["output"]["_learning_input_sha256"],
             checkpoint["input_sha256"],
         )
+
+
+    def test_pipeline_version_change_retries_old_terminal_failure(self):
+        video = self.root / "retry_clip.mp4"
+        video.write_bytes(b"retry video bytes")
+        manifest = self.root / "retry_manifest.json"
+        manifest_data = {
+            "clip_id": "retry-clip",
+            "source_start_seconds": 2236.0,
+            "source_end_seconds": 2416.0,
+            "market_type": "binary_options_live",
+            "otc_allowed": False,
+            "source_video_sha256": "d" * 64,
+        }
+        manifest.write_text(json.dumps(manifest_data), encoding="utf-8")
+        index = self.root / "retry_index.json"
+        index.write_text(json.dumps({"clips": [{
+            "clip_id": "retry-clip",
+            "manifest": str(manifest),
+            "video": str(video),
+        }]}), encoding="utf-8")
+        db = self.root / "processing_jobs.sqlite3"
+
+        # Recreate the exact pre-versioning fingerprint stored by older runs.
+        video_hash = hashlib.sha256(video.read_bytes()).hexdigest()
+        old_fingerprint = hashlib.sha256(json.dumps({
+            "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
+            "video_sha256": video_hash,
+            "model": DEFAULT_MODEL,
+            "prompt_sha256": hashlib.sha256(DOSSIER_PROMPT.encode("utf-8")).hexdigest(),
+        }, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+        ensure_checkpoint(
+            manifest_data["source_video_sha256"], "strategy_clip_analysis",
+            "retry-clip", old_fingerprint, db_path=db,
+        )
+        claim_checkpoint(
+            manifest_data["source_video_sha256"], "strategy_clip_analysis",
+            "retry-clip", db_path=db,
+        )
+        fail_checkpoint(
+            manifest_data["source_video_sha256"], "strategy_clip_analysis",
+            "retry-clip", "old terminal timestamp validation failure",
+            db_path=db, retryable=False,
+        )
+
+        saved = {
+            "clip_id": "retry-clip",
+            "approved_for_signal_engine": False,
+            "human_verified": False,
+        }
+        with patch("gemini_strategy_teacher.analyze_strategy_clip", return_value=saved) as analyze:
+            summary = analyze_clip_index(index, self.root / "retry_dossiers")
+
+        analyze.assert_called_once()
+        self.assertEqual(summary["hypotheses_saved"], 1)
+        self.assertEqual(summary["failed"], 0)
+        checkpoint = get_checkpoint(
+            manifest_data["source_video_sha256"], "strategy_clip_analysis",
+            "retry-clip", db_path=db,
+        )
+        self.assertEqual(checkpoint["status"], "completed")
+        self.assertEqual(checkpoint["attempts"], 1)
+        self.assertEqual(ANALYSIS_PIPELINE_VERSION, 2)
 
 if __name__ == "__main__":
     unittest.main()

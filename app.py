@@ -4,7 +4,7 @@ import uuid
 
 import streamlit as st
 
-from lesson_processor import process_lesson
+from lesson_upload_workflow import process_uploaded_lesson
 from lesson_database import get_signal_ready_strategies
 from market_data import get_market_status
 from platform_providers import SUPPORTED_PLATFORMS, load_selected_platform_provider
@@ -126,8 +126,8 @@ if uploaded_file is not None:
             try:
                 with open(video_path, "xb") as file:
                     file.write(uploaded_file.getbuffer())
-                with st.spinner("Processing selected lesson audio and chart frames..."):
-                    success, message = process_lesson(
+                with st.spinner("Running resumable video learning: transcription, chart evidence, strategy clips, analysis and provisional saving..."):
+                    success, message, job_id = process_uploaded_lesson(
                         video_path, lesson_name, "binary_options_live",
                         audio_track_index=selected_audio_track_index
                     )
@@ -135,5 +135,7 @@ if uploaded_file is not None:
                     st.success(message)
                 else:
                     st.error(message)
+                if job_id:
+                    st.caption(f"Resumable processing Job ID: {job_id}")
             except Exception as error:
                 st.error(f"Could not process uploaded lesson: {error}")

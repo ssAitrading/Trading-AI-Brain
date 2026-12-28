@@ -11,6 +11,7 @@ from learning_checkpoints import (
     fail_checkpoint,
     get_checkpoint,
     next_checkpoint_available_at,
+    rebind_completed_checkpoint,
 )
 
 
@@ -139,6 +140,23 @@ class LearningCheckpointTests(unittest.TestCase):
         self.assertIsNotNone(deadline)
         self.assertGreater(deadline, __import__("time").time())
 
+
+    def test_rebind_preserves_only_expected_completed_checkpoint(self):
+        claim_checkpoint(*self.key, db_path=self.db)
+        complete_checkpoint(*self.key, {"validated": True}, db_path=self.db)
+        new_digest = hashlib.sha256(b"prompt-only revision").hexdigest()
+        rebound = rebind_completed_checkpoint(
+            *self.key, self.digest, new_digest, {"validated": True, "revision": 2},
+            db_path=self.db,
+        )
+        self.assertEqual(rebound["status"], "completed")
+        self.assertEqual(rebound["input_sha256"], new_digest)
+        self.assertEqual(rebound["attempts"], 1)
+        self.assertEqual(rebound["output"], {"validated": True, "revision": 2})
+        with self.assertRaisesRegex(LearningCheckpointError, "expected completed checkpoint"):
+            rebind_completed_checkpoint(
+                *self.key, self.digest, new_digest, {"stale": True}, db_path=self.db,
+            )
 
 if __name__ == "__main__":
     unittest.main()

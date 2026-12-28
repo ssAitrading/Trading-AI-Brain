@@ -15,6 +15,8 @@ import re
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+import cv2
 from typing import Any
 
 from gemini_strategy_teacher import (
@@ -29,6 +31,10 @@ from learning_checkpoints import (
     ensure_checkpoint,
     fail_checkpoint,
 )
+
+VLM_FRAME_WIDTH = 384
+VLM_FRAME_HEIGHT = 216
+VLM_JPEG_QUALITY = 65
 
 LOCAL_PROMPT = """Analyze this one live binary-options teacher clip using ONLY the supplied chart screenshots and ASR transcript.
 You do not receive source audio or full video. ASR and machine translation may be wrong.
@@ -91,6 +97,27 @@ def _selected_frames(manifest: dict[str, Any], manifest_path: Path, max_frames: 
     indexes = [round(i * (len(frames) - 1) / (max_frames - 1)) for i in range(max_frames)]
     return [frames[index] for index in indexes]
 
+
+
+def _encode_frame_for_vlm(path: Path) -> bytes:
+    """Downscale chart frames and JPEG-compress them before multimodal inference."""
+    image = cv2.imread(str(path), cv2.IMREAD_COLOR)
+    if image is None:
+        raise ValueError(f"Chart frame is not a readable image: {path}")
+    height, width = image.shape[:2]
+    scale = min(VLM_FRAME_WIDTH / width, VLM_FRAME_HEIGHT / height, 1.0)
+    if scale < 1.0:
+        image = cv2.resize(
+            image,
+            (max(1, round(width * scale)), max(1, round(height * scale))),
+            interpolation=cv2.INTER_AREA,
+        )
+    ok, encoded = cv2.imencode(
+        ".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, VLM_JPEG_QUALITY]
+    )
+    if not ok:
+        raise RuntimeError(f"Could not JPEG-encode chart frame: {path}")
+    return encoded.tobytes()
 
 def _compact_transcript_segments(segments: list[Any], *, limit: int = 10) -> list[dict[str, Any]]:
     """Keep a deterministic, compact spread of ASR evidence within small VLM contexts."""
@@ -233,9 +260,9 @@ def analyze_strategy_clip_local(
     output_path: str | Path,
     *,
     base_url: str | None = None,
-    timeout_seconds: float = 900.0,
+    timeout_seconds: float = 300.0,
     max_frames: int = 2,
-    max_tokens: int = 4096,
+    max_tokens: int = 1024,
 ) -> dict[str, Any]:
     video = Path(clip_video_path).expanduser().resolve()
     manifest_file = Path(manifest_path).expanduser().resolve()
@@ -275,11 +302,10 @@ def analyze_strategy_clip_local(
     )
     content: list[dict[str, Any]] = [{"type": "text", "text": user_text}]
     for frame in frames:
-        mime = mimetypes.guess_type(str(frame["path"]))[0] or "image/jpeg"
-        encoded = base64.b64encode(frame["path"].read_bytes()).decode("ascii")
+        encoded = base64.b64encode(_encode_frame_for_vlm(frame["path"])).decode("ascii")
         content.append({
             "type": "image_url",
-            "image_url": {"url": f"data:{mime};base64,{encoded}"},
+            "image_url": {"url": f"data:image/jpeg;base64,{encoded}"},
         })
     messages = [{"role": "user", "content": content}]
     endpoint = base_url or os.getenv("TRADING_AI_LOCAL_VLM_URL", "http://127.0.0.1:8080/v1")
@@ -361,6 +387,10 @@ def analyze_clip_index_local(
                 "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm"),
                 "prompt_sha256": hashlib.sha256(LOCAL_PROMPT.encode()).hexdigest(),
                 "max_frames": max_frames,
+                "frame_width": VLM_FRAME_WIDTH,
+                "frame_height": VLM_FRAME_HEIGHT,
+                "jpeg_quality": VLM_JPEG_QUALITY,
+                "max_tokens": max_tokens,
             }, sort_keys=True).encode()).hexdigest()
             checkpoint = ensure_checkpoint(
                 source_key, "local_vlm_strategy_clip_analysis", clip_id,
@@ -384,6 +414,8 @@ def analyze_clip_index_local(
                 dossier = analyze_strategy_clip_local(
                     video_path, manifest_path, target, base_url=base_url,
                     max_frames=max_frames,
+                    timeout_seconds=timeout_seconds,
+                    max_tokens=max_tokens,
                 )
                 dossier["_learning_input_sha256"] = fingerprint
                 _atomic_json(target, dossier)

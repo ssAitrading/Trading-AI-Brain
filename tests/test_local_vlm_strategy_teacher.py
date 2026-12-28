@@ -51,6 +51,22 @@ class LocalVLMTeacherTests(unittest.TestCase):
         selected = _selected_frames(manifest, self.manifest, 2)
         self.assertEqual([item["timestamp"] for item in selected], [0, 30])
 
+    def test_relative_frame_paths_resolve_from_lesson_output_root(self):
+        lesson_root = self.root / "lesson_output" / "job"
+        manifest_dir = lesson_root / "strategy_clips" / "strategy_clip_0001"
+        frames_dir = lesson_root / "frames"
+        manifest_dir.mkdir(parents=True)
+        frames_dir.mkdir(parents=True)
+        frame = frames_dir / "frame_0.jpg"
+        frame.write_bytes(b"fake jpeg bytes")
+        manifest_path = manifest_dir / "clip_manifest.json"
+        manifest = {"chart_frames": [{
+            "path": "lesson_output/job/frames/frame_0.jpg",
+            "clip_timestamp": 0,
+        }]}
+        selected = _selected_frames(manifest, manifest_path, 2)
+        self.assertEqual(selected[0]["path"], frame.resolve())
+
     def test_parser_accepts_json_and_rejects_non_object(self):
         self.assertEqual(_parse_json_object('{"ok": true}'), {"ok": True})
         with self.assertRaises(ValueError):

@@ -262,7 +262,16 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
                 context["source_start_seconds"] <= source_start < source_end
                 <= context["source_end_seconds"] + 0.25
             )
-            if clip_times_outside and source_pair_is_inside_window:
+            # Matching interval lengths provide an independent consistency check.
+            # Without it, a merely in-window source pair can still be ambiguous.
+            source_and_clip_durations_match = abs(
+                (source_end - source_start) - (clip_end - clip_start)
+            ) <= 0.05
+            if (
+                clip_times_outside
+                and source_pair_is_inside_window
+                and source_and_clip_durations_match
+            ):
                 clip_start = source_start - context["source_start_seconds"]
                 clip_end = source_end - context["source_start_seconds"]
                 item["clip_start_seconds"] = clip_start

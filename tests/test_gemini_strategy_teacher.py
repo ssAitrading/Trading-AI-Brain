@@ -483,6 +483,12 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
 
     def test_rejects_out_of_clip_claim_but_preserves_independently_valid_claims(self):
         response = valid_response()
+        response["claims"][0]["evidence"][0].update({
+            "clip_start_seconds": 10.0,
+            "clip_end_seconds": 14.0,
+            "source_start_seconds": 2246.0,
+            "source_end_seconds": 2250.0,
+        })
         bad_claim = json.loads(json.dumps(response["claims"][0]))
         bad_claim["statement"] = "Unsupported claim from outside the uploaded clip."
         bad_claim["evidence"][0].update({

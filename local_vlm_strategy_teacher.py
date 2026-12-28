@@ -308,9 +308,36 @@ def analyze_strategy_clip_local(
         })
     messages = [{"role": "user", "content": content}]
     endpoint = base_url or os.getenv("TRADING_AI_LOCAL_VLM_URL", "http://127.0.0.1:8080/v1")
-    raw = _parse_json_object(_chat_completion(
+    response_text = _chat_completion(
         messages, base_url=endpoint, timeout=timeout_seconds, max_tokens=max_tokens,
-    ))
+    )
+    try:
+        raw = _parse_json_object(response_text)
+    except ValueError as first_error:
+        # Small local vision models sometimes stop mid-JSON. Make one bounded,
+        # evidence-preserving repair attempt with a larger output budget.
+        repair_messages = list(messages)
+        repair_messages[0] = dict(messages[0])
+        repair_messages[0]["content"] = list(content)
+        repair_messages[0]["content"][0] = {
+            "type": "text",
+            "text": user_text
+            + "\\nREPAIR REQUIRED: Your previous response was malformed or incomplete JSON. "
+            + "Return a complete compact JSON object only. Keep claims brief, use at most "
+            + "two evidence-backed claims, and use empty arrays when uncertain. Do not stop "
+            + "inside a string. Do not add markdown fences."
+        }
+        try:
+            repaired_text = _chat_completion(
+                repair_messages, base_url=endpoint, timeout=timeout_seconds,
+                max_tokens=min(max_tokens * 2, 2048),
+            )
+            raw = _parse_json_object(repaired_text)
+        except (ValueError, RuntimeError) as repair_error:
+            raise ValueError(
+                "Local VLM returned malformed JSON; one bounded repair attempt also failed. "
+                f"Initial error: {first_error}; repair error: {repair_error}"
+            ) from repair_error
     if _is_template_response(raw):
         # One focused retry: keep the same evidence payload/images but remove any schema imitation.
         retry_content = list(content)

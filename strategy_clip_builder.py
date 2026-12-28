@@ -12,7 +12,11 @@ import math
 import os
 import re
 import subprocess
+import shutil
+import wave
 from pathlib import Path
+
+import cv2
 from typing import Any
 
 
@@ -119,19 +123,41 @@ def _run(command: list[str]):
 
 
 def _probe_duration(path: Path, stream_selector: str, ffprobe: str) -> float:
-    """Read one selected media stream's actual duration; fail closed if unavailable."""
-    result = subprocess.run(
-        [
-            ffprobe, "-v", "error", "-select_streams", stream_selector,
-            "-show_entries", "stream=duration",
-            "-of", "default=noprint_wrappers=1:nokey=1", str(path),
-        ],
-        check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-    )
-    values = [line.strip() for line in result.stdout.splitlines() if line.strip()]
-    if not values:
-        raise ValueError(f"Could not determine {stream_selector} duration for {path}.")
-    duration = _number(values[0], f"{stream_selector} duration")
+    """Read media duration, using native OpenCV/WAV metadata when ffprobe is absent."""
+    if shutil.which(ffprobe) or (Path(ffprobe).is_file() and os.access(ffprobe, os.X_OK)):
+        result = subprocess.run(
+            [
+                ffprobe, "-v", "error", "-select_streams", stream_selector,
+                "-show_entries", "stream=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1", str(path),
+            ],
+            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        values = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+        if not values:
+            raise ValueError(f"Could not determine {stream_selector} duration for {path}.")
+        duration = _number(values[0], f"{stream_selector} duration")
+    elif stream_selector.startswith("a:"):
+        try:
+            with wave.open(str(path), "rb") as audio:
+                rate = audio.getframerate()
+                duration = audio.getnframes() / float(rate) if rate else 0.0
+        except (wave.Error, EOFError) as error:
+            raise ValueError(f"Could not read WAV duration for {path} without ffprobe.") from error
+    elif stream_selector.startswith("v:"):
+        video = cv2.VideoCapture(str(path))
+        if not video.isOpened():
+            video.release()
+            raise ValueError(f"Could not open video to determine duration: {path}")
+        try:
+            fps = float(video.get(cv2.CAP_PROP_FPS))
+            frames = float(video.get(cv2.CAP_PROP_FRAME_COUNT))
+            duration = frames / fps if fps > 0 and frames > 0 else 0.0
+        finally:
+            video.release()
+    else:
+        raise ValueError(f"Unsupported media stream selector without ffprobe: {stream_selector}")
+    duration = _number(duration, f"{stream_selector} duration")
     if duration <= 0:
         raise ValueError(f"{stream_selector} duration must be positive for {path}.")
     return duration

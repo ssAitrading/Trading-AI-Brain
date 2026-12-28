@@ -1,13 +1,45 @@
 import json
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 from unittest.mock import patch
 
-from strategy_clip_builder import build_strategy_clips, propose_teaching_windows
+from strategy_clip_builder import build_strategy_clips, propose_teaching_windows, _probe_duration
 
 
 class StrategyClipBuilderTests(unittest.TestCase):
+    def test_reads_selected_wav_duration_without_ffprobe(self):
+        with tempfile.TemporaryDirectory() as temp:
+            audio_path = Path(temp) / "selected.wav"
+            with wave.open(str(audio_path), "wb") as audio:
+                audio.setnchannels(1)
+                audio.setsampwidth(2)
+                audio.setframerate(16000)
+                audio.writeframes(bytes(96000))
+            with patch("strategy_clip_builder.shutil.which", return_value=None):
+                self.assertEqual(_probe_duration(audio_path, "a:0", "ffprobe"), 3.0)
+
+    def test_reads_video_duration_with_opencv_without_ffprobe(self):
+        class FakeVideo:
+            def isOpened(self):
+                return True
+            def get(self, prop):
+                import cv2
+                return {
+                    cv2.CAP_PROP_FPS: 25.0,
+                    cv2.CAP_PROP_FRAME_COUNT: 100.0,
+                }[prop]
+            def release(self):
+                pass
+
+        with tempfile.TemporaryDirectory() as temp:
+            video_path = Path(temp) / "source.mp4"
+            video_path.write_bytes(b"video")
+            with patch("strategy_clip_builder.shutil.which", return_value=None), \
+                 patch("strategy_clip_builder.cv2.VideoCapture", return_value=FakeVideo()):
+                self.assertEqual(_probe_duration(video_path, "v:0", "ffprobe"), 4.0)
+
     def test_proposes_full_coverage_review_windows(self):
         segments = [
             {"start": 0.0, "end": 30.0, "text": "Intro"},

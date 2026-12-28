@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 from unittest.mock import patch
 
@@ -82,6 +83,15 @@ class ChunkedTranscriptionTests(unittest.TestCase):
                 str(self.audio), self.checkpoints, chunk_seconds=60, overlap_seconds=3
             )
         run.assert_not_called()
+
+    def test_reads_wav_duration_without_ffprobe(self):
+        wav_path = self.root / "valid.wav"
+        with wave.open(str(wav_path), "wb") as audio:
+            audio.setnchannels(1)
+            audio.setsampwidth(2)
+            audio.setframerate(16000)
+            audio.writeframes(bytes(64000))
+        self.assertEqual(chunked_transcription._probe_duration(wav_path), 2.0)
 
     def test_rejects_invalid_chunk_configuration(self):
         for seconds, overlap in ((5, 1), (60, 30), (60, -1), (True, 1)):

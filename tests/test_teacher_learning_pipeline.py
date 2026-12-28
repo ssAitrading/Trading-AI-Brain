@@ -47,6 +47,7 @@ class TeacherLearningPipelineTests(unittest.TestCase):
                 "episodes": [episode],
             }
             with (
+                patch.dict("os.environ", {"TRADING_AI_TEACHER_PROVIDER": "gemini"}),
                 patch("scripts.analyze_strategy_clips._translate_clip_manifests", return_value={"translated_clip_count": 1}),
                 patch("gemini_strategy_teacher.analyze_clip_index", return_value={"failed": 0, "hypotheses_saved": 1}),
                 patch("teacher_learning_pipeline.load_dossiers", return_value=[{}]),
@@ -102,6 +103,7 @@ class TeacherLearningPipelineTests(unittest.TestCase):
                 {"analysis_coverage_complete": True, "episode_count": 1, "episodes": [changed_episode]},
             ))
             with (
+                patch.dict("os.environ", {"TRADING_AI_TEACHER_PROVIDER": "gemini"}),
                 patch("scripts.analyze_strategy_clips._translate_clip_manifests", return_value={}),
                 patch("gemini_strategy_teacher.analyze_clip_index", return_value={"failed": 0}),
                 patch("teacher_learning_pipeline.load_dossiers", return_value=[{}]),

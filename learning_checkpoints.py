@@ -307,3 +307,40 @@ def save_translation_cache(source_sha256, segment_sha256, translation,
             (source_sha256, segment_sha256, encoded, _iso(_now())),
         )
     return get_translation_cache(source_sha256, segment_sha256, db_path)
+
+
+def rebind_completed_checkpoint(
+    job_id, workflow, item_key, expected_input_sha256, new_input_sha256,
+    output, db_path=DEFAULT_DB_PATH,
+):
+    """Update a completed item's fingerprint only after its caller revalidates output."""
+    digests = (expected_input_sha256, new_input_sha256)
+    if any(
+        not isinstance(value, str) or len(value) != 64
+        or any(character not in "0123456789abcdef" for character in value.lower())
+        for value in digests
+    ):
+        raise LearningCheckpointError("Checkpoint fingerprints must be SHA-256 hex digests.")
+    try:
+        encoded = json.dumps(output, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError) as error:
+        raise LearningCheckpointError(f"Checkpoint output must be JSON-safe: {error}") from error
+    initialize_checkpoint_store(db_path)
+    with _connect(db_path) as connection:
+        cursor = connection.execute(
+            """UPDATE learning_checkpoints
+               SET input_sha256=?, output_json=?, updated_at=?
+               WHERE job_id=? AND workflow=? AND item_key=?
+                 AND status='completed' AND input_sha256=?""",
+            (
+                new_input_sha256, encoded, _iso(_now()),
+                job_id, workflow, item_key, expected_input_sha256,
+            ),
+        )
+        if cursor.rowcount != 1:
+            raise LearningCheckpointError(
+                "Only the expected completed checkpoint can be safely rebound."
+            )
+    # Read only after the write transaction commits; otherwise a second
+    # SQLite connection can wait on the uncommitted update.
+    return get_checkpoint(job_id, workflow, item_key, db_path)

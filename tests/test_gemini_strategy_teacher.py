@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import unittest
@@ -12,6 +13,9 @@ from gemini_strategy_teacher import (
     analyze_strategy_clip,
 )
 from strategy_understanding_contract import StrategyUnderstandingError
+from learning_checkpoints import (
+    claim_checkpoint, complete_checkpoint, ensure_checkpoint, get_checkpoint,
+)
 
 
 def valid_response():
@@ -303,6 +307,64 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
                 analyze_strategy_clip(self.video, self.manifest, self.root / "out.json", client=None)
         self.assertFalse(hasattr(client.files, "upload_path"))
 
+
+    def test_prompt_update_reuses_completed_dossier_after_strict_revalidation(self):
+        manifest_data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        index = self.root / "clip_index.json"
+        index.write_text(json.dumps({
+            "clips": [{
+                "clip_id": "clip_01",
+                "manifest": str(self.manifest),
+                "video": str(self.video),
+            }]
+        }), encoding="utf-8")
+        old_fingerprint = hashlib.sha256(b"previous dossier prompt").hexdigest()
+        source_key = manifest_data["source_video_sha256"]
+        checkpoint_db = self.root / "processing_jobs.sqlite3"
+        dossier = _validate_model_dossier(
+            valid_response(), _clip_context(manifest_data),
+        )
+        dossier.update({
+            "model": "gemini-3.5-flash-lite",
+            "clip_manifest_path": str(self.manifest.resolve()),
+            "clip_video_sha256": manifest_data.get("clip_video_sha256"),
+            "analysis_status": "hypothesis_saved_needs_human_review",
+        })
+        ensure_checkpoint(
+            source_key, "strategy_clip_analysis", "clip_01",
+            old_fingerprint, db_path=checkpoint_db,
+        )
+        claim_checkpoint(
+            source_key, "strategy_clip_analysis", "clip_01",
+            db_path=checkpoint_db,
+        )
+        complete_checkpoint(
+            source_key, "strategy_clip_analysis", "clip_01",
+            dossier, db_path=checkpoint_db,
+        )
+
+        with (
+            patch.dict("os.environ", {"GEMINI_FALLBACK_MODELS": "gemini-3.5-flash-lite"}),
+            patch("gemini_strategy_teacher.analyze_strategy_clip") as analyze,
+        ):
+            summary = analyze_clip_index(
+                index, self.root / "dossiers", model="gemini-3.8-flash",
+                preserve_completed_if_artifacts_verified=True,
+            )
+
+        analyze.assert_not_called()
+        self.assertEqual(summary["already_analyzed"], 1)
+        self.assertEqual(summary["failed"], 0)
+        checkpoint = get_checkpoint(
+            source_key, "strategy_clip_analysis", "clip_01",
+            db_path=checkpoint_db,
+        )
+        self.assertEqual(checkpoint["status"], "completed")
+        self.assertNotEqual(checkpoint["input_sha256"], old_fingerprint)
+        self.assertEqual(
+            checkpoint["output"]["_learning_input_sha256"],
+            checkpoint["input_sha256"],
+        )
 
 if __name__ == "__main__":
     unittest.main()

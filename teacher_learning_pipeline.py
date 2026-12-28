@@ -83,6 +83,7 @@ def run_teacher_learning(
     analysis_model: str | None = None,
     translation_model: str | None = None,
     request_gate_db_path: str | Path = "processing_jobs.sqlite3",
+    clip_artifacts_verified: bool = False,
 ) -> dict[str, Any]:
     """Translate, analyze, group, and synthesize all clips with durable item checkpoints."""
     if market_type == "forex":
@@ -132,6 +133,7 @@ def run_teacher_learning(
         from gemini_strategy_teacher import analyze_clip_index
         analysis_summary = analyze_clip_index(
             index_path, dossier_dir, model=analysis_model,
+            preserve_completed_if_artifacts_verified=clip_artifacts_verified,
         )
         synthesis_callable = None
         selected_synthesis_model = analysis_model or os.environ.get(

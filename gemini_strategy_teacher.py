@@ -428,7 +428,7 @@ def analyze_clip_index(
                 context = _clip_context(manifest_data)
                 same_evidence_source = (
                     prior_output.get("clip_id") == clip_id
-                    and prior_output.get("model") == selected_model
+                    and prior_output.get("model") in _teacher_model_candidates(selected_model)
                     and prior_output.get("clip_manifest_path") == str(manifest_file)
                     and prior_output.get("market_type") == context["market_type"]
                     and prior_output.get("source_video_sha256") == context["source_video_sha256"]

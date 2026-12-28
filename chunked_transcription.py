@@ -6,6 +6,7 @@ import json
 import math
 import os
 import subprocess
+import wave
 from pathlib import Path
 
 
@@ -36,12 +37,16 @@ def _file_sha256(path):
 
 
 def _probe_duration(audio_path):
-    result = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-         "-of", "default=noprint_wrappers=1:nokey=1", audio_path],
-        check=True, capture_output=True, text=True,
-    )
-    duration = float(result.stdout.strip())
+    """Read WAV duration from its header; no external ffprobe binary required."""
+    try:
+        with wave.open(str(audio_path), "rb") as source:
+            frames = source.getnframes()
+            rate = source.getframerate()
+            duration = frames / float(rate) if rate else 0.0
+    except (wave.Error, EOFError) as error:
+        raise RuntimeError(
+            "Audio duration cannot be read from the extracted WAV header."
+        ) from error
     if not math.isfinite(duration) or duration <= 0:
         raise RuntimeError("Audio duration is invalid.")
     return duration

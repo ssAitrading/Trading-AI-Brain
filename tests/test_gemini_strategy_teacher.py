@@ -155,6 +155,42 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
         self.assertEqual(client.models.calls[0]["model"], "gemini-3.8-flash")
         config.assert_called_once()
 
+    def test_teacher_analysis_falls_back_after_retryable_primary_model_failure(self):
+        client = FakeClient(valid_response())
+        output = self.root / "fallback-dossier.json"
+        attempted_models = []
+
+        def call_with_model_fallback(operation, *, model, **kwargs):
+            attempted_models.append(model)
+            if model == "gemini-3.8-flash":
+                raise RuntimeError("503 UNAVAILABLE: model is experiencing high demand")
+            return operation()
+
+        with (
+            patch.dict("os.environ", {"GEMINI_FALLBACK_MODELS": "gemini-3.5-flash-lite"}),
+            patch("google.genai.types.GenerateContentConfig"),
+            patch("gemini_strategy_teacher.call_gemini", side_effect=call_with_model_fallback),
+        ):
+            dossier = analyze_strategy_clip(
+                self.video, self.manifest, output,
+                client=client, model="gemini-3.8-flash",
+            )
+
+        self.assertEqual(attempted_models, ["gemini-3.8-flash", "gemini-3.5-flash-lite"])
+        self.assertEqual(dossier["model"], "gemini-3.5-flash-lite")
+        self.assertFalse(dossier["approved_for_signal_engine"])
+        self.assertEqual(client.models.calls[0]["model"], "gemini-3.5-flash-lite")
+
+    def test_teacher_model_candidates_are_unique_and_configurable(self):
+        from gemini_strategy_teacher import _teacher_model_candidates
+        with patch.dict("os.environ", {
+            "GEMINI_FALLBACK_MODELS": "gemini-3.5-flash-lite, gemini-3.1-flash-lite,gemini-3.5-flash-lite"
+        }):
+            self.assertEqual(
+                _teacher_model_candidates("gemini-3.8-flash"),
+                ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+            )
+
     def test_rejects_source_timestamps_that_do_not_align(self):
         response = valid_response()
         response["claims"][0]["evidence"][0]["source_start_seconds"] = 2.0

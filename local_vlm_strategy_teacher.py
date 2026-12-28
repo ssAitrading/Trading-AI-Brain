@@ -150,7 +150,7 @@ def _bind_clip_identity(
                 evidence = claim.get("evidence")
                 if isinstance(evidence, list):
                     claim["evidence"] = [
-                        ({**item, "clip_id": clip_id} if isinstance(item, dict) else item)
+                        ({**item, "clip_id": context["clip_id"]} if isinstance(item, dict) else item)
                         for item in evidence
                     ]
                 bound_claims.append(claim)

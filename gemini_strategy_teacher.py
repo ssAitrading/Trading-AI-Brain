@@ -19,6 +19,7 @@ from gemini_request_gate import (
 )
 from learning_checkpoints import (
     claim_checkpoint, complete_checkpoint, ensure_checkpoint, fail_checkpoint,
+    get_checkpoint, rebind_completed_checkpoint,
 )
 
 from strategy_understanding_contract import (
@@ -409,6 +410,49 @@ def analyze_clip_index(
             source_key = manifest_data.get("source_video_sha256")
             if not isinstance(source_key, str) or len(source_key) != 64:
                 source_key = hashlib.sha256(str(index_path).encode("utf-8")).hexdigest()
+
+            # A prompt-only update must not discard completed, evidence-valid
+            # dossiers and spend Gemini quota again. Revalidate the saved dossier
+            # against the current clip identity/source window before rebinding it.
+            prior_checkpoint = get_checkpoint(
+                source_key, "strategy_clip_analysis", clip_id,
+                db_path=checkpoint_db,
+            )
+            if (
+                prior_checkpoint
+                and prior_checkpoint.get("status") == "completed"
+                and prior_checkpoint.get("input_sha256") != fingerprint
+                and isinstance(prior_checkpoint.get("output"), dict)
+            ):
+                prior_output = dict(prior_checkpoint["output"])
+                context = _clip_context(manifest_data)
+                same_evidence_source = (
+                    prior_output.get("clip_id") == clip_id
+                    and prior_output.get("model") == selected_model
+                    and prior_output.get("clip_manifest_path") == str(manifest_file)
+                    and prior_output.get("market_type") == context["market_type"]
+                    and prior_output.get("source_video_sha256") == context["source_video_sha256"]
+                    and prior_output.get("source_start_seconds") == context["source_start_seconds"]
+                    and prior_output.get("source_end_seconds") == context["source_end_seconds"]
+                    and prior_output.get("approved_for_signal_engine") is False
+                )
+                if same_evidence_source:
+                    try:
+                        reusable = _validate_model_dossier(prior_output, context)
+                    except (KeyError, TypeError, ValueError, OverflowError):
+                        reusable = None
+                    if isinstance(reusable, dict):
+                        reusable["model"] = selected_model
+                        reusable["clip_manifest_path"] = str(manifest_file)
+                        reusable["clip_video_sha256"] = manifest_data.get("clip_video_sha256")
+                        reusable["analysis_status"] = "hypothesis_saved_needs_human_review"
+                        reusable["_learning_input_sha256"] = fingerprint
+                        rebind_completed_checkpoint(
+                            source_key, "strategy_clip_analysis", clip_id,
+                            prior_checkpoint["input_sha256"], fingerprint, reusable,
+                            db_path=checkpoint_db,
+                        )
+                        _atomic_json(target, reusable)
 
             checkpoint = ensure_checkpoint(
                 source_key, "strategy_clip_analysis", clip_id, fingerprint,

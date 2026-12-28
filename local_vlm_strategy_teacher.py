@@ -9,7 +9,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-import mimetypes
 import os
 import re
 import urllib.error
@@ -347,6 +346,8 @@ def analyze_clip_index_local(
     *,
     base_url: str | None = None,
     max_frames: int = 2,
+    timeout_seconds: float = 300.0,
+    max_tokens: int = 1024,
 ) -> dict[str, Any]:
     """Analyze indexed clips with per-clip durable checkpoints and no API key."""
     index_path = Path(clip_index_path).expanduser().resolve()

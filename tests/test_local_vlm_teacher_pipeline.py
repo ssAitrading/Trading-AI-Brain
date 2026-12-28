@@ -38,7 +38,7 @@ class LocalVLMTeacherPipelineTests(unittest.TestCase):
                 "episodes": [episode],
             }
             with (
-                patch.dict(os.environ, {"TRADING_AI_TEACHER_PROVIDER": "local_llama_cpp"}, clear=False),
+                patch.dict(os.environ, {}, clear=True),
                 patch("scripts.analyze_strategy_clips._translate_clip_manifests", return_value={"translated_clip_count": 1}) as translate,
                 patch("local_vlm_strategy_teacher.analyze_clip_index_local", return_value={
                     "failed": 0, "waiting": 0, "hypotheses_saved": 1,

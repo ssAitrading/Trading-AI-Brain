@@ -1,6 +1,7 @@
 """Durable end-to-end teacher strategy learning over extracted clip evidence.
 
-All Gemini outputs remain unverified hypotheses and are never signal-engine rules.
+Local llama.cpp is the default analysis provider; Gemini is opt-in only.
+All provider outputs remain unverified hypotheses, never signal-engine rules.
 """
 from __future__ import annotations
 
@@ -115,7 +116,7 @@ def run_teacher_learning(
     )
 
     dossier_dir = destination / "strategy_dossiers"
-    provider = os.getenv("TRADING_AI_TEACHER_PROVIDER", "gemini").strip().lower()
+    provider = os.getenv("TRADING_AI_TEACHER_PROVIDER", "local_llama_cpp").strip().lower()
     if provider == "local_llama_cpp":
         from local_vlm_strategy_teacher import (
             analyze_clip_index_local,

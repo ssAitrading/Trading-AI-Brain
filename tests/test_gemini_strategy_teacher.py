@@ -480,5 +480,57 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
         self.assertEqual(checkpoint["attempts"], 1)
         self.assertEqual(ANALYSIS_PIPELINE_VERSION, 3)
 
+
+    def test_rejects_out_of_clip_claim_but_preserves_independently_valid_claims(self):
+        response = valid_response()
+        bad_claim = json.loads(json.dumps(response["claims"][0]))
+        bad_claim["statement"] = "Unsupported claim from outside the uploaded clip."
+        bad_claim["evidence"][0].update({
+            "clip_start_seconds": 212.0,
+            "clip_end_seconds": 215.0,
+            "source_start_seconds": 2448.0,
+            "source_end_seconds": 2451.0,
+        })
+        response["claims"].append(bad_claim)
+        context = {
+            "clip_id": "clip_01",
+            "source_start_seconds": 2236.0,
+            "source_end_seconds": 2416.0,
+            "market_type": "binary_options_live",
+            "lesson_id": "lesson-1",
+            "source_video_sha256": "a" * 64,
+        }
+
+        dossier = _validate_model_dossier(response, context)
+
+        self.assertEqual(len(dossier["claims"]), 1)
+        self.assertEqual(len(dossier["rejected_claims"]), 1)
+        self.assertIn("outside this clip", dossier["rejected_claims"][0]["reason"])
+        self.assertTrue(dossier["needs_human_review"])
+        self.assertFalse(dossier["human_verified"])
+        self.assertFalse(dossier["approved_for_signal_engine"])
+        self.assertTrue(any("excluded" in q for q in dossier["unresolved_questions"]))
+
+    def test_rejects_dossier_when_every_claim_is_outside_clip(self):
+        response = valid_response()
+        evidence = response["claims"][0]["evidence"][0]
+        evidence.update({
+            "clip_start_seconds": 212.0,
+            "clip_end_seconds": 215.0,
+            "source_start_seconds": 2448.0,
+            "source_end_seconds": 2451.0,
+        })
+        context = {
+            "clip_id": "clip_01",
+            "source_start_seconds": 2236.0,
+            "source_end_seconds": 2416.0,
+            "market_type": "binary_options_live",
+            "lesson_id": "lesson-1",
+            "source_video_sha256": "a" * 64,
+        }
+
+        with self.assertRaisesRegex(StrategyUnderstandingError, "All 1 model claim"):
+            _validate_model_dossier(response, context)
+
 if __name__ == "__main__":
     unittest.main()

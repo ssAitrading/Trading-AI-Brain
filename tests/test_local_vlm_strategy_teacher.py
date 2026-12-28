@@ -4,10 +4,14 @@ import tempfile
 import unittest
 import urllib.error
 from pathlib import Path
+
+import cv2
+import numpy as np
 from unittest.mock import patch
 
 from local_vlm_strategy_teacher import (
     _chat_completion,
+    _encode_frame_for_vlm,
     _parse_json_object,
     _selected_frames,
     analyze_strategy_clip_local,
@@ -23,7 +27,9 @@ class LocalVLMTeacherTests(unittest.TestCase):
         self.frames = []
         for index in range(4):
             path = self.root / f"frame_{index}.jpg"
-            path.write_bytes(b"fake jpeg bytes")
+            ok, encoded = cv2.imencode(".jpg", np.full((720, 1280, 3), index * 30, dtype=np.uint8))
+            self.assertTrue(ok)
+            path.write_bytes(encoded.tobytes())
             self.frames.append({
                 "path": str(path),
                 "clip_timestamp": index * 10,
@@ -53,6 +59,12 @@ class LocalVLMTeacherTests(unittest.TestCase):
         manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
         selected = _selected_frames(manifest, self.manifest, 2)
         self.assertEqual([item["timestamp"] for item in selected], [0, 30])
+
+    def test_frame_encoding_downscales_and_jpeg_compresses(self):
+        encoded = _encode_frame_for_vlm(Path(self.frames[0]["path"]))
+        image = cv2.imdecode(np.frombuffer(encoded, dtype=np.uint8), cv2.IMREAD_COLOR)
+        self.assertEqual(image.shape[:2], (216, 384))
+        self.assertLess(len(encoded), Path(self.frames[0]["path"]).stat().st_size)
 
     def test_relative_frame_paths_resolve_from_lesson_output_root(self):
         lesson_root = self.root / "lesson_output" / "job"

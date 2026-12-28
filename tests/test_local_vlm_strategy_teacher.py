@@ -1,10 +1,13 @@
+import io
 import json
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest.mock import patch
 
 from local_vlm_strategy_teacher import (
+    _chat_completion,
     _parse_json_object,
     _selected_frames,
     analyze_strategy_clip_local,
@@ -66,6 +69,26 @@ class LocalVLMTeacherTests(unittest.TestCase):
         }]}
         selected = _selected_frames(manifest, manifest_path, 2)
         self.assertEqual(selected[0]["path"], frame.resolve())
+
+    def test_http_400_surfaces_server_error_body_instead_of_claiming_server_unavailable(self):
+        error = urllib.error.HTTPError(
+            "http://127.0.0.1:8080/v1/chat/completions",
+            400,
+            "Bad Request",
+            {},
+            io.BytesIO(b'{"error":{"message":"unsupported image payload"}}'),
+        )
+        with patch("local_vlm_strategy_teacher.urllib.request.urlopen", side_effect=error):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                r"rejected the chat-completions request \(HTTP 400\).*unsupported image payload",
+            ):
+                _chat_completion(
+                    [{"role": "user", "content": "test"}],
+                    base_url="http://127.0.0.1:8080/v1",
+                    timeout=5,
+                    max_tokens=32,
+                )
 
     def test_parser_accepts_json_and_rejects_non_object(self):
         self.assertEqual(_parse_json_object('{"ok": true}'), {"ok": True})

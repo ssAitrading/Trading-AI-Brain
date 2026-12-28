@@ -137,3 +137,5 @@ class SignalEndToEndTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# CI coverage: offline only; this module never submits broker orders.

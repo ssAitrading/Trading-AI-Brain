@@ -210,8 +210,8 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
             # video seconds into BOTH clip-relative fields. Never clamp or guess.
             clip_times_outside = not (0 <= clip_start < clip_end <= clip_duration + 0.25)
             source_pair_matches_clip_pair = (
-                abs(source_start - clip_start) <= 1.5
-                and abs(source_end - clip_end) <= 1.5
+                abs(source_start - clip_start) <= 0.05
+                and abs(source_end - clip_end) <= 0.05
             )
             clip_pair_is_inside_source_window = (
                 context["source_start_seconds"] <= clip_start < clip_end

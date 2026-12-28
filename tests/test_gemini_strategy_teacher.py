@@ -325,7 +325,7 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
             valid_response(), _clip_context(manifest_data),
         )
         dossier.update({
-            "model": "gemini-3.8-flash",
+            "model": "gemini-3.5-flash-lite",
             "clip_manifest_path": str(self.manifest.resolve()),
             "clip_video_sha256": manifest_data.get("clip_video_sha256"),
             "analysis_status": "hypothesis_saved_needs_human_review",
@@ -343,7 +343,10 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
             dossier, db_path=checkpoint_db,
         )
 
-        with patch("gemini_strategy_teacher.analyze_strategy_clip") as analyze:
+        with (
+            patch.dict("os.environ", {"GEMINI_FALLBACK_MODELS": "gemini-3.5-flash-lite"}),
+            patch("gemini_strategy_teacher.analyze_strategy_clip") as analyze,
+        ):
             summary = analyze_clip_index(
                 index, self.root / "dossiers", model="gemini-3.8-flash",
             )

@@ -90,7 +90,7 @@ class ChunkedTranscriptionTests(unittest.TestCase):
             audio.setnchannels(1)
             audio.setsampwidth(2)
             audio.setframerate(16000)
-            audio.writeframes(b"\\x00\\x00" * 32000)
+            audio.writeframes(bytes(64000))
         self.assertEqual(chunked_transcription._probe_duration(wav_path), 2.0)
 
     def test_rejects_invalid_chunk_configuration(self):

@@ -190,6 +190,13 @@ def _chat_completion(messages: list[dict[str, Any]], *, base_url: str, timeout: 
             f"Local llama.cpp rejected the chat-completions request "
             f"(HTTP {error.code}) at {endpoint}: {detail}"
         ) from error
+    except TimeoutError as error:
+        raise RuntimeError(
+            f"Local llama.cpp inference timed out after {timeout:g}s at {endpoint}. "
+            "The server may still be processing the request; do not immediately retry, "
+            "because that can queue duplicate expensive inference. Check llama-server "
+            "CPU/GPU activity and retry only after the current request has finished."
+        ) from error
     except urllib.error.URLError as error:
         raise RuntimeError(
             f"Local llama.cpp server is unreachable at {endpoint}: {error}"
@@ -226,7 +233,7 @@ def analyze_strategy_clip_local(
     output_path: str | Path,
     *,
     base_url: str | None = None,
-    timeout_seconds: float = 300.0,
+    timeout_seconds: float = 900.0,
     max_frames: int = 2,
     max_tokens: int = 4096,
 ) -> dict[str, Any]:

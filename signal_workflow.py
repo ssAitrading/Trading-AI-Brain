@@ -36,7 +36,8 @@ def generate_ready_signals(
             generate_signal(
                 snapshot,
                 approved_strategy=record,
-                evaluator=evaluator,
+                # The built-in evaluator contract consumes a window of snapshots.
+                evaluator=lambda current, strategy: evaluator((current,), strategy),
             )
         )
 

@@ -85,8 +85,7 @@ export TRADING_AI_LOCAL_VLM_MODEL=ggml-org/SmolVLM2-500M-Video-Instruct-GGUF:Q8_
 
 With these variables set before starting the lesson upload service, its
 strategy-learning stage uses local clip analysis and local episode synthesis.
-The default remains Gemini. Do not switch production lessons to the local
-provider until the real-media benchmark above passes. The small model's
+The current resumable pipeline defaults to the local provider. Treat this as an experimental hypothesis path only; do not promote its output to verified strategy knowledge or signal approval until the real-media benchmark above passes. The small model's
 structured reasoning may fail validation or miss chart semantics; the pipeline
 must stop rather than silently use incomplete dossiers. The existing human
 review, independent held-out assessment, and signal-engine approval gates

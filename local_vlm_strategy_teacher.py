@@ -306,7 +306,7 @@ def analyze_clip_index_local(
     output_dir: str | Path,
     *,
     base_url: str | None = None,
-    max_frames: int = 6,
+    max_frames: int = 2,
 ) -> dict[str, Any]:
     """Analyze indexed clips with per-clip durable checkpoints and no API key."""
     index_path = Path(clip_index_path).expanduser().resolve()
@@ -444,7 +444,7 @@ def main() -> int:
     parser.add_argument("manifest")
     parser.add_argument("--output", default="local_vlm_dossier.json")
     parser.add_argument("--server", default=None, help="llama-server base URL, default http://127.0.0.1:8080/v1")
-    parser.add_argument("--max-frames", type=int, default=6)
+    parser.add_argument("--max-frames", type=int, default=2)
     args = parser.parse_args()
     dossier = analyze_strategy_clip_local(
         args.video, args.manifest, args.output,

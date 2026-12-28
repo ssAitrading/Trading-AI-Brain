@@ -36,7 +36,7 @@ class StrategyClipBuilderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             video_path = Path(temp) / "source.mp4"
             video_path.write_bytes(b"video")
-            with patch("strategy_clip_builder.shutil.which", return_value=None), \\
+            with patch("strategy_clip_builder.shutil.which", return_value=None), \
                  patch("strategy_clip_builder.cv2.VideoCapture", return_value=FakeVideo()):
                 self.assertEqual(_probe_duration(video_path, "v:0", "ffprobe"), 4.0)
 

@@ -135,6 +135,7 @@ class TeacherLearningPipelineTests(unittest.TestCase):
                 "clips": [{"clip_id": "clip-01", "manifest": str(manifest_path)}],
             }), encoding="utf-8")
             with (
+                patch.dict("os.environ", {"TRADING_AI_TEACHER_PROVIDER": "gemini"}),
                 patch("scripts.analyze_strategy_clips._translate_clip_manifests", return_value={}),
                 patch("gemini_strategy_teacher.analyze_clip_index", return_value={
                     "failed": 0, "waiting": 1,

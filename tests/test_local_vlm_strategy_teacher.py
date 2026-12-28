@@ -99,8 +99,9 @@ class LocalVLMTeacherTests(unittest.TestCase):
         response = {
             "strategy_id": "local-chart-observation",
             "strategy_name": "Provisional chart observation",
-            "market_type": "binary_options_live",
-            "signal_scope": "binary_options_live",
+            # The model must not control immutable dataset scope metadata.
+            "market_type": "forex",
+            "signal_scope": "unrestricted",
             "claims": [{
                 "dimension": "chart_setup",
                 "kind": "visual_observation",
@@ -129,6 +130,8 @@ class LocalVLMTeacherTests(unittest.TestCase):
             )
         self.assertEqual(request.call_count, 1)
         self.assertTrue(output.is_file())
+        self.assertEqual(dossier["market_type"], "binary_options_live")
+        self.assertEqual(dossier["signal_scope"], "binary_options_live")
         self.assertEqual(dossier["analysis_provider"], "local_llama_cpp_experimental")
         self.assertFalse(dossier["source_audio_reviewed_by_model"])
         self.assertFalse(dossier["human_verified"])

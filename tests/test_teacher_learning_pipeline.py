@@ -155,5 +155,101 @@ class TeacherLearningPipelineTests(unittest.TestCase):
             )
 
 
+    def test_local_provider_runs_clip_analysis_and_episode_synthesis_without_gemini(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source_sha = "d" * 64
+            manifest_path = root / "clip_manifest.json"
+            manifest_path.write_text(json.dumps({
+                "clip_id": "clip-01",
+                "source_video_sha256": source_sha,
+                "market_type": "binary_options_live",
+                "otc_allowed": False,
+            }), encoding="utf-8")
+            index_path = root / "clip_index.json"
+            index_path.write_text(json.dumps({
+                "market_type": "binary_options_live",
+                "otc_allowed": False,
+                "source_video_sha256": source_sha,
+                "clips": [{"clip_id": "clip-01", "manifest": str(manifest_path)}],
+            }), encoding="utf-8")
+            episode = {
+                "strategy_episode_id": "episode-local-01",
+                "source_video_sha256": source_sha,
+                "claims": [{
+                    "claim_id": "claim-01",
+                    "statement": "Wait for a confirmed retest.",
+                    "evidence": [],
+                }],
+            }
+            episodes = {
+                "analysis_coverage_complete": True,
+                "episode_count": 1,
+                "episodes": [episode],
+            }
+            analysis = {
+                "provider": "local_llama_cpp_experimental",
+                "failed": 0,
+                "waiting": 0,
+                "hypotheses_saved": 1,
+                "already_analyzed": 0,
+                "approved_for_signal_engine": False,
+            }
+            synthesis = {
+                "strategy_episode_id": "episode-local-01",
+                "human_verified": False,
+                "needs_human_review": True,
+                "approved_for_signal_engine": False,
+            }
+            with (
+                patch.dict("os.environ", {
+                    "TRADING_AI_TEACHER_PROVIDER": "local_llama_cpp",
+                    "TRADING_AI_LOCAL_VLM_MODEL": "local-smolvlm",
+                }),
+                patch("scripts.analyze_strategy_clips._translate_clip_manifests", return_value={
+                    "translated_clip_count": 0,
+                    "translated_segment_count": 0,
+                    "uncertain_segment_count": 0,
+                    "original_transcript_preserved": True,
+                }),
+                patch("local_vlm_strategy_teacher.analyze_clip_index_local", return_value=analysis) as analyze_local,
+                patch("local_vlm_strategy_teacher.synthesize_episode_local", return_value=synthesis) as synthesize_local,
+                patch("gemini_strategy_teacher.analyze_clip_index") as analyze_gemini,
+                patch("teacher_learning_pipeline.synthesize_episode") as synthesize_gemini,
+                patch("teacher_learning_pipeline.load_dossiers", return_value=[{}]),
+                patch("teacher_learning_pipeline.build_strategy_episodes", return_value=episodes),
+                patch("teacher_learning_pipeline.extract_strategy_video_clips", return_value={
+                    "status": "completed", "episodes": [], "clip_count": 0,
+                }),
+                patch("teacher_learning_pipeline.persist_provisional_strategy_episodes", return_value={
+                    "saved_count": 1, "updated_count": 0,
+                }),
+            ):
+                result = run_teacher_learning(
+                    index_path,
+                    root / "learning",
+                    market_type="binary_options_live",
+                    request_gate_db_path=root / "request-gate.sqlite3",
+                )
+
+            self.assertEqual(result["analysis_provider"], "local_llama_cpp")
+            self.assertEqual(result["analysis"]["hypotheses_saved"], 1)
+            self.assertEqual(result["synthesis_count"], 1)
+            self.assertEqual(result["understanding_status"], "hypothesis_only")
+            self.assertFalse(result["human_verified"])
+            self.assertTrue(result["needs_human_review"])
+            self.assertFalse(result["approved_for_signal_engine"])
+            analyze_local.assert_called_once()
+            synthesize_local.assert_called_once()
+            analyze_gemini.assert_not_called()
+            synthesize_gemini.assert_not_called()
+            saved = json.loads(
+                (root / "learning" / "strategy_episode_syntheses" / "episode-local-01_synthesis.json")
+                .read_text(encoding="utf-8")
+            )
+            self.assertFalse(saved["human_verified"])
+            self.assertFalse(saved["approved_for_signal_engine"])
+
+
 if __name__ == "__main__":
     unittest.main()

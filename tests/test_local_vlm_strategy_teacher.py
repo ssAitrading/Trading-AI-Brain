@@ -61,6 +61,11 @@ class LocalVLMTeacherTests(unittest.TestCase):
         selected = _selected_frames(manifest, self.manifest, 2)
         self.assertEqual([item["timestamp"] for item in selected], [0, 30])
 
+    def test_single_frame_smoke_sampling_uses_temporal_midpoint(self):
+        manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
+        selected = _selected_frames(manifest, self.manifest, 1)
+        self.assertEqual([item["timestamp"] for item in selected], [20])
+
     def test_frame_encoding_downscales_and_jpeg_compresses(self):
         encoded = _encode_frame_for_vlm(Path(self.frames[0]["path"]))
         image = cv2.imdecode(np.frombuffer(encoded, dtype=np.uint8), cv2.IMREAD_COLOR)

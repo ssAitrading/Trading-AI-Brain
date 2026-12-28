@@ -586,6 +586,8 @@ def process_lesson_resumable(
                 analysis_model=os.environ.get("GEMINI_MODEL"),
                 translation_model=os.environ.get("GEMINI_TRANSLATION_MODEL"),
                 request_gate_db_path=Path.cwd() / "processing_jobs.sqlite3",
+                # _run_stage already verified every clip/audio/manifest digest.
+                clip_artifacts_verified=True,
             )
 
         learning_result = _run_stage(

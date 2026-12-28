@@ -7,7 +7,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, patch
 
 from local_vlm_strategy_teacher import (
     DEFAULT_LOCAL_VLM_MODEL,
@@ -116,7 +116,7 @@ class LocalVLMTeacherTests(unittest.TestCase):
 
 
     def test_chat_completion_defaults_to_the_actual_llama_model_id(self):
-        response = Mock()
+        response = MagicMock()
         response.__enter__.return_value.read.return_value = json.dumps({
             "choices": [{
                 "finish_reason": "stop",

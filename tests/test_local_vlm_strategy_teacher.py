@@ -90,6 +90,17 @@ class LocalVLMTeacherTests(unittest.TestCase):
                     max_tokens=32,
                 )
 
+    def test_inference_timeout_reports_server_stall_without_retrying(self):
+        with patch("local_vlm_strategy_teacher.urllib.request.urlopen", side_effect=TimeoutError("timed out")) as request:
+            with self.assertRaisesRegex(RuntimeError, r"inference timed out after 5s.*do not immediately retry"):
+                _chat_completion(
+                    [{"role": "user", "content": "test"}],
+                    base_url="http://127.0.0.1:8080/v1",
+                    timeout=5,
+                    max_tokens=32,
+                )
+        self.assertEqual(request.call_count, 1)
+
     def test_parser_accepts_json_and_rejects_non_object(self):
         self.assertEqual(_parse_json_object('{"ok": true}'), {"ok": True})
         with self.assertRaises(ValueError):

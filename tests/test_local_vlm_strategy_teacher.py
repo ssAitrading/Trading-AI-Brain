@@ -147,7 +147,7 @@ class LocalVLMTeacherTests(unittest.TestCase):
                 "statement": "The visible candle appears to reject the marked support area.",
                 "confidence": 0.4,
                 "evidence": [{
-                    "clip_id": "exact clip id",
+                    "clip_id": "model-guessed-clip",
                     "clip_start_seconds": 10,
                     "clip_end_seconds": 12,
                     "source_start_seconds": 130,

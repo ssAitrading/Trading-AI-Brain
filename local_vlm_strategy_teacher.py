@@ -34,6 +34,7 @@ from learning_checkpoints import (
 VLM_FRAME_WIDTH = 384
 VLM_FRAME_HEIGHT = 216
 VLM_JPEG_QUALITY = 65
+DEFAULT_LOCAL_VLM_MODEL = "ggml-org/SmolVLM2-500M-Video-Instruct-GGUF:Q8_0"
 
 LOCAL_PROMPT = """Analyze this one live binary-options teacher clip using ONLY the supplied chart screenshots and ASR transcript.
 You do not receive source audio or full video. ASR and machine translation may be wrong.
@@ -92,6 +93,9 @@ def _selected_frames(manifest: dict[str, Any], manifest_path: Path, max_frames: 
         raise FileNotFoundError("No readable chart-frame image paths were found in the clip manifest.")
     if len(frames) <= max_frames:
         return frames
+    if max_frames == 1:
+        # A one-frame smoke test should inspect the temporal midpoint, not only the opening.
+        return [frames[len(frames) // 2]]
     # Deterministic even sampling preserves early/middle/late chart context.
     indexes = [round(i * (len(frames) - 1) / (max_frames - 1)) for i in range(max_frames)]
     return [frames[index] for index in indexes]
@@ -189,7 +193,7 @@ def _bind_clip_identity(
 def _chat_completion(messages: list[dict[str, Any]], *, base_url: str, timeout: float, max_tokens: int) -> str:
     endpoint = base_url.rstrip("/") + "/chat/completions"
     body = json.dumps({
-        "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm"),
+        "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", DEFAULT_LOCAL_VLM_MODEL),
         "messages": messages,
         "temperature": 0.1,
         "max_tokens": max_tokens,
@@ -228,7 +232,14 @@ def _chat_completion(messages: list[dict[str, Any]], *, base_url: str, timeout: 
             f"Local llama.cpp server is unreachable at {endpoint}: {error}"
         ) from error
     try:
-        content = payload["choices"][0]["message"]["content"]
+        choice = payload["choices"][0]
+        if choice.get("finish_reason") == "length":
+            raise RuntimeError(
+                f"Local VLM output was truncated at max_tokens={max_tokens}; "
+                "the request was stopped before a complete response. Reduce the prompt "
+                "or raise the token budget deliberately; no automatic full-request retry was made."
+            )
+        content = choice["message"]["content"]
     except (KeyError, IndexError, TypeError) as error:
         raise RuntimeError("Local VLM returned an invalid chat-completions response.") from error
     if isinstance(content, list):
@@ -269,8 +280,8 @@ def analyze_strategy_clip_local(
         raise FileNotFoundError(f"Clip video is missing or empty: {video}")
     manifest = _read_json(manifest_file)
     context = _clip_context(manifest)
-    if isinstance(max_frames, bool) or max_frames < 2 or max_frames > 12:
-        raise ValueError("max_frames must be between 2 and 12.")
+    if isinstance(max_frames, bool) or max_frames < 1 or max_frames > 12:
+        raise ValueError("max_frames must be between 1 and 12.")
     frames = _selected_frames(manifest, manifest_file, max_frames)
     transcript = context.get("transcript_segments", [])
     if not isinstance(transcript, list):
@@ -358,7 +369,7 @@ def analyze_strategy_clip_local(
     raw = _bind_clip_identity(raw, context)
     dossier = _validate_model_dossier(raw, context)
     dossier["analysis_provider"] = "local_llama_cpp_experimental"
-    dossier["analysis_model"] = os.getenv("TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm")
+    dossier["analysis_model"] = os.getenv("TRADING_AI_LOCAL_VLM_MODEL", DEFAULT_LOCAL_VLM_MODEL)
     dossier["source_audio_reviewed_by_model"] = False
     dossier["human_verified"] = False
     dossier["needs_human_review"] = True
@@ -412,7 +423,7 @@ def analyze_clip_index_local(
             fingerprint = hashlib.sha256(json.dumps({
                 "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
                 "video_sha256": digest.hexdigest(),
-                "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm"),
+                "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", DEFAULT_LOCAL_VLM_MODEL),
                 "prompt_sha256": hashlib.sha256(LOCAL_PROMPT.encode()).hexdigest(),
                 "max_frames": max_frames,
                 "frame_width": VLM_FRAME_WIDTH,
@@ -462,7 +473,7 @@ def analyze_clip_index_local(
             results.append({"clip_id": clip_id, "status": "failed", "error": str(error)})
             break
     return {
-        "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm"),
+        "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", DEFAULT_LOCAL_VLM_MODEL),
         "provider": "local_llama_cpp_experimental",
         "clip_count": len(clips),
         "hypotheses_saved": sum(x["status"] == "hypothesis_saved" for x in results),

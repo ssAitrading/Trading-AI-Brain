@@ -119,6 +119,7 @@ def run_teacher_learning(
     provider = os.getenv("TRADING_AI_TEACHER_PROVIDER", "local_llama_cpp").strip().lower()
     if provider == "local_llama_cpp":
         from local_vlm_strategy_teacher import (
+            DEFAULT_LOCAL_VLM_MODEL,
             analyze_clip_index_local,
             synthesize_episode_local,
         )
@@ -128,7 +129,7 @@ def run_teacher_learning(
         )
         synthesis_callable = synthesize_episode_local
         selected_synthesis_model = os.getenv(
-            "TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm"
+            "TRADING_AI_LOCAL_VLM_MODEL", DEFAULT_LOCAL_VLM_MODEL
         )
     elif provider == "gemini":
         from gemini_strategy_teacher import analyze_clip_index

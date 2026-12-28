@@ -7,9 +7,10 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from local_vlm_strategy_teacher import (
+    DEFAULT_LOCAL_VLM_MODEL,
     _chat_completion,
     _encode_frame_for_vlm,
     _parse_json_object,
@@ -60,6 +61,11 @@ class LocalVLMTeacherTests(unittest.TestCase):
         selected = _selected_frames(manifest, self.manifest, 2)
         self.assertEqual([item["timestamp"] for item in selected], [0, 30])
 
+    def test_single_frame_smoke_sampling_uses_temporal_midpoint(self):
+        manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
+        selected = _selected_frames(manifest, self.manifest, 1)
+        self.assertEqual([item["timestamp"] for item in selected], [20])
+
     def test_frame_encoding_downscales_and_jpeg_compresses(self):
         encoded = _encode_frame_for_vlm(Path(self.frames[0]["path"]))
         image = cv2.imdecode(np.frombuffer(encoded, dtype=np.uint8), cv2.IMREAD_COLOR)
@@ -105,6 +111,47 @@ class LocalVLMTeacherTests(unittest.TestCase):
     def test_inference_timeout_reports_server_stall_without_retrying(self):
         with patch("local_vlm_strategy_teacher.urllib.request.urlopen", side_effect=TimeoutError("timed out")) as request:
             with self.assertRaisesRegex(RuntimeError, r"inference timed out after 5s.*do not immediately retry"):
+                _chat_completion(
+                    [{"role": "user", "content": "test"}],
+                    base_url="http://127.0.0.1:8080/v1",
+                    timeout=5,
+                    max_tokens=32,
+                )
+        self.assertEqual(request.call_count, 1)
+
+
+    def test_chat_completion_defaults_to_the_actual_llama_model_id(self):
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps({
+            "choices": [{
+                "finish_reason": "stop",
+                "message": {"content": '{"status":"ok"}'},
+            }]
+        }).encode("utf-8")
+        with (
+            patch.dict("os.environ", {}, clear=True),
+            patch("local_vlm_strategy_teacher.urllib.request.urlopen", return_value=response) as request,
+        ):
+            result = _chat_completion(
+                [{"role": "user", "content": "test"}],
+                base_url="http://127.0.0.1:8080/v1",
+                timeout=5,
+                max_tokens=32,
+            )
+        body = json.loads(request.call_args.args[0].data.decode("utf-8"))
+        self.assertEqual(body["model"], DEFAULT_LOCAL_VLM_MODEL)
+        self.assertEqual(result, '{"status":"ok"}')
+
+    def test_truncated_model_output_fails_fast_without_retry(self):
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps({
+            "choices": [{
+                "finish_reason": "length",
+                "message": {"content": '{"status":"partial"'},
+            }]
+        }).encode("utf-8")
+        with patch("local_vlm_strategy_teacher.urllib.request.urlopen", return_value=response) as request:
+            with self.assertRaisesRegex(RuntimeError, "output was truncated at max_tokens=32"):
                 _chat_completion(
                     [{"role": "user", "content": "test"}],
                     base_url="http://127.0.0.1:8080/v1",

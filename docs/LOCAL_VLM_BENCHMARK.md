@@ -80,13 +80,12 @@ The repository now has an opt-in provider switch:
 ```bash
 export TRADING_AI_TEACHER_PROVIDER=local_llama_cpp
 export TRADING_AI_LOCAL_VLM_URL=http://127.0.0.1:8080/v1
-export TRADING_AI_LOCAL_VLM_MODEL=local-smolvlm
+export TRADING_AI_LOCAL_VLM_MODEL=ggml-org/SmolVLM2-500M-Video-Instruct-GGUF:Q8_0
 ```
 
 With these variables set before starting the lesson upload service, its
 strategy-learning stage uses local clip analysis and local episode synthesis.
-The default remains Gemini. Do not switch production lessons to the local
-provider until the real-media benchmark above passes. The small model's
+The current resumable pipeline defaults to the local provider. Treat this as an experimental hypothesis path only; do not promote its output to verified strategy knowledge or signal approval until the real-media benchmark above passes. The small model's
 structured reasoning may fail validation or miss chart semantics; the pipeline
 must stop rather than silently use incomplete dossiers. The existing human
 review, independent held-out assessment, and signal-engine approval gates

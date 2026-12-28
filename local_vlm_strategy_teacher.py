@@ -93,6 +93,9 @@ def _selected_frames(manifest: dict[str, Any], manifest_path: Path, max_frames: 
         raise FileNotFoundError("No readable chart-frame image paths were found in the clip manifest.")
     if len(frames) <= max_frames:
         return frames
+    if max_frames == 1:
+        # A one-frame smoke test should inspect the temporal midpoint, not only the opening.
+        return [frames[len(frames) // 2]]
     # Deterministic even sampling preserves early/middle/late chart context.
     indexes = [round(i * (len(frames) - 1) / (max_frames - 1)) for i in range(max_frames)]
     return [frames[index] for index in indexes]
@@ -277,8 +280,8 @@ def analyze_strategy_clip_local(
         raise FileNotFoundError(f"Clip video is missing or empty: {video}")
     manifest = _read_json(manifest_file)
     context = _clip_context(manifest)
-    if isinstance(max_frames, bool) or max_frames < 2 or max_frames > 12:
-        raise ValueError("max_frames must be between 2 and 12.")
+    if isinstance(max_frames, bool) or max_frames < 1 or max_frames > 12:
+        raise ValueError("max_frames must be between 1 and 12.")
     frames = _selected_frames(manifest, manifest_file, max_frames)
     transcript = context.get("transcript_segments", [])
     if not isinstance(transcript, list):

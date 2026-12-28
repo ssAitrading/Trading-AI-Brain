@@ -366,7 +366,7 @@ def analyze_strategy_clip_local(
     raw = _bind_clip_identity(raw, context)
     dossier = _validate_model_dossier(raw, context)
     dossier["analysis_provider"] = "local_llama_cpp_experimental"
-    dossier["analysis_model"] = os.getenv("TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm")
+    dossier["analysis_model"] = os.getenv("TRADING_AI_LOCAL_VLM_MODEL", DEFAULT_LOCAL_VLM_MODEL)
     dossier["source_audio_reviewed_by_model"] = False
     dossier["human_verified"] = False
     dossier["needs_human_review"] = True
@@ -420,7 +420,7 @@ def analyze_clip_index_local(
             fingerprint = hashlib.sha256(json.dumps({
                 "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
                 "video_sha256": digest.hexdigest(),
-                "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm"),
+                "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", DEFAULT_LOCAL_VLM_MODEL),
                 "prompt_sha256": hashlib.sha256(LOCAL_PROMPT.encode()).hexdigest(),
                 "max_frames": max_frames,
                 "frame_width": VLM_FRAME_WIDTH,
@@ -470,7 +470,7 @@ def analyze_clip_index_local(
             results.append({"clip_id": clip_id, "status": "failed", "error": str(error)})
             break
     return {
-        "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm"),
+        "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", DEFAULT_LOCAL_VLM_MODEL),
         "provider": "local_llama_cpp_experimental",
         "clip_count": len(clips),
         "hypotheses_saved": sum(x["status"] == "hypothesis_saved" for x in results),

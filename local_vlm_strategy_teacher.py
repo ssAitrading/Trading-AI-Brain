@@ -131,9 +131,16 @@ def _is_template_response(value: Any) -> bool:
     return visit(value)
 
 
-def _bind_clip_identity(raw: dict[str, Any], clip_id: str) -> dict[str, Any]:
-    """Bind evidence to the single requested clip; identity is request metadata, not model inference."""
+def _bind_clip_identity(
+    raw: dict[str, Any], context: dict[str, Any]
+) -> dict[str, Any]:
+    """Bind immutable learning scope and clip identity from the validated manifest.
+
+    The model analyzes evidence; it is not authoritative for dataset metadata.
+    """
     normalized = dict(raw)
+    normalized["market_type"] = context["market_type"]
+    normalized["signal_scope"] = context["market_type"]
     claims = normalized.get("claims")
     if isinstance(claims, list):
         bound_claims = []
@@ -289,7 +296,7 @@ def analyze_strategy_clip_local(
         ))
     if _is_template_response(raw):
         raise ValueError("Local VLM returned schema placeholders after one corrective retry; no dossier was saved.")
-    raw = _bind_clip_identity(raw, str(context["clip_id"]))
+    raw = _bind_clip_identity(raw, context)
     dossier = _validate_model_dossier(raw, context)
     dossier["analysis_provider"] = "local_llama_cpp_experimental"
     dossier["analysis_model"] = os.getenv("TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm")

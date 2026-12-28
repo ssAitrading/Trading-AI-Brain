@@ -133,9 +133,22 @@ def _chat_completion(messages: list[dict[str, Any]], *, base_url: str, timeout: 
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        # HTTPError is also a URLError, so catch it first. Preserve the server's
+        # diagnostic response: a 400 means the server was reached and rejected
+        # the request, not that llama-server is unavailable.
+        try:
+            detail = error.read(4096).decode("utf-8", errors="replace").strip()
+        except Exception:
+            detail = ""
+        detail = detail or "server returned an empty error body"
+        raise RuntimeError(
+            f"Local llama.cpp rejected the chat-completions request "
+            f"(HTTP {error.code}) at {endpoint}: {detail}"
+        ) from error
     except urllib.error.URLError as error:
         raise RuntimeError(
-            f"Local llama.cpp server unavailable at {endpoint}; start llama-server first: {error}"
+            f"Local llama.cpp server is unreachable at {endpoint}: {error}"
         ) from error
     try:
         content = payload["choices"][0]["message"]["content"]

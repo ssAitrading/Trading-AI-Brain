@@ -478,7 +478,7 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
         )
         self.assertEqual(checkpoint["status"], "completed")
         self.assertEqual(checkpoint["attempts"], 1)
-        self.assertEqual(ANALYSIS_PIPELINE_VERSION, 3)
+        self.assertEqual(ANALYSIS_PIPELINE_VERSION, 4)
 
 
     def test_rejects_out_of_clip_claim_but_preserves_independently_valid_claims(self):

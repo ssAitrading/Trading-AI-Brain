@@ -29,6 +29,8 @@ from strategy_understanding_contract import (
 
 DEFAULT_MODEL = "gemini-3.8-flash"
 DEFAULT_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
+# Bump whenever analysis/validation behavior changes so terminal failures are retried.
+ANALYSIS_PIPELINE_VERSION = 2
 
 
 def _teacher_model_candidates(primary: str) -> list[str]:
@@ -440,6 +442,7 @@ def analyze_clip_index(
                 "video_sha256": video_digest.hexdigest(),
                 "model": selected_model,
                 "prompt_sha256": prompt_fingerprint,
+                "analysis_pipeline_version": ANALYSIS_PIPELINE_VERSION,
             }, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
             manifest_data = json.loads(manifest_bytes.decode("utf-8"))
             source_key = manifest_data.get("source_video_sha256")

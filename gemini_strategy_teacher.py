@@ -219,12 +219,46 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
                 <= context["source_end_seconds"] + 0.25
             )
             if clip_times_outside and source_pair_matches_clip_pair and clip_pair_is_inside_source_window:
+                # Both pairs contain original-video seconds; convert the clip pair.
                 clip_start -= context["source_start_seconds"]
                 clip_end -= context["source_start_seconds"]
                 item["clip_start_seconds"] = clip_start
                 item["clip_end_seconds"] = clip_end
+            elif clip_times_outside:
+                # Some model responses reverse the coordinate fields: clip_* contains
+                # original-video seconds while source_* contains clip-relative seconds.
+                # Recover only when BOTH pairs independently prove that exact mapping.
+                source_fields_are_clip_relative = (
+                    0 <= source_start < source_end <= clip_duration + 0.25
+                )
+                clip_fields_are_source_relative = (
+                    context["source_start_seconds"] <= clip_start < clip_end
+                    <= context["source_end_seconds"] + 0.25
+                )
+                reversed_pairs_align = (
+                    abs(clip_start - (context["source_start_seconds"] + source_start)) <= 0.05
+                    and abs(clip_end - (context["source_start_seconds"] + source_end)) <= 0.05
+                )
+                if (
+                    source_fields_are_clip_relative
+                    and clip_fields_are_source_relative
+                    and reversed_pairs_align
+                ):
+                    clip_start, clip_end, source_start, source_end = (
+                        source_start, source_end, clip_start, clip_end
+                    )
+                    item["clip_start_seconds"] = clip_start
+                    item["clip_end_seconds"] = clip_end
+                    item["source_start_seconds"] = source_start
+                    item["source_end_seconds"] = source_end
             if not (0 <= clip_start < clip_end <= clip_duration + 0.25):
-                raise StrategyUnderstandingError(f"Claim {index} has clip-relative timestamps outside this clip.")
+                raise StrategyUnderstandingError(
+                    f"Claim {index} has clip-relative timestamps outside this clip "
+                    f"(clip={clip_start:.3f}-{clip_end:.3f}, "
+                    f"source={source_start:.3f}-{source_end:.3f}, "
+                    f"clip_window={context['source_start_seconds']:.3f}-"
+                    f"{context['source_end_seconds']:.3f})."
+                )
             if not (
                 abs(source_start - (context["source_start_seconds"] + clip_start)) <= 1.5
                 and abs(source_end - (context["source_start_seconds"] + clip_end)) <= 1.5

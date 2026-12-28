@@ -80,7 +80,7 @@ The repository now has an opt-in provider switch:
 ```bash
 export TRADING_AI_TEACHER_PROVIDER=local_llama_cpp
 export TRADING_AI_LOCAL_VLM_URL=http://127.0.0.1:8080/v1
-export TRADING_AI_LOCAL_VLM_MODEL=local-smolvlm
+export TRADING_AI_LOCAL_VLM_MODEL=ggml-org/SmolVLM2-500M-Video-Instruct-GGUF:Q8_0
 ```
 
 With these variables set before starting the lesson upload service, its

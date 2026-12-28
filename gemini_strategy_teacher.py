@@ -27,6 +27,23 @@ from strategy_understanding_contract import (
 )
 
 DEFAULT_MODEL = "gemini-3.8-flash"
+DEFAULT_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
+
+
+def _teacher_model_candidates(primary: str) -> list[str]:
+    """Return the primary model followed by configured multimodal fallbacks."""
+    configured = os.getenv("GEMINI_FALLBACK_MODELS")
+    fallback_values = (
+        configured.replace(";", ",").split(",")
+        if configured is not None
+        else DEFAULT_FALLBACK_MODELS
+    )
+    candidates = []
+    for value in (primary, *fallback_values):
+        candidate = str(value).strip()
+        if candidate and candidate not in candidates:
+            candidates.append(candidate)
+    return candidates
 DOSSIER_PROMPT = """You are studying a teacher's live binary-options lesson.
 Your job is to understand the strategy being taught, not to summarize or make notes.
 
@@ -271,20 +288,37 @@ def analyze_strategy_clip(
         if state and not (state.endswith("ACTIVE") or state == "FILESTATE.ACTIVE"):
             raise RuntimeError(f"Gemini rejected the uploaded clip; file state: {state}")
         from google.genai import types
-        response = call_gemini(
-            lambda: client.models.generate_content(
-                model=selected_model,
-                contents=[uploaded, prompt],
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    temperature=0.1,
-                    max_output_tokens=8192,
-                ),
-            ),
-            project_key=os.getenv("GEMINI_PROJECT_KEY", "default-gemini-project"),
-            model=selected_model,
-            db_path=request_gate_db_path,
-        )
+        response = None
+        model_candidates = _teacher_model_candidates(selected_model)
+        last_model_error = None
+        for candidate_model in model_candidates:
+            try:
+                response = call_gemini(
+                    lambda: client.models.generate_content(
+                        model=candidate_model,
+                        contents=[uploaded, prompt],
+                        config=types.GenerateContentConfig(
+                            response_mime_type="application/json",
+                            temperature=0.1,
+                            max_output_tokens=8192,
+                        ),
+                    ),
+                    project_key=os.getenv("GEMINI_PROJECT_KEY", "default-gemini-project"),
+                    model=candidate_model,
+                    db_path=request_gate_db_path,
+                )
+                selected_model = candidate_model
+                break
+            except Exception as error:
+                last_model_error = error
+                # A server-side 429/503 or persisted cooldown can affect one
+                # model while another supported multimodal model remains usable.
+                if not is_retryable_gemini_error(error):
+                    raise
+        if response is None:
+            if last_model_error is not None:
+                raise last_model_error
+            raise RuntimeError("No Gemini teacher model was configured.")
         text = getattr(response, "text", None)
         if not isinstance(text, str) or not text.strip():
             raise RuntimeError("Gemini returned an empty strategy dossier.")

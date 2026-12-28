@@ -135,6 +135,88 @@ class LocalVLMTeacherTests(unittest.TestCase):
         self.assertTrue(dossier["needs_human_review"])
         self.assertFalse(dossier["approved_for_signal_engine"])
 
+    def test_template_output_gets_one_corrective_retry_and_clip_identity_is_bound(self):
+        response = {
+            "strategy_id": "local-observation",
+            "strategy_name": "Possible support rejection",
+            "market_type": "binary_options_live",
+            "signal_scope": "binary_options_live",
+            "claims": [{
+                "dimension": "chart_setup",
+                "kind": "visual_observation",
+                "statement": "The visible candle appears to reject the marked support area.",
+                "confidence": 0.4,
+                "evidence": [{
+                    "clip_id": "model-guessed-clip",
+                    "clip_start_seconds": 10,
+                    "clip_end_seconds": 12,
+                    "source_start_seconds": 130,
+                    "source_end_seconds": 132,
+                    "evidence_description": "Visible chart frame at clip second 10.",
+                }],
+            }],
+            "clip_completeness": "unclear",
+            "continuation_hints": [],
+            "unresolved_questions": [],
+        }
+        template = {
+            "strategy_id": "short-stable-id",
+            "strategy_name": "provisional name",
+            "market_type": "binary_options_live",
+            "signal_scope": "binary_options_live",
+            "claims": [{
+                "dimension": "one allowed dimension",
+                "kind": "teacher_stated | visual_observation | model_hypothesis",
+                "statement": "one precise, cautious claim",
+                "confidence": 0.0,
+                "evidence": [{
+                    "clip_id": "exact clip id",
+                    "clip_start_seconds": 0,
+                    "clip_end_seconds": 1,
+                    "source_start_seconds": 120,
+                    "source_end_seconds": 121,
+                    "evidence_description": "specific visible screenshot or ASR segment",
+                }],
+            }],
+            "clip_completeness": "unclear",
+            "continuation_hints": [],
+            "unresolved_questions": [],
+        }
+        output = self.root / "retried.json"
+        with patch(
+            "local_vlm_strategy_teacher._chat_completion",
+            side_effect=[json.dumps(template), json.dumps(response)],
+        ) as request:
+            dossier = analyze_strategy_clip_local(
+                self.video, self.manifest, output, max_frames=2,
+            )
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(dossier["claims"][0]["evidence"][0]["clip_id"], "clip_01")
+        self.assertFalse(dossier["approved_for_signal_engine"])
+
+    def test_repeated_template_output_fails_closed_without_saving(self):
+        template = {
+            "strategy_id": "short-stable-id",
+            "strategy_name": "provisional name",
+            "market_type": "binary_options_live",
+            "signal_scope": "binary_options_live",
+            "claims": [],
+            "clip_completeness": "unclear",
+            "continuation_hints": [],
+            "unresolved_questions": [],
+        }
+        output = self.root / "must_not_exist.json"
+        with patch(
+            "local_vlm_strategy_teacher._chat_completion",
+            return_value=json.dumps(template),
+        ) as request:
+            with self.assertRaisesRegex(ValueError, "schema placeholders"):
+                analyze_strategy_clip_local(
+                    self.video, self.manifest, output, max_frames=2,
+                )
+        self.assertEqual(request.call_count, 2)
+        self.assertFalse(output.exists())
+
     def test_missing_frames_fail_closed(self):
         manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
         manifest["chart_frames"] = []

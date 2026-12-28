@@ -370,6 +370,7 @@ def analyze_clip_index(
     api_key: str | None = None,
     model: str | None = None,
     client: Any = None,
+    preserve_completed_if_artifacts_verified: bool = False,
 ) -> dict[str, Any]:
     """Analyze every clip with fingerprint-bound, recoverable dossier checkpoints."""
     index_path = Path(clip_index_path).expanduser().resolve()
@@ -422,6 +423,7 @@ def analyze_clip_index(
                 prior_checkpoint
                 and prior_checkpoint.get("status") == "completed"
                 and prior_checkpoint.get("input_sha256") != fingerprint
+                and preserve_completed_if_artifacts_verified is True
                 and isinstance(prior_checkpoint.get("output"), dict)
             ):
                 prior_output = dict(prior_checkpoint["output"])

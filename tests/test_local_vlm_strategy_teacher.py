@@ -138,7 +138,7 @@ class LocalVLMTeacherTests(unittest.TestCase):
         self.assertEqual(result, '{"status":"ok"}')
 
     def test_truncated_model_output_fails_fast_without_retry(self):
-        response = Mock()
+        response = MagicMock()
         response.__enter__.return_value.read.return_value = json.dumps({
             "choices": [{
                 "finish_reason": "length",

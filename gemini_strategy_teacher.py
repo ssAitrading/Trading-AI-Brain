@@ -30,7 +30,7 @@ from strategy_understanding_contract import (
 DEFAULT_MODEL = "gemini-3.8-flash"
 DEFAULT_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 # Bump whenever analysis/validation behavior changes so terminal failures are retried.
-ANALYSIS_PIPELINE_VERSION = 2
+ANALYSIS_PIPELINE_VERSION = 3
 
 
 def _teacher_model_candidates(primary: str) -> list[str]:
@@ -253,6 +253,30 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
                     item["clip_end_seconds"] = clip_end
                     item["source_start_seconds"] = source_start
                     item["source_end_seconds"] = source_end
+            # If the model's full-video source interval is itself wholly inside
+            # this clip's manifest window, it uniquely determines clip-relative
+            # seconds even when the separate clip_* pair is an unrelated offset.
+            # Keep this narrow: source timestamps must independently fit this
+            # exact clip window; never clamp or infer from the bad clip_* values.
+            source_pair_is_inside_window = (
+                context["source_start_seconds"] <= source_start < source_end
+                <= context["source_end_seconds"] + 0.25
+            )
+            # Matching interval lengths provide an independent consistency check.
+            # Without it, a merely in-window source pair can still be ambiguous.
+            source_and_clip_durations_match = abs(
+                (source_end - source_start) - (clip_end - clip_start)
+            ) <= 0.05
+            if (
+                clip_times_outside
+                and source_pair_is_inside_window
+                and source_and_clip_durations_match
+            ):
+                clip_start = source_start - context["source_start_seconds"]
+                clip_end = source_end - context["source_start_seconds"]
+                item["clip_start_seconds"] = clip_start
+                item["clip_end_seconds"] = clip_end
+
             if not (0 <= clip_start < clip_end <= clip_duration + 0.25):
                 raise StrategyUnderstandingError(
                     f"Claim {index} has clip-relative timestamps outside this clip "

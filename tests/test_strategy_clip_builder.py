@@ -16,7 +16,7 @@ class StrategyClipBuilderTests(unittest.TestCase):
                 audio.setnchannels(1)
                 audio.setsampwidth(2)
                 audio.setframerate(16000)
-                audio.writeframes(b"\\x00\\x00" * 48000)
+                audio.writeframes(bytes(96000))
             with patch("strategy_clip_builder.shutil.which", return_value=None):
                 self.assertEqual(_probe_duration(audio_path, "a:0", "ffprobe"), 3.0)
 

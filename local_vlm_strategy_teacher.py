@@ -96,7 +96,14 @@ def _selected_frames(manifest: dict[str, Any], manifest_path: Path, max_frames: 
             continue
         path = Path(value).expanduser()
         if not path.is_absolute():
-            path = (manifest_path.parent / path).resolve()
+            # Manifests may store paths relative to the lesson output root
+            # (for example "lesson_output/<job>/frames/..."), not to the
+            # per-clip manifest directory. Try the manifest directory and
+            # each ancestor so both layouts remain portable.
+            candidates = [(manifest_path.parent / path).resolve()]
+            candidates.extend((parent / path).resolve() for parent in manifest_path.parents)
+            candidates.append((Path.cwd() / path).resolve())
+            path = next((candidate for candidate in candidates if candidate.is_file()), candidates[0])
         if path.is_file() and ts >= 0:
             frames.append({"path": path, "timestamp": ts})
     frames.sort(key=lambda item: item["timestamp"])

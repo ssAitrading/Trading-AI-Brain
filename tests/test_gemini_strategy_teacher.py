@@ -349,6 +349,7 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
         ):
             summary = analyze_clip_index(
                 index, self.root / "dossiers", model="gemini-3.8-flash",
+                preserve_completed_if_artifacts_verified=True,
             )
 
         analyze.assert_not_called()

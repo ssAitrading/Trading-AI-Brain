@@ -341,4 +341,6 @@ def rebind_completed_checkpoint(
             raise LearningCheckpointError(
                 "Only the expected completed checkpoint can be safely rebound."
             )
+    # Read only after the write transaction commits; otherwise a second
+    # SQLite connection can wait on the uncommitted update.
     return get_checkpoint(job_id, workflow, item_key, db_path)

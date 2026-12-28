@@ -34,6 +34,7 @@ from learning_checkpoints import (
 VLM_FRAME_WIDTH = 384
 VLM_FRAME_HEIGHT = 216
 VLM_JPEG_QUALITY = 65
+DEFAULT_LOCAL_VLM_MODEL = "ggml-org/SmolVLM2-500M-Video-Instruct-GGUF:Q8_0"
 
 LOCAL_PROMPT = """Analyze this one live binary-options teacher clip using ONLY the supplied chart screenshots and ASR transcript.
 You do not receive source audio or full video. ASR and machine translation may be wrong.
@@ -189,7 +190,7 @@ def _bind_clip_identity(
 def _chat_completion(messages: list[dict[str, Any]], *, base_url: str, timeout: float, max_tokens: int) -> str:
     endpoint = base_url.rstrip("/") + "/chat/completions"
     body = json.dumps({
-        "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", "local-smolvlm"),
+        "model": os.getenv("TRADING_AI_LOCAL_VLM_MODEL", DEFAULT_LOCAL_VLM_MODEL),
         "messages": messages,
         "temperature": 0.1,
         "max_tokens": max_tokens,
@@ -228,7 +229,14 @@ def _chat_completion(messages: list[dict[str, Any]], *, base_url: str, timeout: 
             f"Local llama.cpp server is unreachable at {endpoint}: {error}"
         ) from error
     try:
-        content = payload["choices"][0]["message"]["content"]
+        choice = payload["choices"][0]
+        if choice.get("finish_reason") == "length":
+            raise RuntimeError(
+                f"Local VLM output was truncated at max_tokens={max_tokens}; "
+                "the request was stopped before a complete response. Reduce the prompt "
+                "or raise the token budget deliberately; no automatic full-request retry was made."
+            )
+        content = choice["message"]["content"]
     except (KeyError, IndexError, TypeError) as error:
         raise RuntimeError("Local VLM returned an invalid chat-completions response.") from error
     if isinstance(content, list):

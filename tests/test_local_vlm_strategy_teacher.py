@@ -243,6 +243,29 @@ class LocalVLMTeacherTests(unittest.TestCase):
         self.assertEqual(request.call_count, 2)
         self.assertFalse(output.exists())
 
+    def test_malformed_json_gets_one_bounded_repair_attempt(self):
+        response = {
+            "strategy_id": "local-observation",
+            "strategy_name": "Possible support rejection",
+            "claims": [],
+            "clip_completeness": "unclear",
+            "continuation_hints": [],
+            "unresolved_questions": ["Evidence is insufficient to identify a complete strategy."],
+        }
+        output = self.root / "repaired.json"
+        with patch(
+            "local_vlm_strategy_teacher._chat_completion",
+            side_effect=['{"claims": ["truncated', json.dumps(response)],
+        ) as request:
+            dossier = analyze_strategy_clip_local(
+                self.video, self.manifest, output, max_frames=2, max_tokens=1024,
+            )
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(request.call_args_list[1].kwargs["max_tokens"], 2048)
+        self.assertTrue(output.is_file())
+        self.assertFalse(dossier["human_verified"])
+        self.assertFalse(dossier["approved_for_signal_engine"])
+
     def test_missing_frames_fail_closed(self):
         manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
         manifest["chart_frames"] = []

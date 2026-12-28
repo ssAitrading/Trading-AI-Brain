@@ -205,7 +205,24 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
                 source_end = float(item["source_end_seconds"])
             except (KeyError, TypeError, ValueError, OverflowError):
                 raise StrategyUnderstandingError(f"Claim {index} has invalid evidence timestamps.")
-            if not (0 <= clip_start < clip_end <= context["source_end_seconds"] - context["source_start_seconds"] + 0.25):
+            clip_duration = context["source_end_seconds"] - context["source_start_seconds"]
+            # Recover only the unambiguous case where the model copied original
+            # video seconds into BOTH clip-relative fields. Never clamp or guess.
+            clip_times_outside = not (0 <= clip_start < clip_end <= clip_duration + 0.25)
+            source_pair_matches_clip_pair = (
+                abs(source_start - clip_start) <= 0.05
+                and abs(source_end - clip_end) <= 0.05
+            )
+            clip_pair_is_inside_source_window = (
+                context["source_start_seconds"] <= clip_start < clip_end
+                <= context["source_end_seconds"] + 0.25
+            )
+            if clip_times_outside and source_pair_matches_clip_pair and clip_pair_is_inside_source_window:
+                clip_start -= context["source_start_seconds"]
+                clip_end -= context["source_start_seconds"]
+                item["clip_start_seconds"] = clip_start
+                item["clip_end_seconds"] = clip_end
+            if not (0 <= clip_start < clip_end <= clip_duration + 0.25):
                 raise StrategyUnderstandingError(f"Claim {index} has clip-relative timestamps outside this clip.")
             if not (
                 abs(source_start - (context["source_start_seconds"] + clip_start)) <= 1.5
@@ -274,6 +291,10 @@ def analyze_strategy_clip(
         + json.dumps(context, ensure_ascii=False)
         + "\nThe clip's source-video interval is "
         + f"{context['source_start_seconds']:.3f} to {context['source_end_seconds']:.3f} seconds."
+        + "\nTIMESTAMP RULE: clip_start_seconds/end MUST be relative to the beginning of this uploaded clip (0 to "
+        + f"{context['source_end_seconds'] - context['source_start_seconds']:.3f} seconds); source_start_seconds/end are full-video seconds. "
+        + "Example: clip begins at source second 2236 and event is 20 seconds into it: clip_start_seconds=20, source_start_seconds=2256. "
+        + "Never put 2256 in both fields."
     )
     uploaded = None
     try:

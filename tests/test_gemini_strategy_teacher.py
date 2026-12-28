@@ -191,6 +191,49 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
                 ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
             )
 
+    def test_recovers_source_seconds_misreported_as_clip_relative_seconds(self):
+        response = valid_response()
+        evidence = response["claims"][0]["evidence"][0]
+        evidence.update({
+            "clip_start_seconds": 130.0,
+            "clip_end_seconds": 134.0,
+            "source_start_seconds": 130.0,
+            "source_end_seconds": 134.0,
+        })
+        context = {
+            "clip_id": "clip_01",
+            "source_start_seconds": 120.0,
+            "source_end_seconds": 180.0,
+            "market_type": "binary_options_live",
+            "lesson_id": "lesson-1",
+            "source_video_sha256": "a" * 64,
+        }
+        dossier = _validate_model_dossier(response, context)
+        recovered = dossier["claims"][0]["evidence"][0]
+        self.assertEqual(recovered["clip_start_seconds"], 10.0)
+        self.assertEqual(recovered["clip_end_seconds"], 14.0)
+        self.assertEqual(recovered["source_start_seconds"], 130.0)
+        self.assertEqual(recovered["source_end_seconds"], 134.0)
+        self.assertFalse(dossier["approved_for_signal_engine"])
+
+    def test_does_not_guess_when_timestamp_coordinate_system_is_ambiguous(self):
+        response = valid_response()
+        evidence = response["claims"][0]["evidence"][0]
+        evidence.update({
+            "clip_start_seconds": 130.0,
+            "clip_end_seconds": 134.0,
+            "source_start_seconds": 129.0,
+            "source_end_seconds": 134.0,
+        })
+        context = {
+            "clip_id": "clip_01",
+            "source_start_seconds": 120.0,
+            "source_end_seconds": 180.0,
+            "market_type": "binary_options_live",
+        }
+        with self.assertRaises(StrategyUnderstandingError):
+            _validate_model_dossier(response, context)
+
     def test_rejects_source_timestamps_that_do_not_align(self):
         response = valid_response()
         response["claims"][0]["evidence"][0]["source_start_seconds"] = 2.0

@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 from types import SimpleNamespace
 from pathlib import Path
 
@@ -15,9 +16,10 @@ class GeminiRequestGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             db = Path(directory) / "gate.sqlite3"
             initialize_request_gate(db)
-            first_wait = _reserve_slot("project-a", "model-a", db, 15)
-            second_wait = _reserve_slot("project-a", "model-a", db, 15)
-            other_model_wait = _reserve_slot("project-a", "model-b", db, 15)
+            with patch("gemini_request_gate.time.time", side_effect=[100.0, 100.0, 100.0]):
+                first_wait = _reserve_slot("project-a", "model-a", db, 15)
+                second_wait = _reserve_slot("project-a", "model-a", db, 15)
+                other_model_wait = _reserve_slot("project-a", "model-b", db, 15)
         self.assertEqual(first_wait, 0)
         self.assertAlmostEqual(second_wait, 4.0, delta=0.01)
         self.assertEqual(other_model_wait, 0)

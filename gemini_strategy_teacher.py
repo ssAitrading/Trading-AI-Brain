@@ -192,12 +192,18 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
 
     normalized = dict(raw)
     normalized_claims = []
+    rejected_claims = []
+    clip_duration = context["source_end_seconds"] - context["source_start_seconds"]
     for index, claim in enumerate(claims):
         if not isinstance(claim, dict):
             raise StrategyUnderstandingError(f"Claim {index} is not an object.")
         evidence = claim.get("evidence")
         if not isinstance(evidence, list) or not evidence:
             raise StrategyUnderstandingError(f"Claim {index} has no timestamped clip evidence.")
+
+        # Reject the whole claim if any cited interval cannot be tied to this
+        # exact uploaded clip. Never shift, clamp, or salvage an unsupported claim.
+        rejection_reason = None
         for item in evidence:
             if not isinstance(item, dict) or item.get("clip_id") != context["clip_id"]:
                 raise StrategyUnderstandingError(f"Claim {index} references an unknown clip.")
@@ -208,9 +214,10 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
                 source_end = float(item["source_end_seconds"])
             except (KeyError, TypeError, ValueError, OverflowError):
                 raise StrategyUnderstandingError(f"Claim {index} has invalid evidence timestamps.")
-            clip_duration = context["source_end_seconds"] - context["source_start_seconds"]
-            # Recover only the unambiguous case where the model copied original
-            # video seconds into BOTH clip-relative fields. Never clamp or guess.
+            if not all(math.isfinite(v) for v in (clip_start, clip_end, source_start, source_end)):
+                raise StrategyUnderstandingError(f"Claim {index} has non-finite evidence timestamps.")
+
+            # Strictly recover only independently proven coordinate mistakes.
             clip_times_outside = not (0 <= clip_start < clip_end <= clip_duration + 0.25)
             source_pair_matches_clip_pair = (
                 abs(source_start - clip_start) <= 0.05
@@ -221,15 +228,11 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
                 <= context["source_end_seconds"] + 0.25
             )
             if clip_times_outside and source_pair_matches_clip_pair and clip_pair_is_inside_source_window:
-                # Both pairs contain original-video seconds; convert the clip pair.
                 clip_start -= context["source_start_seconds"]
                 clip_end -= context["source_start_seconds"]
                 item["clip_start_seconds"] = clip_start
                 item["clip_end_seconds"] = clip_end
             elif clip_times_outside:
-                # Some model responses reverse the coordinate fields: clip_* contains
-                # original-video seconds while source_* contains clip-relative seconds.
-                # Recover only when BOTH pairs independently prove that exact mapping.
                 source_fields_are_clip_relative = (
                     0 <= source_start < source_end <= clip_duration + 0.25
                 )
@@ -241,11 +244,7 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
                     abs(clip_start - (context["source_start_seconds"] + source_start)) <= 0.05
                     and abs(clip_end - (context["source_start_seconds"] + source_end)) <= 0.05
                 )
-                if (
-                    source_fields_are_clip_relative
-                    and clip_fields_are_source_relative
-                    and reversed_pairs_align
-                ):
+                if source_fields_are_clip_relative and clip_fields_are_source_relative and reversed_pairs_align:
                     clip_start, clip_end, source_start, source_end = (
                         source_start, source_end, clip_start, clip_end
                     )
@@ -253,17 +252,11 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
                     item["clip_end_seconds"] = clip_end
                     item["source_start_seconds"] = source_start
                     item["source_end_seconds"] = source_end
-            # If the model's full-video source interval is itself wholly inside
-            # this clip's manifest window, it uniquely determines clip-relative
-            # seconds even when the separate clip_* pair is an unrelated offset.
-            # Keep this narrow: source timestamps must independently fit this
-            # exact clip window; never clamp or infer from the bad clip_* values.
+
             source_pair_is_inside_window = (
                 context["source_start_seconds"] <= source_start < source_end
                 <= context["source_end_seconds"] + 0.25
             )
-            # Matching interval lengths provide an independent consistency check.
-            # Without it, a merely in-window source pair can still be ambiguous.
             source_and_clip_durations_match = abs(
                 (source_end - source_start) - (clip_end - clip_start)
             ) <= 0.05
@@ -278,21 +271,44 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
                 item["clip_end_seconds"] = clip_end
 
             if not (0 <= clip_start < clip_end <= clip_duration + 0.25):
-                raise StrategyUnderstandingError(
-                    f"Claim {index} has clip-relative timestamps outside this clip "
+                rejection_reason = (
+                    f"evidence interval is outside this clip "
                     f"(clip={clip_start:.3f}-{clip_end:.3f}, "
                     f"source={source_start:.3f}-{source_end:.3f}, "
                     f"clip_window={context['source_start_seconds']:.3f}-"
-                    f"{context['source_end_seconds']:.3f})."
+                    f"{context['source_end_seconds']:.3f})"
                 )
+                break
             if not (
                 abs(source_start - (context["source_start_seconds"] + clip_start)) <= 1.5
                 and abs(source_end - (context["source_start_seconds"] + clip_end)) <= 1.5
             ):
-                raise StrategyUnderstandingError(f"Claim {index} source timestamps do not align with the clip.")
+                rejection_reason = "source timestamps do not align with the clip-relative interval"
+                break
+
+        if rejection_reason:
+            rejected_claims.append({
+                "claim_index": index,
+                "statement": str(claim.get("statement", ""))[:500],
+                "reason": rejection_reason,
+            })
+            continue
         normalized_claims.append(claim)
 
+    if not normalized_claims:
+        raise StrategyUnderstandingError(
+            f"All {len(claims)} model claim(s) were rejected because their evidence did not validate against this clip."
+        )
+
     normalized["claims"] = normalized_claims
+    normalized["rejected_claims"] = rejected_claims
+    if rejected_claims:
+        questions = list(normalized.get("unresolved_questions") or [])
+        questions.append(
+            f"{len(rejected_claims)} claim(s) were excluded because their evidence timestamps "
+            "did not validate against this clip; human review must assess the omissions."
+        )
+        normalized["unresolved_questions"] = questions
     normalized["strategy_id"] = str(normalized.get("strategy_id") or context["clip_id"])
     normalized["market_type"] = context["market_type"]
     normalized["clip_id"] = context["clip_id"]
@@ -313,7 +329,6 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
     contract = validate_strategy_dossier(validation_input)
     normalized["contract_validation"] = contract
     return normalized
-
 
 def analyze_strategy_clip(
     clip_video_path: str | Path,

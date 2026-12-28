@@ -246,6 +246,31 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
         self.assertEqual(recovered["source_end_seconds"], 134.0)
         self.assertFalse(dossier["approved_for_signal_engine"])
 
+    def test_recovers_bad_clip_offsets_from_source_interval_inside_manifest_window(self):
+        response = valid_response()
+        evidence = response["claims"][0]["evidence"][0]
+        evidence.update({
+            "clip_start_seconds": 211.0,
+            "clip_end_seconds": 216.0,
+            "source_start_seconds": 2247.0,
+            "source_end_seconds": 2252.0,
+        })
+        context = {
+            "clip_id": "clip_01",
+            "source_start_seconds": 2236.0,
+            "source_end_seconds": 2416.0,
+            "market_type": "binary_options_live",
+            "lesson_id": "lesson-1",
+            "source_video_sha256": "a" * 64,
+        }
+        dossier = _validate_model_dossier(response, context)
+        recovered = dossier["claims"][0]["evidence"][0]
+        self.assertEqual(recovered["clip_start_seconds"], 11.0)
+        self.assertEqual(recovered["clip_end_seconds"], 16.0)
+        self.assertEqual(recovered["source_start_seconds"], 2247.0)
+        self.assertEqual(recovered["source_end_seconds"], 2252.0)
+        self.assertFalse(dossier["approved_for_signal_engine"])
+
     def test_does_not_guess_when_timestamp_coordinate_system_is_ambiguous(self):
         response = valid_response()
         evidence = response["claims"][0]["evidence"][0]
@@ -453,7 +478,7 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
         )
         self.assertEqual(checkpoint["status"], "completed")
         self.assertEqual(checkpoint["attempts"], 1)
-        self.assertEqual(ANALYSIS_PIPELINE_VERSION, 2)
+        self.assertEqual(ANALYSIS_PIPELINE_VERSION, 3)
 
 if __name__ == "__main__":
     unittest.main()

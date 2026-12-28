@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from signal_workflow import generate_ready_signals
+from structured_signal_evaluator import evaluate_approved_window
 
 
 class SignalWorkflowTests(unittest.TestCase):
@@ -51,7 +52,7 @@ class SignalWorkflowTests(unittest.TestCase):
             },
         }
 
-    def _snapshot(self, interval=60):
+    def _snapshot(self, interval=60, latest_close=1.2):
         now = datetime.now(timezone.utc)
         return {
             "market_type": "binary_options_live",
@@ -69,39 +70,48 @@ class SignalWorkflowTests(unittest.TestCase):
                 },
                 {
                     "timestamp": (now - timedelta(seconds=5)).isoformat(),
-                    "open": 1.0, "high": 1.3, "low": 0.95, "close": 1.2,
+                    "open": 1.0, "high": 1.3,
+                    "low": min(0.95, latest_close), "close": latest_close,
                 },
             ],
         }
 
     def test_no_provider_fails_closed(self):
-        result = generate_ready_signals(None, lambda *_: {}, [{}])
+        result = generate_ready_signals(None, evaluate_approved_window, [{}])
         self.assertEqual(result[0]["status"], "NO_SIGNAL")
 
     def test_learning_hypothesis_is_not_signal_approved(self):
         result = generate_ready_signals(
-            lambda: self._snapshot(), lambda *_: {}, [{"status": "hypothesis"}]
+            lambda: self._snapshot(), evaluate_approved_window, [{"status": "hypothesis"}]
         )
         self.assertEqual(result[0]["status"], "NO_SIGNAL")
 
-    def test_valid_human_approved_strategy_can_reach_signal_engine(self):
+    def test_human_approved_strategy_reaches_real_structured_signal_evaluator(self):
         with tempfile.TemporaryDirectory() as directory:
             frame = Path(directory) / "reviewed-frame.jpg"
             frame.write_bytes(b"reviewed chart evidence")
             record = self._approved_record(frame)
-            def evaluator(snapshot, strategy):
-                return {
-                    "direction": strategy["signal_logic"]["direction"],
-                    "entry_price": snapshot["candles"][-1]["close"],
-                    "expiry_seconds": strategy["expiry_seconds"],
-                    "reason": "Approved test condition matched.",
-                }
             result = generate_ready_signals(
-                lambda: self._snapshot(), evaluator, [record],
+                lambda: self._snapshot(), evaluate_approved_window, [record],
             )
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]["status"], "SIGNAL")
         self.assertEqual(result[0]["direction"], "CALL")
+        self.assertEqual(result[0]["is_otc"], False)
+        self.assertEqual(result[0]["platform"], "Binomo")
+        self.assertEqual(result[0]["instrument"], "EUR/USD")
+        self.assertEqual(result[0]["expiry_seconds"], 60)
+
+    def test_unmet_teacher_condition_returns_no_signal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            frame = Path(directory) / "reviewed-frame.jpg"
+            frame.write_bytes(b"reviewed chart evidence")
+            record = self._approved_record(frame)
+            result = generate_ready_signals(
+                lambda: self._snapshot(latest_close=0.8),
+                evaluate_approved_window, [record],
+            )
+        self.assertEqual(result[0]["status"], "NO_SIGNAL")
 
     def test_conflicting_approved_strategies_abstain(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -111,14 +121,8 @@ class SignalWorkflowTests(unittest.TestCase):
                 self._approved_record(frame, "CALL"),
                 self._approved_record(frame, "PUT"),
             ]
-            def evaluator(snapshot, strategy):
-                return {
-                    "direction": strategy["signal_logic"]["direction"],
-                    "entry_price": snapshot["candles"][-1]["close"],
-                    "expiry_seconds": strategy["expiry_seconds"],
-                }
             result = generate_ready_signals(
-                lambda: self._snapshot(), evaluator, records,
+                lambda: self._snapshot(), evaluate_approved_window, records,
             )
         self.assertEqual(result[0]["status"], "NO_SIGNAL")
         self.assertIn("disagree", result[0]["reason"])

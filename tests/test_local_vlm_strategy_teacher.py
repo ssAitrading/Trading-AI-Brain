@@ -247,10 +247,25 @@ class LocalVLMTeacherTests(unittest.TestCase):
         response = {
             "strategy_id": "local-observation",
             "strategy_name": "Possible support rejection",
-            "claims": [],
+            "market_type": "binary_options_live",
+            "signal_scope": "binary_options_live",
+            "claims": [{
+                "dimension": "chart_setup",
+                "kind": "visual_observation",
+                "statement": "A candle appears to reject the marked support area.",
+                "confidence": 0.4,
+                "evidence": [{
+                    "clip_id": "clip_01",
+                    "clip_start_seconds": 10,
+                    "clip_end_seconds": 12,
+                    "source_start_seconds": 130,
+                    "source_end_seconds": 132,
+                    "evidence_description": "Visible chart frame at clip second 10.",
+                }],
+            }],
             "clip_completeness": "unclear",
             "continuation_hints": [],
-            "unresolved_questions": ["Evidence is insufficient to identify a complete strategy."],
+            "unresolved_questions": ["Does the teacher confirm this setup in the original audio?"],
         }
         output = self.root / "repaired.json"
         with patch(

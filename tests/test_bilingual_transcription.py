@@ -23,6 +23,22 @@ class FakeClient:
 
 
 class BilingualTranscriptionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.request_gate_db_path = Path(self.temp.name) / "request-gate.sqlite3"
+        from unittest.mock import patch
+        from gemini_request_gate import call_gemini as real_call_gemini
+        self._gate_patch = patch(
+            "bilingual_transcription.call_gemini",
+            side_effect=lambda operation, **kwargs: real_call_gemini(
+                operation, **{**kwargs, "db_path": self.request_gate_db_path}
+            ),
+        )
+        self._gate_patch.start()
+
+    def tearDown(self):
+        self._gate_patch.stop()
+        self.temp.cleanup()
     def test_adds_parallel_translation_and_preserves_original_text_and_timestamps(self):
         source = [
             {"start": 1.0, "end": 2.5, "text": "Support ke paas rukna hai"},

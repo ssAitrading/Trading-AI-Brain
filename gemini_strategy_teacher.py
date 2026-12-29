@@ -311,6 +311,21 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
                 "reason": rejection_reason,
             })
             continue
+        # Missing or unrecognized provenance must never be promoted to a
+        # teacher statement. Preserve the claim as a model hypothesis so a
+        # malformed model field cannot discard an otherwise timestamp-valid
+        # dossier or create teacher-backed coverage.
+        claim = dict(claim)
+        provenance_warnings = normalized.setdefault("provenance_normalization_warnings", [])
+        if claim.get("kind") not in {"teacher_stated", "visual_observation", "model_hypothesis", "human_verified"}:
+            original_kind = claim.get("kind")
+            claim["kind"] = "model_hypothesis"
+            provenance_warnings.append({
+                "claim_index": index,
+                "original_kind": original_kind,
+                "assigned_kind": "model_hypothesis",
+                "reason": "Missing or unrecognized provenance is conservatively treated as a model hypothesis.",
+            })
         normalized_claims.append(claim)
 
     if not normalized_claims:

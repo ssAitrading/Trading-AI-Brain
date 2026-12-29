@@ -159,7 +159,11 @@ def main() -> int:
     translation_summary = {"status": "skipped", "reason": "original-language-only"} if args.original_language_only else _translate_clip_manifests(
         index_path, clip_index, model=args.translation_model
     )
-    summary = analyze_clip_index(index_path, output, model=args.model, force_reanalyse=args.force_reanalyse)
+    summary = analyze_clip_index(
+        index_path, output, model=args.model,
+        preserve_completed_if_artifacts_verified=not args.force_reanalyse,
+        force_reanalyse=args.force_reanalyse,
+    )
     allowed_clip_ids = {
         str(item.get("clip_id")) for item in clip_index.get("clips", [])
         if item.get("clip_id")

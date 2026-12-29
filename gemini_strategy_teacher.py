@@ -30,7 +30,7 @@ from strategy_understanding_contract import (
 DEFAULT_MODEL = "gemini-3.8-flash"
 DEFAULT_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 # Bump whenever analysis/validation behavior changes so terminal failures are retried.
-ANALYSIS_PIPELINE_VERSION = 5
+ANALYSIS_PIPELINE_VERSION = 6
 
 
 def _teacher_model_candidates(primary: str) -> list[str]:
@@ -214,10 +214,20 @@ def _validate_model_dossier(raw: dict[str, Any], context: dict[str, Any]) -> dic
     clip_duration = context["source_end_seconds"] - context["source_start_seconds"]
     for index, claim in enumerate(claims):
         if not isinstance(claim, dict):
-            raise StrategyUnderstandingError(f"Claim {index} is not an object.")
+            rejected_claims.append({
+                "claim_index": index,
+                "statement": "",
+                "reason": "claim is not a structured object",
+            })
+            continue
         evidence = claim.get("evidence")
         if not isinstance(evidence, list) or not evidence:
-            raise StrategyUnderstandingError(f"Claim {index} has no timestamped clip evidence.")
+            rejected_claims.append({
+                "claim_index": index,
+                "statement": str(claim.get("statement", ""))[:500],
+                "reason": "claim has no timestamped clip evidence",
+            })
+            continue
 
         # Reject the whole claim if any cited interval cannot be tied to this
         # exact uploaded clip. Never shift, clamp, or salvage an unsupported claim.

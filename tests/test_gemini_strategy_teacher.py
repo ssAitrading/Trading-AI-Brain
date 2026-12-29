@@ -160,6 +160,36 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
         self.assertFalse(dossier["contract_validation"]["analysis_complete"])
         self.assertFalse(dossier["approved_for_signal_engine"])
 
+    def test_claim_without_timestamped_evidence_is_excluded_not_fatal(self):
+        response = valid_response()
+        response["claims"].append({
+            "dimension": "entry_trigger_and_timing",
+            "kind": "teacher_stated",
+            "statement": "Unsupported claim without evidence.",
+            "confidence": 0.8,
+            "evidence": [],
+        })
+        context = {
+            "clip_id": "clip_01",
+            "source_start_seconds": 120.0,
+            "source_end_seconds": 180.0,
+            "market_type": "binary_options_live",
+            "lesson_id": "lesson-1",
+            "source_video_sha256": "a" * 64,
+        }
+
+        dossier = _validate_model_dossier(response, context)
+
+        self.assertEqual(len(dossier["claims"]), 1)
+        self.assertEqual(len(dossier["rejected_claims"]), 1)
+        self.assertEqual(
+            dossier["rejected_claims"][0]["reason"],
+            "claim has no timestamped clip evidence",
+        )
+        self.assertTrue(dossier["needs_human_review"])
+        self.assertFalse(dossier["human_verified"])
+        self.assertFalse(dossier["approved_for_signal_engine"])
+
     def test_model_claims_are_saved_as_unapproved_hypothesis(self):
         client = FakeClient(valid_response())
         output = self.root / "dossier.json"
@@ -498,7 +528,7 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
         )
         self.assertEqual(checkpoint["status"], "completed")
         self.assertEqual(checkpoint["attempts"], 1)
-        self.assertEqual(ANALYSIS_PIPELINE_VERSION, 5)
+        self.assertEqual(ANALYSIS_PIPELINE_VERSION, 6)
 
 
     def test_rejects_out_of_clip_claim_but_preserves_independently_valid_claims(self):

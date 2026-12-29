@@ -30,7 +30,7 @@ from strategy_understanding_contract import (
 DEFAULT_MODEL = "gemini-3.8-flash"
 DEFAULT_FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 # Bump whenever analysis/validation behavior changes so terminal failures are retried.
-ANALYSIS_PIPELINE_VERSION = 4
+ANALYSIS_PIPELINE_VERSION = 5
 
 
 def _teacher_model_candidates(primary: str) -> list[str]:

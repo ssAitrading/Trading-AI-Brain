@@ -180,10 +180,40 @@ def main() -> int:
     complete_episode_count = sum(
         item.get("analysis_complete") is True for item in episode_items
     )
+    missing_teacher_dimension_counts = {}
+    episode_diagnostics = []
+    for episode in episode_items:
+        missing_teacher = episode.get("dimensions_missing_teacher_support", [])
+        for dimension in missing_teacher:
+            missing_teacher_dimension_counts[dimension] = (
+                missing_teacher_dimension_counts.get(dimension, 0) + 1
+            )
+        claims = episode.get("claims", [])
+        claim_kind_counts = {}
+        for claim in claims:
+            kind = str(claim.get("kind") or "missing")
+            claim_kind_counts[kind] = claim_kind_counts.get(kind, 0) + 1
+        episode_diagnostics.append({
+            "strategy_episode_id": episode.get("strategy_episode_id"),
+            "clip_ids": episode.get("clip_ids", []),
+            "linked_clip_count": episode.get("linked_clip_count", 0),
+            "link_status": episode.get("link_status"),
+            "claim_count": len(claims),
+            "claim_kind_counts": claim_kind_counts,
+            "dimensions_with_evidence": episode.get("dimensions_with_evidence", []),
+            "dimensions_missing_evidence": episode.get("dimensions_missing_evidence", []),
+            "teacher_supported_dimensions": episode.get("teacher_supported_dimensions", []),
+            "dimensions_missing_teacher_support": missing_teacher,
+            "conflict_count": len(episode.get("conflicts", [])),
+            "needs_human_review": episode.get("needs_human_review", True),
+            "human_verified": episode.get("human_verified", False),
+        })
     summary["strategy_completeness"] = {
         "episode_count": len(episode_items),
         "teacher_backed_complete_episode_count": complete_episode_count,
         "incomplete_episode_count": len(episode_items) - complete_episode_count,
+        "missing_teacher_support_frequency": dict(sorted(missing_teacher_dimension_counts.items())),
+        "episode_diagnostics": episode_diagnostics,
         "all_episodes_complete": bool(episode_items) and complete_episode_count == len(episode_items),
         "approved_for_signal_engine": False,
     }

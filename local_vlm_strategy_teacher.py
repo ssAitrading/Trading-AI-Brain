@@ -31,33 +31,22 @@ from learning_checkpoints import (
     fail_checkpoint,
 )
 
-VLM_FRAME_WIDTH = 384
-VLM_FRAME_HEIGHT = 216
-VLM_JPEG_QUALITY = 65
+VLM_FRAME_WIDTH = 768
+VLM_FRAME_HEIGHT = 432
+VLM_JPEG_QUALITY = 82
 DEFAULT_LOCAL_VLM_MODEL = "ggml-org/SmolVLM2-500M-Video-Instruct-GGUF:Q8_0"
 
-LOCAL_PROMPT = """Analyze this one live binary-options teacher clip using ONLY the supplied chart screenshots and ASR transcript.
-You do not receive source audio or full video. ASR and machine translation may be wrong.
-Do not invent strategy rules, trade direction, entry, expiry, timeframe, indicators, or profitability.
-Use screenshots only for clearly visible facts. Attribute transcript-based claims to unverified ASR, never to verified audio.
-Separate teacher_stated, visual_observation, and model_hypothesis. If evidence is weak, return fewer claims and list unresolved_questions.
-Return one JSON object with these keys:
-strategy_id (short identifier), strategy_name (cautious provisional title),
-market_type (must be binary_options_live), signal_scope (must be binary_options_live),
-claims (array; each claim has dimension, kind, statement, confidence, evidence),
-clip_completeness (complete, continuation, or unclear), continuation_hints (array),
-unresolved_questions (array).
-Each claim dimension must be one of: identity_and_purpose, market_context_and_prerequisites,
-market_behaviour_and_rationale, chart_setup, direction_and_confirmations,
-entry_trigger_and_timing, expiry_and_timeframe, invalidation_and_failure_conditions,
-no_trade_conditions, exceptions_and_variations, positive_examples, negative_examples,
-unresolved_questions.
-Each claim kind must be exactly teacher_stated, visual_observation, or model_hypothesis.
-Each evidence item must contain clip_start_seconds, clip_end_seconds,
-source_start_seconds, source_end_seconds, and evidence_description.
-The application will attach the authoritative clip identity; do NOT generate a clip_id.
-Do not output a schema, instructions, example values, or placeholder phrases.
-Do not set human verification or approval. This is only an experimental hypothesis.
+LOCAL_PROMPT = """You are reviewing a teacher's live binary-options lesson. Inspect the supplied chart image(s) carefully; do not treat timestamps, chart labels, or UI text as price action.
+The transcript is unverified ASR, not audio. Use it only as attributed teacher_stated evidence. Never claim the model heard the audio.
+First identify visible chart elements (candles, timeframe if legible, marked levels, direction, and whether the image is actually a chart). If no chart is legible, say so and make no visual claims.
+Then extract only strategy details supported by the transcript or visible chart. Never invent entry, expiry, direction, indicators, rules, exceptions, or profitability. Distinguish teacher_stated, visual_observation, and model_hypothesis. Prefer empty claims over guesses.
+Return compact valid JSON only, with keys: strategy_id, strategy_name, market_type, signal_scope, claims, clip_completeness, continuation_hints, unresolved_questions.
+Set market_type and signal_scope to binary_options_live.
+Each claim: dimension, kind, statement, confidence (0-1), evidence (array).
+Allowed dimensions: identity_and_purpose, market_context_and_prerequisites, market_behaviour_and_rationale, chart_setup, direction_and_confirmations, entry_trigger_and_timing, expiry_and_timeframe, invalidation_and_failure_conditions, no_trade_conditions, exceptions_and_variations, positive_examples, negative_examples, unresolved_questions.
+Allowed kinds: teacher_stated, visual_observation, model_hypothesis.
+Each evidence item must include clip_start_seconds, clip_end_seconds, source_start_seconds, source_end_seconds, evidence_description. Use only supplied timestamps. Clip times are relative to clip start; source times are full-video times.
+The application binds clip identity and market scope. Do not output clip_id, human verification, or approval fields. This is an unapproved experimental hypothesis, not a trading signal.
 """
 
 def _selected_frames(manifest: dict[str, Any], manifest_path: Path, max_frames: int) -> list[dict[str, Any]]:

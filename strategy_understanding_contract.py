@@ -100,11 +100,21 @@ def validate_strategy_dossier(dossier: dict[str, Any]) -> dict[str, Any]:
                 raise StrategyUnderstandingError(f"Claim {index} evidence timestamps are invalid.")
         validated += 1
 
-    # A valid dossier is still a hypothesis. Approval is a separate workflow.
+    # Schema/provenance validity is deliberately distinct from strategy completeness.
+    # Only teacher-stated or human-verified claims can establish a taught rule;
+    # visual observations and model hypotheses remain supporting evidence only.
+    teacher_supported = {
+        claim["dimension"] for claim in claims
+        if claim.get("kind") in {"teacher_stated", "human_verified"}
+    }
+    missing_teacher_dimensions = sorted(LEARNING_COVERAGE_DIMENSIONS - teacher_supported)
     return {
         "valid": True,
         "strategy_id": strategy_id,
         "validated_claim_count": validated,
+        "teacher_supported_dimensions": sorted(teacher_supported),
+        "missing_teacher_supported_dimensions": missing_teacher_dimensions,
+        "analysis_complete": not missing_teacher_dimensions,
         "understanding_status": "evidence_grounded_hypothesis",
         "approved_for_signal_engine": False,
     }

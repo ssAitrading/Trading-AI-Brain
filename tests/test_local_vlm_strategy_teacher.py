@@ -69,7 +69,7 @@ class LocalVLMTeacherTests(unittest.TestCase):
     def test_frame_encoding_downscales_and_jpeg_compresses(self):
         encoded = _encode_frame_for_vlm(Path(self.frames[0]["path"]))
         image = cv2.imdecode(np.frombuffer(encoded, dtype=np.uint8), cv2.IMREAD_COLOR)
-        self.assertEqual(image.shape[:2], (216, 384))
+        self.assertEqual(image.shape[:2], (432, 768))
         self.assertLess(len(encoded), Path(self.frames[0]["path"]).stat().st_size)
 
     def test_relative_frame_paths_resolve_from_lesson_output_root(self):

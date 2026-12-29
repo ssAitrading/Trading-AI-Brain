@@ -141,6 +141,7 @@ def main() -> int:
     parser.add_argument("clip_index")
     parser.add_argument("--output-dir")
     parser.add_argument("--model", default=None)
+    parser.add_argument("--force-reanalyse", action="store_true", help="Run fresh Gemini analysis in a separate checkpoint namespace; keep a backup of existing dossiers.")
     parser.add_argument(
         "--original-language-only",
         action="store_true",
@@ -158,7 +159,7 @@ def main() -> int:
     translation_summary = {"status": "skipped", "reason": "original-language-only"} if args.original_language_only else _translate_clip_manifests(
         index_path, clip_index, model=args.translation_model
     )
-    summary = analyze_clip_index(index_path, output, model=args.model)
+    summary = analyze_clip_index(index_path, output, model=args.model, force_reanalyse=args.force_reanalyse)
     allowed_clip_ids = {
         str(item.get("clip_id")) for item in clip_index.get("clips", [])
         if item.get("clip_id")
@@ -171,6 +172,17 @@ def main() -> int:
     temp.write_text(json.dumps(episodes, ensure_ascii=False, indent=2), encoding="utf-8")
     temp.replace(episode_path)
     summary["bilingual_translation"] = translation_summary
+    episode_items = episodes.get("episodes", [])
+    complete_episode_count = sum(
+        item.get("analysis_complete") is True for item in episode_items
+    )
+    summary["strategy_completeness"] = {
+        "episode_count": len(episode_items),
+        "teacher_backed_complete_episode_count": complete_episode_count,
+        "incomplete_episode_count": len(episode_items) - complete_episode_count,
+        "all_episodes_complete": bool(episode_items) and complete_episode_count == len(episode_items),
+        "approved_for_signal_engine": False,
+    }
     summary["episode_build"] = {
         "episode_count": episodes["episode_count"],
         "analyzed_clip_count": episodes["analyzed_clip_count"],

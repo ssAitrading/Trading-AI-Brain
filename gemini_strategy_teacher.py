@@ -75,10 +75,28 @@ Build a detailed strategy dossier covering:
 - positive_examples and negative_examples: concrete examples actually shown or stated
 - unresolved_questions: missing, ambiguous or conflicting details
 
+For chart understanding, inspect the visible chart systematically:
+- Describe candle bodies and upper/lower wicks separately; identify bullish/bearish
+  candle direction only when open/close are visually distinguishable.
+- Describe swing highs/lows and support/resistance as zones only when repeated
+  visible reactions or an explicitly drawn level support that reading. Give
+  numeric price bounds only when the price scale is legible; otherwise say
+  "price bounds not readable".
+- Describe buyer/seller pressure as an inference from candle progression,
+  closes, wick rejection, and follow-through—not as observed order flow.
+- A breakout requires a candle close beyond the identified zone; a wick-only
+  penetration is not a confirmed close-break. A false-break/rejection requires
+  visible return/close back inside the zone or clear failed follow-through.
+- For every sequence, state candle order and timestamped evidence. Separate
+  raw visual observations from interpretation and from the teacher's spoken rule.
+- If chart resolution, overlays, cursor, or cropping prevents reliable reading,
+  mark the relevant detail unresolved. Never guess candle OHLC or level values.
+
 Do not claim profitability. Do not invent exact entry rules, expiry, indicators,
 market conditions, or confirmations. Distinguish teacher_stated facts,
-visual_observation, and model_hypothesis. Cite every claim to one or more
-source intervals within this clip, using clip-relative seconds and source-video
+visual_observation, and model_hypothesis. A chart pattern inferred visually must
+never be labelled teacher_stated unless the teacher explicitly says it in audio.
+Cite every claim to one or more source intervals within this clip, using clip-relative seconds and source-video
 seconds. The supplied manifest includes the clip's source start/end offsets.
 If the clip is only part of a longer explanation, explicitly say so.
 
@@ -446,6 +464,7 @@ def analyze_clip_index(
     model: str | None = None,
     client: Any = None,
     preserve_completed_if_artifacts_verified: bool = False,
+    force_reanalyse: bool = False,
 ) -> dict[str, Any]:
     """Analyze every clip with fingerprint-bound, recoverable dossier checkpoints."""
     index_path = Path(clip_index_path).expanduser().resolve()
@@ -458,6 +477,7 @@ def analyze_clip_index(
     results = []
     checkpoint_db = index_path.parent / "processing_jobs.sqlite3"
     selected_model = model or os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
+    checkpoint_task = "strategy_clip_analysis_forced" if force_reanalyse else "strategy_clip_analysis"
 
     for item in clips:
         clip_id = str(item.get("clip_id", "")) if isinstance(item, dict) else ""
@@ -492,7 +512,7 @@ def analyze_clip_index(
             # dossiers and spend Gemini quota again. Revalidate the saved dossier
             # against the current clip identity/source window before rebinding it.
             prior_checkpoint = get_checkpoint(
-                source_key, "strategy_clip_analysis", clip_id,
+                source_key, checkpoint_task, clip_id,
                 db_path=checkpoint_db,
             )
             if (
@@ -526,14 +546,21 @@ def analyze_clip_index(
                         reusable["analysis_status"] = "hypothesis_saved_needs_human_review"
                         reusable["_learning_input_sha256"] = fingerprint
                         rebind_completed_checkpoint(
-                            source_key, "strategy_clip_analysis", clip_id,
+                            source_key, checkpoint_task, clip_id,
                             prior_checkpoint["input_sha256"], fingerprint, reusable,
                             db_path=checkpoint_db,
                         )
                         _atomic_json(target, reusable)
 
+            if force_reanalyse and target.is_file():
+                # Keep the first pre-force dossier as a recoverable backup.
+                backup = target.with_name(target.stem + ".pre_force_reanalysis.json")
+                if not backup.exists():
+                    import shutil
+                    shutil.copy2(target, backup)
+
             checkpoint = ensure_checkpoint(
-                source_key, "strategy_clip_analysis", clip_id, fingerprint,
+                source_key, checkpoint_task, clip_id, fingerprint,
                 db_path=checkpoint_db,
             )
             if checkpoint["status"] == "completed":
@@ -552,7 +579,7 @@ def analyze_clip_index(
                 continue
 
             claim = claim_checkpoint(
-                source_key, "strategy_clip_analysis", clip_id,
+                source_key, checkpoint_task, clip_id,
                 db_path=checkpoint_db, lease_seconds=1200, max_attempts=5,
             )
             if claim is None:
@@ -578,7 +605,7 @@ def analyze_clip_index(
                     and existing.get("approved_for_signal_engine") is False
                 ):
                     complete_checkpoint(
-                        source_key, "strategy_clip_analysis", clip_id, existing,
+                        source_key, checkpoint_task, clip_id, existing,
                         db_path=checkpoint_db,
                     )
                     results.append({
@@ -596,14 +623,14 @@ def analyze_clip_index(
                 dossier["_learning_input_sha256"] = fingerprint
                 _atomic_json(target, dossier)
                 complete_checkpoint(
-                    source_key, "strategy_clip_analysis", clip_id, dossier,
+                    source_key, checkpoint_task, clip_id, dossier,
                     db_path=checkpoint_db,
                 )
                 results.append({"clip_id": clip_id, "status": "hypothesis_saved", "dossier_path": str(target)})
             except Exception as error:
                 retryable = is_retryable_gemini_error(error)
                 fail_checkpoint(
-                    source_key, "strategy_clip_analysis", clip_id, error,
+                    source_key, checkpoint_task, clip_id, error,
                     db_path=checkpoint_db, retryable=retryable,
                     retry_after_seconds=gemini_retry_delay_seconds(error),
                 )
@@ -628,10 +655,11 @@ def main() -> int:
     parser.add_argument("clip_index")
     parser.add_argument("--output-dir")
     parser.add_argument("--model", default=None)
+    parser.add_argument("--force-reanalyse", action="store_true", help="Run fresh model analysis in a separate checkpoint namespace; preserve the prior dossier backup.")
     args = parser.parse_args()
     index_path = Path(args.clip_index).expanduser().resolve()
     output = Path(args.output_dir).expanduser() if args.output_dir else index_path.parent / "strategy_dossiers"
-    summary = analyze_clip_index(index_path, output, model=args.model)
+    summary = analyze_clip_index(index_path, output, model=args.model, force_reanalyse=args.force_reanalyse)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0 if summary["failed"] == 0 else 1
 

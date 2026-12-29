@@ -459,7 +459,7 @@ def analyze_clip_index(
     results = []
     checkpoint_db = index_path.parent / "processing_jobs.sqlite3"
     selected_model = model or os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
-    checkpoint_task = "strategy_clip_analysis_forced" if force_reanalyse else checkpoint_task
+    checkpoint_task = "strategy_clip_analysis_forced" if force_reanalyse else "strategy_clip_analysis"
 
     for item in clips:
         clip_id = str(item.get("clip_id", "")) if isinstance(item, dict) else ""

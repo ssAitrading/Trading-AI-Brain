@@ -186,6 +186,11 @@ def build_strategy_episodes(
             "invalidation_and_failure_conditions", "no_trade_conditions",
             "exceptions_and_variations", "positive_examples", "negative_examples",
         }
+        teacher_supported = {
+            claim.get("dimension") for claim in claims
+            if claim.get("kind") in {"teacher_stated", "human_verified"}
+        }
+        teacher_missing = sorted(expected - teacher_supported)
         names = [str(item.get("strategy_name")) for item in group if item.get("strategy_name")]
         source_hashes = sorted({item.get("source_video_sha256") for item in group if item.get("source_video_sha256")})
         source_clip_spans = [
@@ -209,6 +214,9 @@ def build_strategy_episodes(
             "conflicts": conflicts,
             "dimensions_with_evidence": sorted(present),
             "dimensions_missing_evidence": sorted(expected - present),
+            "teacher_supported_dimensions": sorted(teacher_supported),
+            "dimensions_missing_teacher_support": teacher_missing,
+            "analysis_complete": not teacher_missing,
             "link_status": "linked_pending_human_review" if len(group) > 1 else "single_clip_unlinked",
             "understanding_status": "evidence_grounded_hypothesis",
             "needs_human_review": True,

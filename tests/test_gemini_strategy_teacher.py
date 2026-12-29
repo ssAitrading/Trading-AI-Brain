@@ -197,6 +197,7 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
             dossier = analyze_strategy_clip(
                 self.video, self.manifest, output,
                 client=client, model="gemini-3.8-flash",
+                request_gate_db_path=self.root / "request-gate.sqlite3",
             )
         self.assertTrue(output.is_file())
         self.assertEqual(dossier["understanding_status"], "evidence_grounded_hypothesis")

@@ -172,6 +172,17 @@ def main() -> int:
     temp.write_text(json.dumps(episodes, ensure_ascii=False, indent=2), encoding="utf-8")
     temp.replace(episode_path)
     summary["bilingual_translation"] = translation_summary
+    episode_items = episodes.get("episodes", [])
+    complete_episode_count = sum(
+        item.get("analysis_complete") is True for item in episode_items
+    )
+    summary["strategy_completeness"] = {
+        "episode_count": len(episode_items),
+        "teacher_backed_complete_episode_count": complete_episode_count,
+        "incomplete_episode_count": len(episode_items) - complete_episode_count,
+        "all_episodes_complete": bool(episode_items) and complete_episode_count == len(episode_items),
+        "approved_for_signal_engine": False,
+    }
     summary["episode_build"] = {
         "episode_count": episodes["episode_count"],
         "analyzed_clip_count": episodes["analyzed_clip_count"],

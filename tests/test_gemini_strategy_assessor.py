@@ -38,6 +38,15 @@ class GeminiStrategyAssessorTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
+        self.request_gate_db_path = self.root / "request-gate.sqlite3"
+        from gemini_request_gate import call_gemini as real_call_gemini
+        self._gate_patch = patch(
+            "gemini_strategy_assessor.call_gemini",
+            side_effect=lambda operation, **kwargs: real_call_gemini(
+                operation, **{**kwargs, "db_path": self.request_gate_db_path}
+            ),
+        )
+        self._gate_patch.start()
         (self.root / "chart.jpg").write_bytes(b"fake chart image")
         self.episode = {
             "strategy_episode_id": "episode-1",
@@ -83,6 +92,7 @@ class GeminiStrategyAssessorTests(unittest.TestCase):
         }
 
     def tearDown(self):
+        self._gate_patch.stop()
         self.temp.cleanup()
 
     def test_blind_prediction_does_not_send_expected_answer_key(self):

@@ -93,6 +93,23 @@ def valid_synthesis():
 
 
 class GeminiEpisodeSynthesizerTests(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        self.temp = tempfile.TemporaryDirectory()
+        self.request_gate_db_path = Path(self.temp.name) / "request-gate.sqlite3"
+        from gemini_request_gate import call_gemini as real_call_gemini
+        self._gate_patch = patch(
+            "gemini_strategy_episode_synthesizer.call_gemini",
+            side_effect=lambda operation, **kwargs: real_call_gemini(
+                operation, **{**kwargs, "db_path": self.request_gate_db_path}
+            ),
+        )
+        self._gate_patch.start()
+
+    def tearDown(self):
+        self._gate_patch.stop()
+        self.temp.cleanup()
     def test_valid_synthesis_preserves_unresolved_conflicts_and_is_unapproved(self):
         result = validate_episode_synthesis(valid_synthesis(), episode())
         self.assertEqual(result["understanding_status"], "episode_synthesis_hypothesis")

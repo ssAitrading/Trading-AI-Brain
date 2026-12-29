@@ -164,13 +164,14 @@ signal_generation_locked = (
 if st.button(
     "Generate Signal",
     disabled=signal_generation_locked,
-    help="Enabled only when a verified live provider, open non-OTC Forex market, tested evaluator, and separately approved strategy are all available.",
+    help="Enabled only when a verified live non-OTC Binary Options feed, tested evaluator, and separately approved strategy are available. The full selected analysis window must complete.",
 ):
-    with st.spinner("Checking the selected live market and approved strategies..."):
+    with st.spinner(f"Observing fresh live quotes for the full {analysis_minutes}-minute window..."):
         signal_results = generate_ready_signals(
             live_provider,
             signal_evaluator,
             signal_ready_strategies,
+            analysis_minutes=analysis_minutes,
         )
     valid_signals = [
         item for item in signal_results if item.get("status") == "SIGNAL"

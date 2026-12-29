@@ -141,6 +141,7 @@ def main() -> int:
     parser.add_argument("clip_index")
     parser.add_argument("--output-dir")
     parser.add_argument("--model", default=None)
+    parser.add_argument("--force-reanalyse", action="store_true", help="Run fresh Gemini analysis in a separate checkpoint namespace; keep a backup of existing dossiers.")
     parser.add_argument(
         "--original-language-only",
         action="store_true",
@@ -158,7 +159,7 @@ def main() -> int:
     translation_summary = {"status": "skipped", "reason": "original-language-only"} if args.original_language_only else _translate_clip_manifests(
         index_path, clip_index, model=args.translation_model
     )
-    summary = analyze_clip_index(index_path, output, model=args.model)
+    summary = analyze_clip_index(index_path, output, model=args.model, force_reanalyse=args.force_reanalyse)
     allowed_clip_ids = {
         str(item.get("clip_id")) for item in clip_index.get("clips", [])
         if item.get("clip_id")

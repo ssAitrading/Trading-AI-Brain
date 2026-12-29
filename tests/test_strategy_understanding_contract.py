@@ -45,6 +45,21 @@ class StrategyUnderstandingContractTests(unittest.TestCase):
         self.assertEqual(result["understanding_status"], "evidence_grounded_hypothesis")
         self.assertFalse(result["approved_for_signal_engine"])
 
+    def test_schema_valid_but_incomplete_dossier_is_not_analysis_complete(self):
+        result = validate_strategy_dossier(self._dossier())
+        self.assertTrue(result["valid"])
+        self.assertFalse(result["analysis_complete"])
+        self.assertIn("expiry_and_timeframe", result["missing_teacher_supported_dimensions"])
+        self.assertEqual(result["teacher_supported_dimensions"], ["chart_setup"])
+
+    def test_model_hypothesis_does_not_count_as_teacher_support(self):
+        dossier = self._dossier()
+        dossier["claims"][0]["kind"] = "model_hypothesis"
+        result = validate_strategy_dossier(dossier)
+        self.assertTrue(result["valid"])
+        self.assertFalse(result["analysis_complete"])
+        self.assertEqual(result["teacher_supported_dimensions"], [])
+
     def test_rejects_claim_without_clip_timestamps(self):
         dossier = self._dossier()
         dossier["claims"][0]["evidence"] = [{"clip_id": "clip_0001"}]

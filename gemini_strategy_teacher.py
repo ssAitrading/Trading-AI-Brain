@@ -75,10 +75,28 @@ Build a detailed strategy dossier covering:
 - positive_examples and negative_examples: concrete examples actually shown or stated
 - unresolved_questions: missing, ambiguous or conflicting details
 
+For chart understanding, inspect the visible chart systematically:
+- Describe candle bodies and upper/lower wicks separately; identify bullish/bearish
+  candle direction only when open/close are visually distinguishable.
+- Describe swing highs/lows and support/resistance as zones only when repeated
+  visible reactions or an explicitly drawn level support that reading. Give
+  numeric price bounds only when the price scale is legible; otherwise say
+  "price bounds not readable".
+- Describe buyer/seller pressure as an inference from candle progression,
+  closes, wick rejection, and follow-through—not as observed order flow.
+- A breakout requires a candle close beyond the identified zone; a wick-only
+  penetration is not a confirmed close-break. A false-break/rejection requires
+  visible return/close back inside the zone or clear failed follow-through.
+- For every sequence, state candle order and timestamped evidence. Separate
+  raw visual observations from interpretation and from the teacher's spoken rule.
+- If chart resolution, overlays, cursor, or cropping prevents reliable reading,
+  mark the relevant detail unresolved. Never guess candle OHLC or level values.
+
 Do not claim profitability. Do not invent exact entry rules, expiry, indicators,
 market conditions, or confirmations. Distinguish teacher_stated facts,
-visual_observation, and model_hypothesis. Cite every claim to one or more
-source intervals within this clip, using clip-relative seconds and source-video
+visual_observation, and model_hypothesis. A chart pattern inferred visually must
+never be labelled teacher_stated unless the teacher explicitly says it in audio.
+Cite every claim to one or more source intervals within this clip, using clip-relative seconds and source-video
 seconds. The supplied manifest includes the clip's source start/end offsets.
 If the clip is only part of a longer explanation, explicitly say so.
 

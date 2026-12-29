@@ -140,6 +140,26 @@ class GeminiStrategyTeacherTests(unittest.TestCase):
         with self.assertRaises(StrategyUnderstandingError):
             _clip_context(invalid)
 
+    def test_missing_claim_provenance_is_downgraded_to_model_hypothesis(self):
+        response = valid_response()
+        del response["claims"][0]["kind"]
+        context = {
+            "clip_id": "clip_01",
+            "source_start_seconds": 120.0,
+            "source_end_seconds": 180.0,
+            "market_type": "binary_options_live",
+            "lesson_id": "lesson-1",
+            "source_video_sha256": "a" * 64,
+        }
+        dossier = _validate_model_dossier(response, context)
+        self.assertEqual(dossier["claims"][0]["kind"], "model_hypothesis")
+        self.assertEqual(len(dossier["provenance_normalization_warnings"]), 1)
+        self.assertEqual(
+            dossier["contract_validation"]["teacher_supported_dimensions"], []
+        )
+        self.assertFalse(dossier["contract_validation"]["analysis_complete"])
+        self.assertFalse(dossier["approved_for_signal_engine"])
+
     def test_model_claims_are_saved_as_unapproved_hypothesis(self):
         client = FakeClient(valid_response())
         output = self.root / "dossier.json"

@@ -136,6 +136,61 @@ def _translate_clip_manifests(index_path: Path, clip_index: dict, model=None) ->
     }
 
 
+def _strategy_completeness_summary(episode_items: list[dict]) -> dict:
+    """Explain incomplete episodes without promoting hypotheses or hiding evidence gaps."""
+    missing_teacher_dimension_counts = {}
+    episode_diagnostics = []
+    for episode in episode_items:
+        if not isinstance(episode, dict):
+            raise ValueError("Strategy episode diagnostics must contain objects.")
+        missing_teacher = episode.get("dimensions_missing_teacher_support", [])
+        claims = episode.get("claims", [])
+        conflicts = episode.get("conflicts", [])
+        if not isinstance(missing_teacher, list) or not isinstance(claims, list) or not isinstance(conflicts, list):
+            raise ValueError("Strategy episode diagnostics contain malformed collections.")
+        for dimension in missing_teacher:
+            if not isinstance(dimension, str) or not dimension.strip():
+                raise ValueError("Missing teacher-support dimensions must be non-empty strings.")
+            missing_teacher_dimension_counts[dimension] = (
+                missing_teacher_dimension_counts.get(dimension, 0) + 1
+            )
+        claim_kind_counts = {}
+        for claim in claims:
+            if not isinstance(claim, dict):
+                raise ValueError("Episode claims must be objects.")
+            kind = claim.get("kind") or "missing"
+            if not isinstance(kind, str):
+                kind = "invalid"
+            claim_kind_counts[kind] = claim_kind_counts.get(kind, 0) + 1
+        episode_diagnostics.append({
+            "strategy_episode_id": episode.get("strategy_episode_id"),
+            "clip_ids": episode.get("clip_ids", []),
+            "linked_clip_count": episode.get("linked_clip_count", 0),
+            "link_status": episode.get("link_status"),
+            "claim_count": len(claims),
+            "claim_kind_counts": claim_kind_counts,
+            "dimensions_with_evidence": episode.get("dimensions_with_evidence", []),
+            "dimensions_missing_evidence": episode.get("dimensions_missing_evidence", []),
+            "teacher_supported_dimensions": episode.get("teacher_supported_dimensions", []),
+            "dimensions_missing_teacher_support": missing_teacher,
+            "conflict_count": len(conflicts),
+            "needs_human_review": episode.get("needs_human_review", True),
+            "human_verified": episode.get("human_verified", False),
+        })
+    complete_count = sum(
+        item.get("analysis_complete") is True for item in episode_items
+    )
+    return {
+        "episode_count": len(episode_items),
+        "teacher_backed_complete_episode_count": complete_count,
+        "incomplete_episode_count": len(episode_items) - complete_count,
+        "missing_teacher_support_frequency": dict(sorted(missing_teacher_dimension_counts.items())),
+        "episode_diagnostics": episode_diagnostics,
+        "all_episodes_complete": bool(episode_items) and complete_count == len(episode_items),
+        "approved_for_signal_engine": False,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("clip_index")
@@ -177,16 +232,7 @@ def main() -> int:
     temp.replace(episode_path)
     summary["bilingual_translation"] = translation_summary
     episode_items = episodes.get("episodes", [])
-    complete_episode_count = sum(
-        item.get("analysis_complete") is True for item in episode_items
-    )
-    summary["strategy_completeness"] = {
-        "episode_count": len(episode_items),
-        "teacher_backed_complete_episode_count": complete_episode_count,
-        "incomplete_episode_count": len(episode_items) - complete_episode_count,
-        "all_episodes_complete": bool(episode_items) and complete_episode_count == len(episode_items),
-        "approved_for_signal_engine": False,
-    }
+    summary["strategy_completeness"] = _strategy_completeness_summary(episode_items)
     summary["episode_build"] = {
         "episode_count": episodes["episode_count"],
         "analyzed_clip_count": episodes["analyzed_clip_count"],

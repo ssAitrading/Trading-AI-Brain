@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import hashlib
+import fcntl
 import json
 import math
 import os
 import subprocess
 import wave
 from pathlib import Path
+from video_processor import FFMPEG_EXE
 
 
 
@@ -20,7 +22,7 @@ def _transcribe(path):
 def _atomic_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
     with temporary.open("w", encoding="utf-8") as stream:
         json.dump(value, stream, ensure_ascii=False, allow_nan=False)
         stream.flush()
@@ -66,7 +68,7 @@ def _chunk_ranges(duration, chunk_seconds, overlap_seconds):
     ]
 
 
-def transcribe_audio_checkpointed(
+def _transcribe_audio_checkpointed_unlocked(
     audio_path,
     checkpoint_dir,
     chunk_seconds=60,
@@ -130,11 +132,19 @@ def transcribe_audio_checkpointed(
                 chunk_json.unlink()
             start = item["extract_start"]
             length = item["extract_end"] - start
+            try:
+                chunk_audio.unlink()
+            except FileNotFoundError:
+                pass
             subprocess.run(
-                ["ffmpeg", "-y", "-v", "error", "-ss", str(start), "-i", audio_path,
+                [FFMPEG_EXE, "-y", "-v", "error", "-ss", str(start), "-i", audio_path,
                  "-t", str(length), "-vn", "-ac", "1", "-ar", "16000", str(chunk_audio)],
                 check=True, capture_output=True,
             )
+            if not chunk_audio.is_file() or chunk_audio.stat().st_size == 0:
+                raise RuntimeError(
+                    f"Audio extraction for chunk {index} completed without creating a usable WAV."
+                )
             local_segments = _transcribe(str(chunk_audio))
             if not isinstance(local_segments, list):
                 raise RuntimeError(f"Transcription chunk {index} returned an invalid result.")
@@ -194,3 +204,25 @@ def transcribe_audio_checkpointed(
         "coverage_complete": True,
         "checkpoint_manifest": str(manifest_path),
     }
+
+
+def transcribe_audio_checkpointed(
+    audio_path,
+    checkpoint_dir,
+    chunk_seconds=60,
+    overlap_seconds=3,
+):
+    """Serialize access to a lesson checkpoint directory across processes."""
+    root = Path(checkpoint_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    lock_path = root / "transcription.lock"
+    with lock_path.open("a+b") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            return _transcribe_audio_checkpointed_unlocked(
+                audio_path, checkpoint_dir,
+                chunk_seconds=chunk_seconds,
+                overlap_seconds=overlap_seconds,
+            )
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)

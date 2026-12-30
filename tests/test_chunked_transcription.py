@@ -40,7 +40,7 @@ class ChunkedTranscriptionTests(unittest.TestCase):
 
     @patch("chunked_transcription._probe_duration", return_value=125.0)
     @patch("chunked_transcription._transcribe", return_value=[])
-    @patch("chunked_transcription.subprocess.run")
+    @patch("chunked_transcription.subprocess.run", side_effect=fake_ffmpeg)
     def test_retry_reuses_completed_chunk_outputs(
         self, run, transcribe, probe
     ):
@@ -56,7 +56,7 @@ class ChunkedTranscriptionTests(unittest.TestCase):
 
     @patch("chunked_transcription._probe_duration", return_value=125.0)
     @patch("chunked_transcription._transcribe", return_value=[])
-    @patch("chunked_transcription.subprocess.run")
+    @patch("chunked_transcription.subprocess.run", side_effect=fake_ffmpeg)
     def test_corrupt_chunk_checkpoint_is_reprocessed(
         self, run, transcribe, probe
     ):
@@ -73,7 +73,7 @@ class ChunkedTranscriptionTests(unittest.TestCase):
         self.assertEqual(run.call_count, 4)
 
     @patch("chunked_transcription._probe_duration", return_value=125.0)
-    @patch("chunked_transcription.subprocess.run")
+    @patch("chunked_transcription.subprocess.run", side_effect=fake_ffmpeg)
     def test_changed_chunk_settings_reject_old_checkpoint(self, run, probe):
         self.checkpoints.mkdir()
         (self.checkpoints / "manifest.json").write_text(json.dumps({

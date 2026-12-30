@@ -192,7 +192,7 @@ def main() -> int:
         output_path = Path(args.output).expanduser()
         output_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = output_path.with_suffix(output_path.suffix + ".tmp")
-        temporary.write_text(rendered + "\\n", encoding="utf-8")
+        temporary.write_text(rendered + "\n", encoding="utf-8")
         temporary.replace(output_path)
     print(rendered)
     return 0 if report["critical_error_count"] == 0 else 2

@@ -8,6 +8,10 @@ from unittest.mock import patch
 import chunked_transcription
 
 
+def fake_ffmpeg(command, **kwargs):
+    Path(command[-1]).write_bytes(b"fake wav output")
+
+
 class ChunkedTranscriptionTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -19,7 +23,7 @@ class ChunkedTranscriptionTests(unittest.TestCase):
 
     @patch("chunked_transcription._probe_duration", return_value=125.0)
     @patch("chunked_transcription._transcribe", return_value=[])
-    @patch("chunked_transcription.subprocess.run")
+    @patch("chunked_transcription.subprocess.run", side_effect=fake_ffmpeg)
     def test_all_chunks_are_checkpointed_and_coverage_is_complete(
         self, run, transcribe, probe
     ):
@@ -32,6 +36,7 @@ class ChunkedTranscriptionTests(unittest.TestCase):
         self.assertEqual(transcribe.call_count, 3)
         manifest = json.loads(Path(result["checkpoint_manifest"]).read_text())
         self.assertEqual(manifest["completed_chunks"], [0, 1, 2])
+        self.assertTrue((self.checkpoints / "transcription.lock").is_file())
 
     @patch("chunked_transcription._probe_duration", return_value=125.0)
     @patch("chunked_transcription._transcribe", return_value=[])
